@@ -1,6 +1,7 @@
+from std.sys import CompilationTarget
 from std.testing import TestSuite, assert_equal, assert_true
 
-from mojo_curl import Easy, Info
+from mojo_curl import Easy, Info, Result
 
 
 # All tests perform a GET to https://httpbin.org/get and then query info
@@ -90,11 +91,18 @@ def test_size_getters_read_integer_codes() raises -> None:
     assert_equal(easy.get_info_float(Info.CONTENT_LENGTH_DOWNLOAD), 1024.0)
 
 
-def test_os_errno_is_zero_on_success() raises -> None:
+def test_os_errno_reports_refused_connection() raises -> None:
+    # A successful transfer can still report a nonzero errno: libcurl keeps the errno of any
+    # failed connection attempt, such as an IPv6 attempt failing with ENETUNREACH before IPv4
+    # succeeds. So check a connection that is certain to fail instead.
+    comptime ECONNREFUSED = 61 if CompilationTarget.is_macos() else 111
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
-    easy.perform()
-    assert_equal(easy.os_errno(), 0)
+    easy.url("http://127.0.0.1:1/")
+    try:
+        easy.perform()
+    except e:
+        assert_equal(e.code, Result.COULDNT_CONNECT)
+    assert_equal(Int(easy.os_errno()), ECONNREFUSED)
 
 
 def main() raises -> None:

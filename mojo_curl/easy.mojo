@@ -2941,6 +2941,10 @@ struct Easy(Movable):
     def os_errno(self) raises CurlError -> c_long:
         """Get errno number from last connect failure.
 
+        The value can be nonzero even when the transfer succeeded: libcurl keeps the errno
+        of any failed connection attempt, for example an IPv6 attempt that failed with
+        `ENETUNREACH` before an IPv4 attempt succeeded. Read it after a failed transfer.
+
         By default this option is not set and corresponds to
         `CURLINFO_OS_ERRNO`.
 
