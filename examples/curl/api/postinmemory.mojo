@@ -4,7 +4,7 @@
 from mojo_curl.curl.types import MutExternalPointer
 from std.ffi import c_char, c_size_t
 
-from mojo_curl import Easy, Result
+from mojo_curl import Easy
 
 
 def write_callback(
@@ -25,15 +25,15 @@ def main() raises:
     var chunk = List[UInt8]()
     var postdata: String = "Field=1&Field=2&Field=3"
 
-    _ = easy.url("https://www.example.org/")
-    _ = easy.write_function(write_callback)
-    _ = easy.write_data(Pointer(to=chunk).unsafe_bitcast[NoneType]())
+    easy.url("https://www.example.org/")
+    easy.write_function(write_callback)
+    easy.write_data(Pointer(to=chunk).unsafe_bitcast[NoneType]())
     # Set POST data; postdata must remain alive through perform()
-    _ = easy.post_fields(postdata.as_bytes())
+    easy.unsafe_post_fields(postdata.as_bytes())
 
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()
+    # libcurl read `postdata` during the transfer; keep it alive until now.
+    _ = postdata^
 
     print("Received", len(chunk), "bytes")
     print(String(unsafe_from_utf8=Span[UInt8](chunk)))

@@ -1,7 +1,6 @@
 # Converted from allexamples/maxconnects.c
 # Set maximum number of persistent connections to 1 and loop over several URLs
 
-from mojo_curl.result import Result
 
 from mojo_curl import Easy
 
@@ -14,11 +13,12 @@ def main() raises:
     urls.append("https://www.example.com/")
 
     # Limit the connection cache to a single persistent connection
-    _ = easy.max_connects(1)
-    _ = easy.verbose(verbose=True)
+    easy.max_connects(1)
+    easy.verbose(verbose=True)
 
     for i in range(len(urls)):
-        _ = easy.url(urls[i])
-        var result = easy.perform()
-        if result != Result.OK:
-            print("curl_easy_perform() failed:", easy.describe_error(result))
+        easy.url(urls[i])
+        try:
+            easy.perform()
+        except e:
+            print("curl_easy_perform() failed:", e)

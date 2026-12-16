@@ -1,7 +1,6 @@
 # Converted from allexamples/simple.c
 # Simple HTTP GET
 
-from mojo_curl.result import Result
 
 from mojo_curl import Easy
 
@@ -9,11 +8,9 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    _ = easy.url("https://example.com")
+    easy.url("https://example.com")
     # example.com is redirected, so we tell libcurl to follow redirection
-    _ = easy.follow_location()
+    easy.follow_location()
 
     # Perform the request; response is written to stdout by default
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()

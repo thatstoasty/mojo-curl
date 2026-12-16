@@ -1,6 +1,8 @@
 """Errors raised by mojo_curl."""
 
 from mojo_curl.curl.functions import curl_easy_strerror
+from mojo_curl.curl.types import CURLHcode
+from mojo_curl.header import CurlHeaderResult
 from mojo_curl.info import Info
 from mojo_curl.result import Result
 from std.collections.string.string import CStringSpan
@@ -117,16 +119,33 @@ struct OutOfMemoryError(Copyable, Writable):
 
 
 @fieldwise_init
-struct EmptyListError(Copyable, Writable):
-    """An option that takes a list was given an empty one."""
+struct HeaderError(Copyable, Writable):
+    """`curl_easy_header` could not return the requested header."""
 
-    var option: StaticString
-    """The `Easy` method that was called, e.g. `"resolve"`."""
+    var name: String
+    """The header name that was requested."""
+    var code: CURLHcode
+    """The `CURLHcode` libcurl returned."""
+
+    def result(self) -> Optional[CurlHeaderResult]:
+        """Returns why the lookup failed.
+
+        `CurlHeaderResult.missing` means the response has no header with that name, and
+        `CurlHeaderResult.bad_index` means it has fewer headers with that name than `index + 1`.
+
+        Returns:
+            The matching `CurlHeaderResult`, or `None` for a code this version of mojo_curl does not know.
+        """
+        return CurlHeaderResult.from_code(self.code)
 
     def write_to(self, mut writer: Some[Writer]):
-        """Writes which option was given an empty list.
+        """Writes the header name and the libcurl result code.
 
         Args:
             writer: The writer to write to.
         """
-        writer.write("EmptyListError: `", self.option, "` needs a non-empty list")
+        writer.write("HeaderError: could not get header `", self.name, "`: ")
+        if case .some(result) = self.result():
+            writer.write(result)
+        else:
+            writer.write("CURLHcode ", self.code)

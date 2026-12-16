@@ -1,7 +1,6 @@
 # Converted from allexamples/httpcustomheader.c
 # HTTP request with custom modified, removed and added headers
 
-from mojo_curl.result import Result
 
 from mojo_curl import CurlList, Easy
 
@@ -20,13 +19,8 @@ def main() raises:
     # Add a header with blank content using a semicolon (no value after colon)
     # The CurlList constructor uses ";" suffix for empty values automatically
     # For CURLOPT_HTTPHEADER, "Header;" means a header with no value at all
-    _ = easy.http_headers(headers)
-    _ = easy.url("localhost")
-    _ = easy.verbose()
+    easy.http_headers(headers^)
+    easy.url("localhost")
+    easy.verbose()
 
-    var result = easy.perform()
-    if result != Result.OK:
-        headers^.free()
-        raise Error(easy.describe_error(result))
-
-    headers^.free()
+    easy.perform()

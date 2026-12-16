@@ -12,7 +12,9 @@ from mojo_curl.curl.types import (
     CURLINFO_CONNECT_TIME,
     CURLINFO_CONNECT_TIME_T,
     CURLINFO_CONTENT_LENGTH_DOWNLOAD,
+    CURLINFO_CONTENT_LENGTH_DOWNLOAD_T,
     CURLINFO_CONTENT_LENGTH_UPLOAD,
+    CURLINFO_CONTENT_LENGTH_UPLOAD_T,
     CURLINFO_CONTENT_TYPE,
     CURLINFO_COOKIELIST,
     CURLINFO_EARLYDATA_SENT_T,
@@ -56,9 +58,13 @@ from mojo_curl.curl.types import (
     CURLINFO_RTSP_SESSION_ID,
     CURLINFO_SCHEME,
     CURLINFO_SIZE_DOWNLOAD,
+    CURLINFO_SIZE_DOWNLOAD_T,
     CURLINFO_SIZE_UPLOAD,
+    CURLINFO_SIZE_UPLOAD_T,
     CURLINFO_SPEED_DOWNLOAD,
+    CURLINFO_SPEED_DOWNLOAD_T,
     CURLINFO_SPEED_UPLOAD,
+    CURLINFO_SPEED_UPLOAD_T,
     CURLINFO_SSL_ENGINES,
     CURLINFO_SSL_VERIFYRESULT,
     CURLINFO_STARTTRANSFER_TIME,
@@ -91,14 +97,22 @@ struct Info(TrivialRegisterPassable):
     """[CURLINFO_CONNECT_TIME] Get time from start until connect to remote host completed."""
     comptime PRE_TRANSFER_TIME = Self(CURLINFO_PRETRANSFER_TIME)
     """[CURLINFO_PRETRANSFER_TIME] Get time from start until file transfer is just about to begin."""
+    comptime SIZE_UPLOAD_T = Self(CURLINFO_SIZE_UPLOAD_T)
+    """[CURLINFO_SIZE_UPLOAD_T] Get the number of bytes uploaded."""
+    comptime SIZE_DOWNLOAD_T = Self(CURLINFO_SIZE_DOWNLOAD_T)
+    """[CURLINFO_SIZE_DOWNLOAD_T] Get the number of bytes downloaded."""
     comptime SIZE_UPLOAD = Self(CURLINFO_SIZE_UPLOAD)
     """[CURLINFO_SIZE_UPLOAD] Get number of bytes uploaded."""
     comptime SIZE_DOWNLOAD = Self(CURLINFO_SIZE_DOWNLOAD)
     """[CURLINFO_SIZE_DOWNLOAD] Get number of bytes downloaded."""
-    comptime SPEED_DOWNLOAD_T = Self(CURLINFO_SPEED_DOWNLOAD)
-    """[CURLINFO_SPEED_DOWNLOAD_T] Get average download speed in number of bytes per second."""
-    comptime SPEED_UPLOAD_T = Self(CURLINFO_SPEED_UPLOAD)
-    """[CURLINFO_SPEED_UPLOAD_T] Get average upload speed in number of bytes per second."""
+    comptime SPEED_DOWNLOAD = Self(CURLINFO_SPEED_DOWNLOAD)
+    """[CURLINFO_SPEED_DOWNLOAD] Get average download speed in bytes per second, as a double. Deprecated by libcurl; use `SPEED_DOWNLOAD_T`."""
+    comptime SPEED_UPLOAD = Self(CURLINFO_SPEED_UPLOAD)
+    """[CURLINFO_SPEED_UPLOAD] Get average upload speed in bytes per second, as a double. Deprecated by libcurl; use `SPEED_UPLOAD_T`."""
+    comptime SPEED_DOWNLOAD_T = Self(CURLINFO_SPEED_DOWNLOAD_T)
+    """[CURLINFO_SPEED_DOWNLOAD_T] Get average download speed in bytes per second."""
+    comptime SPEED_UPLOAD_T = Self(CURLINFO_SPEED_UPLOAD_T)
+    """[CURLINFO_SPEED_UPLOAD_T] Get average upload speed in bytes per second."""
     comptime HEADER_SIZE = Self(CURLINFO_HEADER_SIZE)
     """[CURLINFO_HEADER_SIZE] Get number of bytes of all headers received."""
     comptime REQUEST_SIZE = Self(CURLINFO_REQUEST_SIZE)
@@ -107,10 +121,14 @@ struct Info(TrivialRegisterPassable):
     """[CURLINFO_SSL_VERIFY_RESULT] Get certificate verification result."""
     comptime FILE_TIME = Self(CURLINFO_FILETIME)
     """[CURLINFO_FILE_TIME] Get remote time of the retrieved document."""
-    comptime CONTENT_LENGTH_DOWNLOAD_T = Self(CURLINFO_CONTENT_LENGTH_DOWNLOAD)
-    """[CURLINFO_CONTENT_LENGTH_DOWNLOAD_T] Get content length from the Content-Length header."""
-    comptime CONTENT_LENGTH_UPLOAD_T = Self(CURLINFO_CONTENT_LENGTH_UPLOAD)
-    """[CURLINFO_CONTENT_LENGTH_UPLOAD_T] Get upload size."""
+    comptime CONTENT_LENGTH_DOWNLOAD = Self(CURLINFO_CONTENT_LENGTH_DOWNLOAD)
+    """[CURLINFO_CONTENT_LENGTH_DOWNLOAD] Get content length from the Content-Length header, as a double. Deprecated by libcurl; use `CONTENT_LENGTH_DOWNLOAD_T`."""
+    comptime CONTENT_LENGTH_UPLOAD = Self(CURLINFO_CONTENT_LENGTH_UPLOAD)
+    """[CURLINFO_CONTENT_LENGTH_UPLOAD] Get upload size, as a double. Deprecated by libcurl; use `CONTENT_LENGTH_UPLOAD_T`."""
+    comptime CONTENT_LENGTH_DOWNLOAD_T = Self(CURLINFO_CONTENT_LENGTH_DOWNLOAD_T)
+    """[CURLINFO_CONTENT_LENGTH_DOWNLOAD_T] Get content length from the Content-Length header, or -1 if unknown."""
+    comptime CONTENT_LENGTH_UPLOAD_T = Self(CURLINFO_CONTENT_LENGTH_UPLOAD_T)
+    """[CURLINFO_CONTENT_LENGTH_UPLOAD_T] Get the specified size of the upload, or -1 if unknown."""
     comptime START_TRANSFER_TIME = Self(CURLINFO_STARTTRANSFER_TIME)
     """[CURLINFO_STARTTRANSFER_TIME] Get time from start until first byte is received by libcurl."""
     comptime CONTENT_TYPE = Self(CURLINFO_CONTENT_TYPE)

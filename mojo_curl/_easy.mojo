@@ -2,6 +2,7 @@ from mojo_curl.curl.functions import (
     curl_easy_cleanup,
     curl_easy_escape,
     curl_easy_getinfo,
+    curl_easy_header,
     curl_easy_init,
     curl_easy_nextheader,
     curl_easy_perform,
@@ -10,8 +11,15 @@ from mojo_curl.curl.functions import (
     curl_easy_strerror,
     curl_free,
 )
-from mojo_curl.curl.types import CURL_BLOB_COPY, MutExternalPointer, curl_blob, curl_header, curl_write_callback
-from mojo_curl.error import CurlError, EasyInitError, InfoError, InfoUnavailableError, OutOfMemoryError
+from mojo_curl.curl.types import (
+    CURL_BLOB_COPY,
+    CURLHE_OK,
+    MutExternalPointer,
+    curl_blob,
+    curl_header,
+    curl_write_callback,
+)
+from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, InfoUnavailableError, OutOfMemoryError
 from mojo_curl.header import HeaderOrigin
 from mojo_curl.info import Info
 from mojo_curl.list import CurlList
@@ -118,6 +126,19 @@ struct InnerEasy(
     def describe_error(self, code: Result) -> CStringSpan[ImmUntrackedOrigin]:
         return CStringSpan(unsafe_from_ptr=curl_easy_strerror(code.value))
 
+    def header(self, var name: String, index: Int, origin: HeaderOrigin) raises HeaderError -> String:
+        var found: Optional[MutExternalPointer[curl_header]] = None
+        # Request -1 selects the last request, as in `headers`.
+        var code = curl_easy_header(
+            self.easy, name.as_c_string_span().ptr(), c_size_t(index), origin.value, -1, Pointer(to=found)
+        )
+        if code != CURLHE_OK:
+            raise HeaderError(name^, code)
+        guard case .some(h) = found else:
+            raise HeaderError(name^, code)
+        # libcurl owns the header; copy the value before the next call reuses it.
+        return String(unsafe_from_utf8_ptr=h[].value)
+
     def headers(self, origin: HeaderOrigin) -> Dict[String, String]:
         var headers = Dict[String, String]()
         var prev: Optional[MutExternalPointer[curl_header]] = None
@@ -138,6 +159,7 @@ struct InnerEasy(
         var length = c_int(string.byte_length())
         guard case .some(data) = curl_easy_escape(self.easy, string.as_c_string_span().ptr(), length) else:
             raise OutOfMemoryError("curl_easy_escape")
+
         # libcurl allocated the result; copy it, then hand it back to libcurl to free.
         var escaped = String(unsafe_from_utf8_ptr=data)
         curl_free(data.unsafe_bitcast[NoneType]())

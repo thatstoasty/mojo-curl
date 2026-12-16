@@ -1,0 +1,148 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+While the version is below 1.0.0, a minor version bump may include breaking changes.
+
+## [Unreleased]
+
+## [0.5.0] - Unreleased
+
+This release removes the C shim library, replaces `Result` return codes with
+typed errors, and fixes several memory-safety bugs. It contains many breaking
+changes; see **Migrating from 0.4.x** below.
+
+### Migrating from 0.4.x
+
+- Setters and `perform()` raise `CurlError` instead of returning a `Result`.
+  Replace `_ = easy.url(...)` with `easy.url(...)`, and
+  `if easy.perform() != Result.OK: ...` with `easy.perform()`, or catch the
+  error and check `e.code`.
+- Pass lists to `http_headers`, `resolve` and `connect_to` with `^`
+  (`easy.http_headers(headers^)`) and stop calling `free()` on them.
+- Rename `post_fields` to `unsafe_post_fields`, or switch to `post_fields_copy`.
+- Replace integer arguments with the new enums, for example
+  `easy.ip_resolve(IpResolve.v6)` instead of `easy.ip_resolve(2)`.
+- Lowercase the `HTTPVersion` cases (`HTTPVersion.V1_1` is now `HTTPVersion.v1_1`).
+- Remove calls to `Easy.cleanup()`; the handle is freed when it is destroyed.
+- Pass a path, or `None`, to `cookie_file` and `cookie_jar`.
+- Rename the `-D CURL_LIB_PATH` define to `-D LIBCURL_LIB_PATH`.
+- Import the low-level bindings from `mojo_curl.curl` instead of `mojo_curl.c`.
+
+### Added
+
+- Typed errors, exported from `mojo_curl`:
+  - `CurlError`: a failed libcurl call, with the `CURLcode` in `.code`.
+  - `InfoError`: a union of `.curl(CurlError)` and
+    `.unavailable(InfoUnavailableError)`, for info getters that have no value.
+  - `HeaderError`: a failed header lookup, with the reason from `.result()`.
+  - `EasyInitError` and `OutOfMemoryError`.
+  - In `mojo_curl.curl`, `LibraryLoadError` and its cases, used in the message
+    shown when libcurl cannot be loaded.
+- `Easy.header(name, index=0, origin=HeaderOrigin.HEADER)` returns a single
+  response header (`curl_easy_header`).
+- Enums for options that take one of a fixed set of values: `IpResolve`,
+  `ProxyType`, `Netrc` and `TimeCondition`. Each has `code()` for the raw
+  libcurl value, and printing one shows the libcurl constant name.
+- `HTTPVersion.v3_only`, and the `ProxyType` cases `https`, `https2` and `https3`.
+- `Easy.get_info_off_t()` for `curl_off_t` information.
+- `Info.SIZE_UPLOAD_T` and `Info.SIZE_DOWNLOAD_T`.
+- `Info.SPEED_DOWNLOAD`, `Info.SPEED_UPLOAD`, `Info.CONTENT_LENGTH_DOWNLOAD` and
+  `Info.CONTENT_LENGTH_UPLOAD`: libcurl's deprecated `double` codes, under their
+  correct names.
+- `CURLAUTH_BEARER` and `CURLAUTH_HTTPSIG`, plus the `CURLHE_*`,
+  `CURL_HTTP_VERSION_3ONLY` and `CURLPROXY_HTTPS*` constants.
+- A binding for `curl_free`.
+- `pixi run cabi_check` checks the size, alignment and field offsets of
+  mojo-curl's C structs, typedefs and constants against `curl.h`.
+- `pixi run test_readme_examples` compiles the README's code examples.
+- A pre-commit hook that reports unused imports.
+
+### Changed
+
+- **Breaking:** libcurl's variadic functions (`curl_easy_setopt`,
+  `curl_easy_getinfo`) are called directly, so the `curl_wrapper` shim library
+  is no longer needed or installed.
+- **Breaking:** the low-level bindings moved from `mojo_curl.c` to
+  `mojo_curl.curl`:
+  - the `curl_ffi()` accessor is now `curl()`;
+  - the bindings struct is now `curl_handle`, and resolves every libcurl
+    function once, when it loads;
+  - the C functions are also available as free functions in
+    `mojo_curl.curl.functions`.
+- **Breaking:** `perform()` and every option setter raise `CurlError` instead of
+  returning a `Result`.
+- **Breaking:** the info getters raise `CurlError` or `InfoError` instead of a
+  generic `Error`. String getters such as `redirect_url()` raise
+  `InfoError.unavailable` when libcurl has no value.
+- **Breaking:** `http_headers`, `resolve` and `connect_to` take ownership of the
+  `CurlList`. libcurl reads the list for the life of the handle, so the handle
+  keeps it alive and frees it when closed, reset, or given another list. An empty
+  list now clears the option.
+- **Breaking:** `post_fields` is renamed to `unsafe_post_fields`, because libcurl
+  reads the buffer during `perform()` without copying it. Prefer
+  `post_fields_copy`.
+- **Breaking:** `HTTPVersion`, `SSLVersion` and `CurlHeaderResult` are enums, and
+  their cases are lowercase.
+- **Breaking:** `ssl_version`, `proxy_ssl_version`, `ssl_min_max_version` and
+  `proxy_ssl_min_max_version` take `SSLVersion`; `ip_resolve`, `proxy_type`,
+  `netrc` and `time_condition` take the new enums instead of `Int`.
+- **Breaking:** `download_size()`, `upload_size()`, `speed_download()` and
+  `speed_upload()` return `Int64` instead of `Float64`. They now use libcurl's
+  `curl_off_t` codes, because the `double` codes are deprecated.
+- **Breaking:** `escape()` raises `OutOfMemoryError` and returns a `String` that
+  mojo-curl owns.
+- **Breaking:** `CurlList.append()` and the `CurlList` constructors raise
+  `OutOfMemoryError`.
+- **Breaking:** `cookie_file` and `cookie_jar` require a path argument. Pass
+  `None` to `cookie_file` to enable the cookie engine without reading a file.
+  `cookie_jar` no longer writes to standard output by default.
+- **Breaking:** the compile-time define for the libcurl path is
+  `LIBCURL_LIB_PATH`, matching the environment variable and the README. The old
+  `CURL_LIB_PATH` define is ignored.
+- **Breaking:** `reset()` requires a mutable `Easy`.
+- `curl_sockaddr` uses the standard library's `sockaddr` with the target
+  platform's layout, instead of a custom definition.
+- `curl_slist.next`, `curl_httppost.next` and `curl_httppost.more` are
+  `Optional` pointers, since libcurl ends its lists with null.
+- If libcurl cannot be loaded, or `curl_global_init` fails, mojo-curl aborts with
+  a message naming the cause.
+- `CurlList` iteration uses the `__next__` iterator protocol.
+
+### Fixed
+
+- The `*_blob` setters (`ssl_cert_blob`, `ssl_key_blob`, `ssl_cainfo_blob`,
+  `proxy_ssl_cainfo_blob`, `issuer_cert_blob`, `proxy_issuer_cert_blob`) passed
+  raw bytes where libcurl expects a `struct curl_blob`, so libcurl read invalid
+  memory.
+- `post_fields` and `post_fields_copy` did not set the data size, so libcurl used
+  `strlen` and read past buffers that were not NUL-terminated.
+- `Easy.cleanup()` freed the handle a second time when the `Easy` was destroyed.
+- `escape()` leaked the string libcurl allocated, and stopped at the first NUL
+  byte.
+- `http_headers`, `resolve` and `connect_to` let the caller free a list that
+  libcurl was still using.
+- The `curl_easy_upkeep` binding called `curl_easy_send`.
+- `CURLAUTH_ANY` and `CURLAUTH_ANYSAFE` had the wrong values.
+- `Info.SPEED_DOWNLOAD_T`, `SPEED_UPLOAD_T`, `CONTENT_LENGTH_DOWNLOAD_T` and
+  `CONTENT_LENGTH_UPLOAD_T` pointed at libcurl's `double` codes instead of the
+  `curl_off_t` ones.
+- `CurlList` iteration looped forever on Mojo versions that no longer call
+  `__has_next__`.
+- Incorrect docstrings: `CurlHeaderResult` descriptions were shifted by one case,
+  `headers()` described the wrong behaviour, `post_fields` named the wrong
+  option, and `escape()` told callers to free the result.
+- `curl.se` documentation links were misspelled.
+- Two README examples did not compile.
+
+### Removed
+
+- **Breaking:** the `shim/` C library (`libcurl_wrapper`) and its build files.
+- **Breaking:** `Easy.cleanup()`.
+- **Breaking:** the `Int` constructors on `HTTPVersion`, `SSLVersion` and
+  `CurlHeaderResult`.
+
+[Unreleased]: https://github.com/thatstoasty/mojo-curl/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/thatstoasty/mojo-curl/compare/v0.4.7...v0.5.0

@@ -88,19 +88,16 @@ Compile-time defines take priority over environment variables. If neither is set
 
 ```mojo
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 def main() raises:
     var easy = Easy()
 
     # Set the URL to request
-    _ = easy.url("https://httpbin.org/get")
+    easy.url("https://httpbin.org/get")
 
-    # Perform the request (response goes to stdout by default)
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
-
+    # Perform the request (response goes to stdout by default).
+    # Setters and `perform` raise a `CurlError` if libcurl reports a failure.
+    easy.perform()
 ```
 
 ### Using a write callback
@@ -110,7 +107,7 @@ Define a callback function to handle received data instead of printing to stdout
 ```mojo
 from std.ffi import c_char, c_size_t
 
-from mojo_curl import Easy, Result
+from mojo_curl import Easy
 from mojo_curl.curl.types import MutExternalPointer
 
 def write_callback(
@@ -126,39 +123,35 @@ def write_callback(
 
 def main() raises:
     var easy = Easy()
-    _ = easy.url("https://httpbin.org/get")
-    _ = easy.write_function(write_callback)
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.url("https://httpbin.org/get")
+    easy.write_function(write_callback)
+    easy.perform()
 ```
 
 ### Setting custom HTTP headers
 
-Use `CurlList` to attach headers to your request:
+Use `CurlList` to attach headers to your request. libcurl keeps reading the list
+during every transfer, so `http_headers` (like `resolve` and `connect_to`) takes
+ownership of it:
 
 ```mojo
-from mojo_curl import Easy, CurlList
-from mojo_curl.result import Result
+from mojo_curl import CurlList, Easy
 
 def main() raises:
     var easy = Easy()
 
-    _ = easy.url("https://httpbin.org/get")
+    easy.url("https://httpbin.org/get")
 
     # Headers are passed as a dictionary
     var headers = CurlList({
         "User-Agent": "mojo-curl/1.0",
         "Accept": "application/json",
     })
-    _ = easy.http_headers(headers)
+    # The handle takes ownership of the list and frees it when it is closed,
+    # reset, or given another list.
+    easy.http_headers(headers^)
 
-    var result = easy.perform()
-    if result != Result.OK:
-        headers^.free()
-        raise Error(easy.describe_error(result))
-
-    headers^.free()
+    easy.perform()
 ```
 
 ### Reading response headers
@@ -167,43 +160,45 @@ After performing a request, you can read the response headers:
 
 ```mojo
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 def main() raises:
     var easy = Easy()
 
-    _ = easy.url("https://httpbin.org/get")
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.url("https://httpbin.org/get")
+    easy.perform()
 
+    # One header (matched case-insensitively).
+    print("Content-Type:", easy.header("content-type"))
+
+    # Every header.
     var response_headers = easy.headers()
     for pair in response_headers.items():
         print(String(pair.key, ": ", pair.value))
 ```
 
+`header()` raises a `HeaderError` when the header is absent;
+`e.result()` returns the `CurlHeaderResult`, such as `CurlHeaderResult.missing`.
+
 ### Making a POST request
 
 ```mojo
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 def main() raises:
     var easy = Easy()
 
-    _ = easy.url("https://httpbin.org/post")
+    easy.url("https://httpbin.org/post")
     # `post_fields_copy` copies the body, so it can be built from a temporary.
     var body = String("field1=", 1, "&field2=", 2)
-    _ = easy.post_fields_copy(body.as_bytes())
+    easy.post_fields_copy(body.as_bytes())
 
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()
 ```
 
-`post_fields` sends the bytes without copying them, so they must stay alive until
-`perform()` returns. Mojo destroys a value right after its last use, so keep the
-buffer alive past `perform()` (for example with `_ = data^`), or use `post_fields_copy`.
+`unsafe_post_fields` sends the bytes without copying them, so they must stay
+alive until `perform()` returns. Mojo destroys a value right after its last use,
+so keep the buffer alive past `perform()` (for example with `_ = data^`).
+Prefer `post_fields_copy` unless avoiding the copy matters.
 
 ### Choosing protocol settings
 
@@ -223,19 +218,17 @@ Each enum's `code()` returns the raw libcurl value, and printing one shows the
 libcurl constant name (for example `CURL_HTTP_VERSION_2TLS`).
 
 ```mojo
-from mojo_curl import Easy, HTTPVersion, IpResolve, Result, SSLVersion
+from mojo_curl import Easy, HTTPVersion, IpResolve, SSLVersion
 
 def main() raises:
     var easy = Easy()
-    _ = easy.url("https://httpbin.org/get")
-    _ = easy.http_version(HTTPVersion.v2_tls)
-    _ = easy.ip_resolve(IpResolve.v4)
+    easy.url("https://httpbin.org/get")
+    easy.http_version(HTTPVersion.v2_tls)
+    easy.ip_resolve(IpResolve.v4)
     # Require TLS 1.2 or 1.3.
-    _ = easy.ssl_min_max_version(SSLVersion.tlsv1_2, SSLVersion.tlsv1_3)
+    easy.ssl_min_max_version(SSLVersion.tlsv1_2, SSLVersion.tlsv1_3)
 
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()
 ```
 
 ### Enabling verbose output
@@ -244,47 +237,56 @@ Useful for debugging requests and seeing the full protocol exchange:
 
 ```mojo
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 def main() raises:
     var easy = Easy()
 
-    _ = easy.url("https://httpbin.org/get")
-    _ = easy.verbose()
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.url("https://httpbin.org/get")
+    easy.verbose()
+    easy.perform()
 ```
-
 
 ## Error handling
 
-Transfers and option setters return a `Result` (libcurl's `CURLcode`), which you
-compare against constants such as `Result.OK`. `easy.describe_error(result)`
-gives libcurl's description of a code.
-
-Methods that raise use typed errors, all exported from `mojo_curl`:
+mojo-curl reports failures by raising typed errors, all exported from `mojo_curl`:
 
 | Error | Raised by | Meaning |
 | --- | --- | --- |
 | `EasyInitError` | `Easy()` | libcurl could not create the handle. |
-| `CurlError` | numeric info getters such as `response_code()`, `total_time()`, `cookies()` | libcurl returned an error code, stored in `.code`. |
+| `CurlError` | `perform()`, every option setter, and numeric info getters such as `response_code()` and `total_time()` | libcurl returned an error code. `.code` is the `Result` (libcurl's `CURLcode`), such as `Result.COULDNT_CONNECT`, and printing the error includes libcurl's description. |
 | `InfoError` | string info getters such as `effective_url()`, `redirect_url()`, `content_type()` | Either `.curl(CurlError)`, or `.unavailable(InfoUnavailableError)` when libcurl has no value, for example `redirect_url()` without a redirect. |
+| `HeaderError` | `header()` | The header is missing, `index` is out of range, or libcurl failed. `.result()` gives the `CurlHeaderResult`. |
 | `OutOfMemoryError` | `CurlList.append()`, the `CurlList` constructors, `escape()` | libcurl could not allocate memory. |
-| `EmptyListError` | `resolve()`, `connect_to()` | The list passed in was empty. |
 
 All of them are `Writable`, so a function declared plain `raises` can call these
-methods and let the error propagate. To handle a case, catch it and `match` on it:
+methods and let the error propagate. To handle one, catch it. A `CurlError`
+carries the code:
 
 ```mojo
 from mojo_curl import Easy, Result
 
 def main() raises:
     var easy = Easy()
-    _ = easy.url("https://httpbin.org/get")
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.url("https://httpbin.org/status/404")
+    easy.fail_on_error()
+    try:
+        easy.perform()
+    except e:
+        if e.code == Result.HTTP_RETURNED_ERROR:
+            print("The server answered with an error status:", e)
+        else:
+            raise e
+```
+
+`InfoError` is a union, so `match` on it:
+
+```mojo
+from mojo_curl import Easy
+
+def main() raises:
+    var easy = Easy()
+    easy.url("https://httpbin.org/get")
+    easy.perform()
 
     try:
         print("Redirected to", easy.redirect_url())

@@ -1,7 +1,8 @@
 """Global CURL FFI API singleton instance."""
 
 from mojo_curl.curl.handle import curl_handle
-from mojo_curl.curl.types import CURL_GLOBAL_DEFAULT, MutExternalPointer
+from mojo_curl.curl.types import CURL_GLOBAL_DEFAULT, CURLE_OK, MutExternalPointer
+from std import os
 from std.ffi import _get_global
 from std.memory.alloc import unsafe_alloc
 
@@ -9,7 +10,9 @@ from std.memory.alloc import unsafe_alloc
 def _init_global() -> Optional[MutExternalPointer[NoneType]]:
     var ptr = unsafe_alloc[curl_handle](1)
     ptr.unsafe_write(curl_handle())
-    _ = ptr[]._curl_global_init(CURL_GLOBAL_DEFAULT)
+    var result = ptr[]._curl_global_init(CURL_GLOBAL_DEFAULT)
+    if result != CURLE_OK:
+        os.abort(t"libcurl global init failed")
     return ptr.unsafe_bitcast[NoneType]()
 
 

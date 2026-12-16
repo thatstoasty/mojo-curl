@@ -7,15 +7,14 @@ from std.time import sleep
 from mojo_curl import CurlHeaderResult, CurlList, Easy, HTTPVersion, ProxyType, Result, SSLVersion, TimeCondition
 
 
-def _perform(easy: Easy) raises -> Result:
+def _perform(easy: Easy) raises:
     """Perform the request, retrying while httpbin rate-limits body-echo requests (HTTP 429)."""
-    var result = easy.perform()
+    easy.perform()
     var retries = 0
-    while result == Result.OK and easy.response_code() == 429 and retries < 3:
+    while easy.response_code() == 429 and retries < 3:
         sleep(1.1)
-        result = easy.perform()
+        easy.perform()
         retries += 1
-    return result
 
 
 def _buffer_callback(
@@ -36,27 +35,26 @@ def test_cainfo_blob_verifies_https() raises -> None:
     with open(os.getenv("CONDA_PREFIX") + "/ssl/cacert.pem", "r") as f:
         pem = f.read_bytes()
     var easy = Easy()
-    _ = easy.url("https://httpbin.org/get")
-    assert_equal(easy.ssl_cainfo_blob(pem), Result.OK)
-    assert_equal(easy.perform(), Result.OK)
+    easy.url("https://httpbin.org/get")
+    easy.ssl_cainfo_blob(pem)
+    easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_post_fields_without_nul_terminator() raises -> None:
-    """`post_fields` must send exactly the span, even when no NUL byte follows it."""
+    """`unsafe_post_fields` must send exactly the span, even when no NUL byte follows it."""
     var data: List[UInt8] = [UInt8(ord("a")), UInt8(ord("=")), UInt8(ord("1"))]
     # Fill the rest of the allocation so a `strlen` read would run past the data.
     data.reserve(64)
     var body = List[UInt8]()
     var easy = Easy()
-    _ = easy.url("https://httpbin.org/post")
-    assert_equal(easy.post_fields(data), Result.OK)
-    _ = easy.write_function(_buffer_callback)
-    _ = easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
-    var result = _perform(easy)
+    easy.url("https://httpbin.org/post")
+    easy.unsafe_post_fields(data)
+    easy.write_function(_buffer_callback)
+    easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    _perform(easy)
     # libcurl reads `data` during `perform`; keep it alive until then.
     _ = data^
-    assert_equal(result, Result.OK)
     var text = String(unsafe_from_utf8=body)
     assert_true('"a": "1"' in text, text)
 
@@ -65,15 +63,14 @@ def test_post_fields_copy_without_nul_terminator() raises -> None:
     """`post_fields_copy` must copy exactly the span, so the data may be freed before `perform`."""
     var body = List[UInt8]()
     var easy = Easy()
-    _ = easy.url("https://httpbin.org/post")
+    easy.url("https://httpbin.org/post")
     var data: List[UInt8] = [UInt8(ord("b")), UInt8(ord("=")), UInt8(ord("2"))]
     data.reserve(64)
-    assert_equal(easy.post_fields_copy(data), Result.OK)
+    easy.post_fields_copy(data)
     _ = data^
-    _ = easy.write_function(_buffer_callback)
-    _ = easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
-    var result = _perform(easy)
-    assert_equal(result, Result.OK)
+    easy.write_function(_buffer_callback)
+    easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    _perform(easy)
     var text = String(unsafe_from_utf8=body)
     assert_true('"b": "2"' in text, text)
 
@@ -88,8 +85,8 @@ def test_escape_encodes_and_frees() raises -> None:
 
 def test_redirect_url_unavailable_is_info_error() raises -> None:
     var easy = Easy()
-    _ = easy.url("https://httpbin.org/get")
-    assert_equal(easy.perform(), Result.OK)
+    easy.url("https://httpbin.org/get")
+    easy.perform()
     try:
         _ = easy.redirect_url()
     except e:
@@ -101,17 +98,91 @@ def test_redirect_url_unavailable_is_info_error() raises -> None:
     raise Error("expected redirect_url() to raise without a redirect")
 
 
-def test_resolve_empty_list_raises_empty_list_error() raises -> None:
+def test_resolve_empty_list_clears_mappings() raises -> None:
     var easy = Easy()
     var list = CurlList()
     try:
-        _ = easy.resolve(list)
+        list.append("httpbin.org:443:127.0.0.1")
     except e:
         list^.free()
-        assert_equal(e.option, "resolve")
+        raise e^
+    easy.resolve(list^)
+    # An empty list removes the mapping, so the real address is used again.
+    easy.resolve(CurlList())
+    easy.url("https://httpbin.org/get")
+    _perform(easy)
+    assert_equal(easy.response_code(), 200)
+
+
+def test_perform_raises_curl_error() raises -> None:
+    var easy = Easy()
+    easy.url("http://127.0.0.1:1/")
+    try:
+        easy.perform()
+    except e:
+        assert_equal(e.code, Result.COULDNT_CONNECT)
+        assert_true("Could not connect" in String(e), String(e))
         return
-    list^.free()
-    raise Error("expected resolve() to raise for an empty list")
+    raise Error("expected perform() to raise when the connection is refused")
+
+
+def test_header_returns_value_and_reports_missing() raises -> None:
+    var easy = Easy()
+    easy.url("https://httpbin.org/response-headers?X-Twice=a&X-Twice=b")
+    _perform(easy)
+    assert_equal(easy.header("content-type"), "application/json")
+    assert_equal(easy.header("X-Twice", index=1), "b")
+    var missing = False
+    try:
+        _ = easy.header("X-Not-Sent")
+    except e:
+        missing = e.result().value() == CurlHeaderResult.missing
+    assert_true(missing, "a missing header should raise CurlHeaderResult.missing")
+    var bad_index = False
+    try:
+        _ = easy.header("X-Twice", index=5)
+    except e:
+        bad_index = e.result().value() == CurlHeaderResult.bad_index
+    assert_true(bad_index, "an out-of-range index should raise CurlHeaderResult.bad_index")
+
+
+def test_easy_owns_list_options() raises -> None:
+    """The lists libcurl keeps using are owned by the handle, so callers cannot free them early."""
+    var easy = Easy()
+    easy.url("https://httpbin.org/headers")
+    var body = List[UInt8]()
+    easy.write_function(_buffer_callback)
+    easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    easy.http_headers(CurlList({"X-First": "one"}))
+    # Replacing the list frees the first one; libcurl must only see the second.
+    easy.http_headers(CurlList({"X-Second": "two"}))
+    # Allocate and free memory so a dangling list pointer would read garbage.
+    for _ in range(100):
+        var scratch = CurlList({"X-Scratch": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"})
+        scratch^.free()
+    _perform(easy)
+    var text = String(unsafe_from_utf8=body)
+    assert_true("X-Second" in text, text)
+    assert_false("X-First" in text, text)
+    assert_false("X-Scratch" in text, text)
+
+    # `reset` clears the options and frees the owned lists.
+    easy.reset()
+    body.clear()
+    easy.url("https://httpbin.org/headers")
+    easy.write_function(_buffer_callback)
+    easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    _perform(easy)
+    text = String(unsafe_from_utf8=body)
+    assert_false("X-Second" in text, text)
+
+    # An empty list removes the headers.
+    easy.http_headers(CurlList({"X-Third": "three"}))
+    easy.http_headers(CurlList())
+    body.clear()
+    _perform(easy)
+    text = String(unsafe_from_utf8=body)
+    assert_false("X-Third" in text, text)
 
 
 def test_enum_codes_match_libcurl() raises -> None:
@@ -126,10 +197,10 @@ def test_enum_codes_match_libcurl() raises -> None:
 
 def test_ssl_min_max_version_accepts_enums() raises -> None:
     var easy = Easy()
-    assert_equal(easy.ssl_min_max_version(SSLVersion.tlsv1_2, SSLVersion.tlsv1_3), Result.OK)
-    assert_equal(easy.ssl_version(SSLVersion.tlsv1_2), Result.OK)
-    assert_equal(easy.proxy_type(ProxyType.socks5), Result.OK)
-    assert_equal(easy.time_condition(TimeCondition.if_modified_since), Result.OK)
+    easy.ssl_min_max_version(SSLVersion.tlsv1_2, SSLVersion.tlsv1_3)
+    easy.ssl_version(SSLVersion.tlsv1_2)
+    easy.proxy_type(ProxyType.socks5)
+    easy.time_condition(TimeCondition.if_modified_since)
 
 
 def main() raises -> None:

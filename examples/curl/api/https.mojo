@@ -1,7 +1,6 @@
 # Converted from allexamples/https.c
 # Simple HTTPS GET
 
-from mojo_curl.result import Result
 
 from mojo_curl import Easy
 
@@ -9,7 +8,7 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    _ = easy.url("https://example.com/")
+    easy.url("https://example.com/")
 
     # Uncomment to skip peer certificate verification (NOT recommended in
     # production — disabling this makes the connection insecure):
@@ -19,8 +18,6 @@ def main() raises:
     # _ = easy.ssl_verify_host(verify=False)
 
     # Cache the CA cert bundle in memory for a week (604800 seconds)
-    _ = easy.dns_cache_timeout(604800)
+    easy.dns_cache_timeout(604800)
 
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()

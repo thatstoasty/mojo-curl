@@ -1,7 +1,7 @@
 """`libcurl` bindings for Mojo!"""
 
 from mojo_curl.easy import Easy
-from mojo_curl.error import CurlError, EasyInitError, EmptyListError, InfoError, InfoUnavailableError, OutOfMemoryError
+from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, InfoUnavailableError, OutOfMemoryError
 from mojo_curl.header import CurlHeaderResult, HeaderOrigin
 from mojo_curl.http import HTTPVersion, TimeCondition
 from mojo_curl.info import Info

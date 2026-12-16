@@ -82,6 +82,7 @@ from mojo_curl.curl.types import (
     CURLE_USE_SSL_FAILED,
     CURLE_WRITE_ERROR,
 )
+from mojo_curl.error import CurlError
 from std.ffi import c_int
 
 
@@ -268,3 +269,12 @@ struct Result(Equatable, TrivialRegisterPassable, Writable):
             value: The integer value to convert to Result.
         """
         self.value = value
+
+    def raise_if_error(self) raises CurlError:
+        """Raise if libcurl reported a failure.
+
+        Raises:
+            CurlError: If `result` is not `Result.OK`.
+        """
+        if self != Result.OK:
+            raise CurlError(self)

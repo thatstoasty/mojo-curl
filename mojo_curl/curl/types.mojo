@@ -1543,6 +1543,18 @@ comptime CURLINFO_PROTOCOL: CURLINFO = CURLINFO_LONG + 48  # CURL_DEPRECATED(7.8
 """Deprecated; use `CURLINFO_SCHEME` instead. The protocol used in the connection."""
 comptime CURLINFO_SCHEME: CURLINFO = CURLINFO_STRING + 49
 """The URL scheme used for the most recent connection."""
+comptime CURLINFO_SIZE_UPLOAD_T: CURLINFO = CURLINFO_OFF_T + 7
+"""Number of bytes uploaded."""
+comptime CURLINFO_SIZE_DOWNLOAD_T: CURLINFO = CURLINFO_OFF_T + 8
+"""Number of bytes downloaded."""
+comptime CURLINFO_SPEED_DOWNLOAD_T: CURLINFO = CURLINFO_OFF_T + 9
+"""Average download speed in bytes per second."""
+comptime CURLINFO_SPEED_UPLOAD_T: CURLINFO = CURLINFO_OFF_T + 10
+"""Average upload speed in bytes per second."""
+comptime CURLINFO_CONTENT_LENGTH_DOWNLOAD_T: CURLINFO = CURLINFO_OFF_T + 15
+"""Content-Length of the download, or -1 if unknown."""
+comptime CURLINFO_CONTENT_LENGTH_UPLOAD_T: CURLINFO = CURLINFO_OFF_T + 16
+"""Specified size of the upload, or -1 if unknown."""
 comptime CURLINFO_TOTAL_TIME_T: CURLINFO = CURLINFO_OFF_T + 50
 """The total time in microseconds for the previous transfer."""
 comptime CURLINFO_NAMELOOKUP_TIME_T: CURLINFO = CURLINFO_OFF_T + 51

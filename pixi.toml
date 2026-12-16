@@ -31,7 +31,6 @@ format = [{ task = "mojo_format" }, { task = "sort_imports" }]
 [package]
 name = "mojo-curl"
 version = "0.5.0"
-publish = true
 
 [package.build]
 backend = { name = "pixi-build-mojo", version = "0.*" }
