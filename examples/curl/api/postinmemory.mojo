@@ -1,10 +1,10 @@
 # Converted from allexamples/postinmemory.c
 # Make an HTTP POST with data from memory and collect the response in memory
 
+from mojo_curl.curl.types import MutExternalPointer
 from std.ffi import c_char, c_size_t
 
 from mojo_curl import Easy, Result
-from mojo_curl.c.types import MutExternalPointer
 
 
 def write_callback(

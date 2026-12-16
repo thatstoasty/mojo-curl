@@ -1,18 +1,32 @@
 """CURL easy interface for performing HTTP requests."""
 
-from std.ffi import c_long
-from std.pathlib import Path
-from std.collections.string.string import CStringSpan
-
 from mojo_curl._easy import InnerEasy
-from mojo_curl.list import CurlList
-from mojo_curl.c.types import curl_write_callback, curl_read_callback
+from mojo_curl.curl.types import MutExternalPointer, curl_read_callback, curl_write_callback
+from mojo_curl.error import CurlError, EasyInitError, EmptyListError, InfoError, OutOfMemoryError
+from mojo_curl.header import HeaderOrigin
+from mojo_curl.http import HTTPVersion, TimeCondition
 from mojo_curl.info import Info
+from mojo_curl.list import CurlList
+from mojo_curl.network import IpResolve, Netrc, ProxyType
 from mojo_curl.option import Option
 from mojo_curl.result import Result
-from mojo_curl.header import HeaderOrigin
-from mojo_curl.http import HTTPVersion
+from mojo_curl.ssl import SSLVersion
 from mojo_curl.ssl_options import SSLOption
+from std.collections.string.string import CStringSpan
+from std.ffi import c_long
+from std.pathlib import Path
+
+
+def _c_long_bool(condition: Bool) -> c_long:
+    """Convert a boolean to a c_long parameter.
+
+    Args:
+        condition: Boolean parameter.
+
+    Returns:
+        1 if True, else 0.
+    """
+    return c_long(1) if condition else c_long(0)
 
 
 struct Easy(Movable):
@@ -21,11 +35,11 @@ struct Easy(Movable):
     var inner: InnerEasy
     """The inner easy handle that manages the libcurl resources."""
 
-    def __init__(out self) raises:
+    def __init__(out self) raises EasyInitError:
         """Initialize an Easy handle for performing HTTP requests.
 
         Raises:
-            Error: If initialization of the underlying easy handle fails.
+            EasyInitError: If libcurl cannot create the easy handle.
         """
         self.inner = InnerEasy()
 
@@ -61,11 +75,8 @@ struct Easy(Movable):
         """
         return self.inner.set_option(option.value, parameter)
 
-    def set_option[origin: ImmOrigin, //](self, option: Option, parameter: Optional[OpaquePointer[origin]]) -> Result:
+    def set_option(self, option: Option, parameter: Optional[Pointer[NoneType, _]]) -> Result:
         """Set a pointer option for a curl easy handle using safe wrapper.
-
-        Parameters:
-            origin: The lifetime of the data.
 
         Args:
             option: The option to set.
@@ -76,26 +87,8 @@ struct Easy(Movable):
         """
         return self.inner.set_option(option.value, parameter)
 
-    def set_option[origin: MutOrigin, //](self, option: Option, parameter: Optional[OpaquePointer[origin]]) -> Result:
-        """Set a pointer option for a curl easy handle using safe wrapper.
-
-        Parameters:
-            origin: The lifetime of the data.
-
-        Args:
-            option: The option to set.
-            parameter: The pointer parameter to set for the option.
-
-        Returns:
-            A `Result` indicating success or failure of the operation.
-        """
-        return self.inner.set_option(option.value, parameter)
-
-    def set_option[origin: Origin, //](self, option: Option, parameter: Span[UInt8, origin]) -> Result:
+    def set_option(self, option: Option, parameter: Span[UInt8, _]) -> Result:
         """Set a bytes option for a curl easy handle using safe wrapper.
-
-        Parameters:
-            origin: The lifetime of the data.
 
         Args:
             option: The option to set.
@@ -131,7 +124,7 @@ struct Easy(Movable):
         var path = String(parameter)
         return self.set_option(option, path.as_c_string_span())
 
-    def get_info(self, info: Info) raises -> String:
+    def get_info(self, info: Info) raises InfoError -> String:
         """Get string information from the curl handle.
 
         Args:
@@ -141,11 +134,11 @@ struct Easy(Movable):
             The requested string information.
 
         Raises:
-            Error: If retrieving the info fails.
+            InfoError: If libcurl fails to read it, or has no value for it.
         """
-        return self.inner.get_info(info)
+        return String(self.inner.get_info(info))
 
-    def get_info_long(self, info: Info) raises -> c_long:
+    def get_info_long(self, info: Info) raises CurlError -> c_long:
         """Get long/integer information from the curl handle.
 
         Args:
@@ -155,11 +148,11 @@ struct Easy(Movable):
             The requested long/integer information.
 
         Raises:
-            Error: If retrieving the info fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.inner.get_info_long(info)
 
-    def get_info_float(self, info: Info) raises -> Float64:
+    def get_info_float(self, info: Info) raises CurlError -> Float64:
         """Get floating-point information from the curl handle.
 
         Args:
@@ -169,26 +162,25 @@ struct Easy(Movable):
             The requested floating-point information.
 
         Raises:
-            Error: If retrieving the info fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.inner.get_info_float(info)
 
-    def get_info_ptr[origin: MutOrigin, //](self, info: Info, mut ptr: MutOpaquePointer[origin]) raises:
+    def get_info_ptr(self, info: Info) raises InfoError -> MutExternalPointer[NoneType]:
         """Get pointer information from the curl handle.
-
-        Parameters:
-            origin: The origin of the pointer.
 
         Args:
             info: The info type to retrieve.
-            ptr: Output parameter to receive the pointer.
+
+        Returns:
+            The requested pointer.
 
         Raises:
-            Error: If retrieving the info fails.
+            InfoError: If libcurl fails to read it, or has no value for it.
         """
-        return self.inner.get_info_ptr(info, ptr)
+        return self.inner.get_info_ptr(info)
 
-    def get_info_curl_slist(self, info: Info) raises -> CurlList:
+    def get_info_curl_slist(self, info: Info) raises CurlError -> CurlList:
         """Get curl slist information from the curl handle.
 
         Args:
@@ -198,7 +190,7 @@ struct Easy(Movable):
             The requested curl slist as a CurlList.
 
         Raises:
-            Error: If retrieving the info fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.inner.get_info_curl_slist(info)
 
@@ -209,10 +201,6 @@ struct Easy(Movable):
             Result: The result of the file transfer operation.
         """
         return self.inner.perform()
-
-    def cleanup(self):
-        """End a libcurl easy handle."""
-        self.inner.cleanup()
 
     def reset(self):
         """Reset all options of this handle to their default value."""
@@ -227,7 +215,7 @@ struct Easy(Movable):
         Returns:
             A human-readable description of the error code.
         """
-        return self.inner.describe_error(code)
+        return String(self.inner.describe_error(code))
 
     # Behavior options
     def verbose(self, *, verbose: Bool = True) -> Result:
@@ -246,7 +234,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.VERBOSE, c_long(Int(verbose)))
+        return self.set_option(Option.VERBOSE, _c_long_bool(verbose))
 
     def show_header(self, *, show: Bool = True) -> Result:
         """Indicates whether header information is streamed to the output body of
@@ -268,7 +256,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.HEADER, c_long(Int(show)))
+        return self.set_option(Option.HEADER, _c_long_bool(show))
 
     def progress(self, *, progress: Bool = True) -> Result:
         """Indicates whether a progress meter will be shown for requests done with
@@ -285,7 +273,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.NO_PROGRESS, c_long(Int(not progress)))
+        return self.set_option(Option.NO_PROGRESS, _c_long_bool(not progress))
 
     def signal(self, *, signal: Bool = True) -> Result:
         """Inform libcurl whether or not it should install signal handlers or
@@ -300,7 +288,7 @@ struct Easy(Movable):
         that this library is threadsafe by default. See the [libcurl docs] for
         some more information.
 
-        [libcurl docs]: https://mojo_curl.haxx.se/libcurl/c/threadsafe.html
+        [libcurl docs]: https://curl.se/libcurl/c/threadsafe.html
 
         Args:
             signal: Whether to allow signal handling.
@@ -308,7 +296,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.NO_SIGNAL, c_long(Int(not signal)))
+        return self.set_option(Option.NO_SIGNAL, _c_long_bool(not signal))
 
     def wildcard_match(self, *, enable: Bool = True) -> Result:
         """Indicates whether multiple files will be transferred based on the file
@@ -325,7 +313,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.WILDCARD_MATCH, c_long(Int(enable)))
+        return self.set_option(Option.WILDCARD_MATCH, _c_long_bool(enable))
 
     # =========================================================================
     # Error options
@@ -346,7 +334,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.FAIL_ON_ERROR, c_long(Int(fail)))
+        return self.set_option(Option.FAIL_ON_ERROR, _c_long_bool(fail))
 
     # =========================================================================
     # Network options
@@ -389,7 +377,7 @@ struct Easy(Movable):
     # =========================================================================
     # Connection options
 
-    def connect_to(self, list: CurlList) raises -> Result:
+    def connect_to(self, list: CurlList) raises EmptyListError -> Result:
         """Connect to a specific host and port.
 
         Each single string should be written using the format
@@ -410,10 +398,10 @@ struct Easy(Movable):
             A `Result` indicating success or failure of the operation.
 
         Raises:
-            Error: If the provided list is empty.
+            EmptyListError: If `list` is empty.
         """
         if not list.unsafe_ptr():
-            raise Error(t"Failed to set `connect_to` option: `list` cannot be empty.")
+            raise EmptyListError("connect_to")
         return self.set_option(Option.CONNECT_TO, list.unsafe_ptr().value().unsafe_bitcast[NoneType]())
 
     def path_as_is(self, *, as_is: Bool = True) -> Result:
@@ -428,7 +416,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.PATH_AS_IS, c_long(Int(as_is)))
+        return self.set_option(Option.PATH_AS_IS, _c_long_bool(as_is))
 
     def proxy(self, var url: String) -> Result:
         """Provide the URL of a proxy to use.
@@ -490,7 +478,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.HTTP_PROXY_TUNNEL, c_long(Int(tunnel)))
+        return self.set_option(Option.HTTP_PROXY_TUNNEL, _c_long_bool(tunnel))
 
     def interface(self, var interface: String) -> Result:
         """Tell curl which interface to bind to for an outgoing network interface.
@@ -642,7 +630,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.DOH_SSL_VERIFY_PEER, c_long(Int(verify)))
+        return self.set_option(Option.DOH_SSL_VERIFY_PEER, _c_long_bool(verify))
 
     def doh_ssl_verify_host(self, *, verify: Bool = True) -> Result:
         """Tells curl to verify the DoH (DNS-over-HTTPS) server's certificate name
@@ -677,7 +665,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.DOH_SSL_VERIFY_HOST, c_long(Int(verify)))
+        return self.set_option(Option.DOH_SSL_VERIFY_HOST, _c_long_bool(verify))
 
     def proxy_cainfo(self, var cainfo: String) -> Result:
         """Set CA certificate to verify peer against for proxy.
@@ -795,10 +783,10 @@ struct Easy(Movable):
         """
         return self.set_option(Option.PROXY_KEYPASSWD, password.as_c_string_span())
 
-    def proxy_type(self, kind: Int) -> Result:
+    def proxy_type(self, kind: ProxyType) -> Result:
         """Indicates the type of proxy being used.
 
-        By default this option is `ProxyType::Http` and corresponds to
+        By default this option is `ProxyType.http` and corresponds to
         `CURLOPT_PROXYTYPE`.
 
         Args:
@@ -807,7 +795,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.PROXY_TYPE, c_long(kind))
+        return self.set_option(Option.PROXY_TYPE, kind.code())
 
     def doh_ssl_verify_status(self, *, verify: Bool = True) -> Result:
         """Pass a long as parameter set to 1 to enable or 0 to disable.
@@ -831,7 +819,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.DOH_SSL_VERIFY_STATUS, c_long(Int(verify)))
+        return self.set_option(Option.DOH_SSL_VERIFY_STATUS, _c_long_bool(verify))
 
     def buffer_size(self, size: Int) -> Result:
         """Specify the preferred receive buffer size, in bytes.
@@ -885,7 +873,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.TCP_NODELAY, c_long(Int(enable)))
+        return self.set_option(Option.TCP_NODELAY, _c_long_bool(enable))
 
     def tcp_keepalive(self, *, enable: Bool = True) -> Result:
         """Configures whether TCP keepalive probes will be sent.
@@ -902,7 +890,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.TCP_KEEPALIVE, c_long(Int(enable)))
+        return self.set_option(Option.TCP_KEEPALIVE, _c_long_bool(enable))
 
     def tcp_keepidle(self, seconds: Int) -> Result:
         """Configures the TCP keepalive idle time wait.
@@ -1080,10 +1068,10 @@ struct Easy(Movable):
         """
         return self.set_option(Option.PROXY_AUTH, c_long(auth))
 
-    def netrc(self, netrc: Int) -> Result:
+    def netrc(self, netrc: Netrc) -> Result:
         """Enable .netrc parsing.
 
-        By default the .netrc file is ignored and corresponds to `CURL_NETRC_IGNORED`.
+        By default the .netrc file is ignored (`Netrc.ignored`). Corresponds to `CURLOPT_NETRC`.
 
         Args:
             netrc: The netrc option value.
@@ -1091,7 +1079,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.NETRC, c_long(netrc))
+        return self.set_option(Option.NETRC, netrc.code())
 
     # =========================================================================
     # HTTP Options
@@ -1108,7 +1096,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.AUTO_REFERER, c_long(Int(enable)))
+        return self.set_option(Option.AUTO_REFERER, _c_long_bool(enable))
 
     def accept_encoding(self, var encoding: String) -> Result:
         """Enables automatic decompression of HTTP downloads.
@@ -1142,7 +1130,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.TRANSFER_ENCODING, c_long(Int(enable)))
+        return self.set_option(Option.TRANSFER_ENCODING, _c_long_bool(enable))
 
     def follow_location(self, *, enable: Bool = True) -> Result:
         """Follow HTTP 3xx redirects.
@@ -1159,7 +1147,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.FOLLOW_LOCATION, c_long(Int(enable)))
+        return self.set_option(Option.FOLLOW_LOCATION, _c_long_bool(enable))
 
     def unrestricted_auth(self, *, enable: Bool = True) -> Result:
         """Send credentials to hosts other than the first as well.
@@ -1176,7 +1164,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.UNRESTRICTED_AUTH, c_long(Int(enable)))
+        return self.set_option(Option.UNRESTRICTED_AUTH, _c_long_bool(enable))
 
     def max_redirections(self, max: Int) -> Result:
         """Set the maximum number of redirects allowed.
@@ -1233,7 +1221,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.POST, c_long(Int(enable)))
+        return self.set_option(Option.POST, _c_long_bool(enable))
 
     def post_fields[origin: ImmOrigin, //](self, data: Span[UInt8, origin]) -> Result:
         """Configures the data that will be uploaded as part of a POST.
@@ -1247,8 +1235,10 @@ struct Easy(Movable):
         by the calling application until the associated transfer finishes. This behavior can be
         changed (so libcurl does copy the data) by instead using the CURLOPT_COPYPOSTFIELDS (`post_fields_copy()`) option.
 
+        This also sets `CURLOPT_POSTFIELDSIZE_LARGE` to the length of `data`.
+
         By default this option is not set and corresponds to
-        `CURLOPT_COPYPOSTFIELDS`.
+        `CURLOPT_POSTFIELDS`.
 
         Parameters:
             origin: The lifetime of the data.
@@ -1259,6 +1249,10 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
+        # Without a size libcurl would `strlen` the data, reading past a buffer with no NUL byte.
+        var size = self.post_field_size_large(len(data))
+        if size != Result.OK:
+            return size
         return self.set_option(Option.POST_FIELDS, data)
 
     def post_fields_copy[origin: ImmOrigin, //](self, data: Span[UInt8, origin]) -> Result:
@@ -1279,6 +1273,10 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
+        # libcurl copies `CURLOPT_POSTFIELDSIZE` bytes, and only `strlen` bytes if it is unset.
+        var size = self.post_field_size_large(len(data))
+        if size != Result.OK:
+            return size
         return self.set_option(Option.COPY_POST_FIELDS, data)
 
     def post_field_size(self, size: Int) -> Result:
@@ -1474,7 +1472,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.COOKIE_SESSION, c_long(Int(session)))
+        return self.set_option(Option.COOKIE_SESSION, _c_long_bool(session))
 
     def cookie_list(self, var cookie: String) -> Result:
         """Add to or manipulate cookies held in memory.
@@ -1511,7 +1509,7 @@ struct Easy(Movable):
         """
         return self.set_option(Option.COOKIE_LIST, cookie.as_c_string_span())
 
-    def cookies(self) raises -> CurlList:
+    def cookies(self) raises CurlError -> CurlList:
         """Get all known cookies.
 
         Returns a linked-list of all cookies cURL knows (expired ones, too).
@@ -1522,7 +1520,7 @@ struct Easy(Movable):
             A `CurlList` containing all known cookies.
 
         Raises:
-            Error: If retrieving cookies information fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_curl_slist(Info.COOKIE_LIST)
 
@@ -1537,7 +1535,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.HTTPGET, c_long(Int(enable)))
+        return self.set_option(Option.HTTPGET, _c_long_bool(enable))
 
     # # Ask for a HTTP GET request.
     # #
@@ -1557,7 +1555,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.IGNORE_CONTENT_LENGTH, c_long(Int(ignore)))
+        return self.set_option(Option.IGNORE_CONTENT_LENGTH, _c_long_bool(ignore))
 
     def http_content_decoding(self, *, enable: Bool = True) -> Result:
         """Enable or disable HTTP content decoding.
@@ -1571,7 +1569,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.HTTP_CONTENT_DECODING, c_long(Int(enable)))
+        return self.set_option(Option.HTTP_CONTENT_DECODING, _c_long_bool(enable))
 
     def http_transfer_decoding(self, *, enable: Bool = True) -> Result:
         """Enable or disable HTTP transfer decoding.
@@ -1585,7 +1583,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.HTTP_TRANSFER_DECODING, c_long(Int(enable)))
+        return self.set_option(Option.HTTP_TRANSFER_DECODING, _c_long_bool(enable))
 
     # =========================================================================
     # Protocol Options
@@ -1658,7 +1656,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.FILE_TIME, c_long(Int(fetch)))
+        return self.set_option(Option.FILE_TIME, _c_long_bool(fetch))
 
     def nobody(self, *, enable: Bool = True) -> Result:
         """Indicate whether to download the request without getting the body.
@@ -1673,7 +1671,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.NO_BODY, c_long(Int(enable)))
+        return self.set_option(Option.NO_BODY, _c_long_bool(enable))
 
     def read_file_size(self, size: Int) -> Result:
         """Set the size of the input file to send off.
@@ -1704,7 +1702,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.UPLOAD, c_long(Int(enable)))
+        return self.set_option(Option.UPLOAD, _c_long_bool(enable))
 
     def max_filesize(self, size: Int) -> Result:
         """Configure the maximum file size to download.
@@ -1720,7 +1718,7 @@ struct Easy(Movable):
         """
         return self.set_option(Option.MAX_FILE_SIZE_LARGE, c_long(size))
 
-    def time_condition(self, cond: Int) -> Result:
+    def time_condition(self, cond: TimeCondition) -> Result:
         """Selects a condition for a time request.
 
         This value indicates how the `time_value` option is interpreted.
@@ -1734,7 +1732,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.TIME_CONDITION, c_long(cond))
+        return self.set_option(Option.TIME_CONDITION, cond.code())
 
     def time_value(self, val: Int) -> Result:
         """Sets the time value for a conditional request.
@@ -1916,7 +1914,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.FRESH_CONNECT, c_long(Int(enable)))
+        return self.set_option(Option.FRESH_CONNECT, _c_long_bool(enable))
 
     def forbid_reuse(self, *, enable: Bool = True) -> Result:
         """Make connection get closed at once after use.
@@ -1936,7 +1934,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.FORBID_REUSE, c_long(Int(enable)))
+        return self.set_option(Option.FORBID_REUSE, _c_long_bool(enable))
 
     def connect_timeout(self, timeout_ms: Int) -> Result:
         """Timeout for the connect phase.
@@ -1956,14 +1954,14 @@ struct Easy(Movable):
         """
         return self.set_option(Option.CONNECT_TIMEOUT_MS, c_long(timeout_ms))
 
-    def ip_resolve(self, resolve: Int) -> Result:
+    def ip_resolve(self, resolve: IpResolve) -> Result:
         """Specify which IP protocol version to use.
 
         Allows an application to select what kind of IP addresses to use when
         resolving host names. This is only interesting when using host names
         that resolve addresses using more than one version of IP.
 
-        By default this value is "any" and corresponds to `CURLOPT_IPRESOLVE`.
+        By default this value is `IpResolve.any` and corresponds to `CURLOPT_IPRESOLVE`.
 
         Args:
             resolve: The IP resolve preference value.
@@ -1971,9 +1969,9 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.IP_RESOLVE, c_long(resolve))
+        return self.set_option(Option.IP_RESOLVE, resolve.code())
 
-    def resolve(self, list: CurlList) raises -> Result:
+    def resolve(self, list: CurlList) raises EmptyListError -> Result:
         """Specify custom host name to IP address resolves.
 
         Allows specifying hostname to IP mappings to use before trying the
@@ -1990,7 +1988,7 @@ struct Easy(Movable):
         """
         var ptr = list.unsafe_ptr()
         if not ptr:
-            raise Error(t"Failed to set `resolve` option: `list` should not be empty.")
+            raise EmptyListError("resolve")
         return self.set_option(Option.RESOLVE, list.unsafe_ptr().value().unsafe_bitcast[NoneType]())
 
     def connect_only(self, *, enable: Bool = True) -> Result:
@@ -2011,7 +2009,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.CONNECT_ONLY, c_long(Int(enable)))
+        return self.set_option(Option.CONNECT_ONLY, _c_long_bool(enable))
 
     # =========================================================================
     # SSL/Security Options
@@ -2058,7 +2056,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.SSL_CERT_BLOB, blob)
+        return self.inner.set_option_blob(Option.SSL_CERT_BLOB, blob)
 
     def ssl_cert_type(self, var kind: String) -> Result:
         """Specify type of the client SSL certificate.
@@ -2115,7 +2113,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.SSL_KEY_BLOB, blob)
+        return self.inner.set_option_blob(Option.SSL_KEY_BLOB, blob)
 
     def ssl_key_type(self, var kind: String) -> Result:
         """Set type of the private key file.
@@ -2174,7 +2172,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.CAINFO_BLOB, blob)
+        return self.inner.set_option_blob(Option.CAINFO_BLOB, blob)
 
     def proxy_ssl_cainfo_blob[origin: ImmOrigin, //](self, blob: Span[UInt8, origin]) -> Result:
         """Set the SSL Certificate Authorities for HTTPS proxies using an in-memory
@@ -2193,7 +2191,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.PROXY_CAINFO_BLOB, blob)
+        return self.inner.set_option_blob(Option.PROXY_CAINFO_BLOB, blob)
 
     def ssl_engine(self, var engine: String) -> Result:
         """Set the SSL engine identifier.
@@ -2224,7 +2222,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.SSL_ENGINE_DEFAULT, c_long(Int(enable)))
+        return self.set_option(Option.SSL_ENGINE_DEFAULT, _c_long_bool(enable))
 
     def http_version(self, version: HTTPVersion) -> Result:
         """Set preferred HTTP version.
@@ -2238,9 +2236,9 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.HTTP_VERSION, version.value)
+        return self.set_option(Option.HTTP_VERSION, version.code())
 
-    def ssl_version(self, version: Int) -> Result:
+    def ssl_version(self, version: SSLVersion) -> Result:
         """Set preferred TLS/SSL version.
 
         By default this option is not set and corresponds to
@@ -2252,9 +2250,9 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.SSL_VERSION, c_long(version))
+        return self.set_option(Option.SSL_VERSION, version.code())
 
-    def proxy_ssl_version(self, version: Int) -> Result:
+    def proxy_ssl_version(self, version: SSLVersion) -> Result:
         """Set preferred TLS/SSL version when connecting to an HTTPS proxy.
 
         By default this option is not set and corresponds to
@@ -2266,9 +2264,9 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.PROXY_SSL_VERSION, c_long(version))
+        return self.set_option(Option.PROXY_SSL_VERSION, version.code())
 
-    def ssl_min_max_version(self, min_version: Int, max_version: Int) -> Result:
+    def ssl_min_max_version(self, min_version: SSLVersion, max_version: SSLVersion) -> Result:
         """Set preferred TLS/SSL version with minimum version and maximum version.
 
         By default this option is not set and corresponds to
@@ -2276,15 +2274,15 @@ struct Easy(Movable):
 
         Args:
             min_version: The minimum TLS/SSL version.
-            max_version: The maximum TLS/SSL version.
+            max_version: The maximum TLS/SSL version; `SSLVersion.default` means no maximum.
 
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        var version = min_version | (max_version << 16)
-        return self.set_option(Option.SSL_VERSION, c_long(version))
+        var version = min_version.code() | (max_version.code() << 16)
+        return self.set_option(Option.SSL_VERSION, version)
 
-    def proxy_ssl_min_max_version(self, min_version: Int, max_version: Int) -> Result:
+    def proxy_ssl_min_max_version(self, min_version: SSLVersion, max_version: SSLVersion) -> Result:
         """Set preferred TLS/SSL version with minimum version and maximum version
         when connecting to an HTTPS proxy.
 
@@ -2293,13 +2291,13 @@ struct Easy(Movable):
 
         Args:
             min_version: The minimum TLS/SSL version.
-            max_version: The maximum TLS/SSL version.
+            max_version: The maximum TLS/SSL version; `SSLVersion.default` means no maximum.
 
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        var version = min_version | (max_version << 16)
-        return self.set_option(Option.PROXY_SSL_VERSION, c_long(version))
+        var version = min_version.code() | (max_version.code() << 16)
+        return self.set_option(Option.PROXY_SSL_VERSION, version)
 
     def ssl_verify_host(self, *, verify: Bool = True) -> Result:
         """Verify the certificate's name against host.
@@ -2352,7 +2350,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.SSL_VERIFYPEER, c_long(Int(verify)))
+        return self.set_option(Option.SSL_VERIFYPEER, _c_long_bool(verify))
 
     def proxy_ssl_verify_peer(self, *, verify: Bool = True) -> Result:
         """Verify the peer's SSL certificate for HTTPS proxy.
@@ -2369,7 +2367,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.PROXY_SSL_VERIFYPEER, c_long(Int(verify)))
+        return self.set_option(Option.PROXY_SSL_VERIFYPEER, _c_long_bool(verify))
 
     def cainfo(self, path: Path) -> Result:
         """The file referenced should hold one or more certificates to verify the
@@ -2452,7 +2450,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.ISSUER_CERT_BLOB, blob)
+        return self.inner.set_option_blob(Option.ISSUER_CERT_BLOB, blob)
 
     def proxy_issuer_cert_blob[origin: ImmOrigin, //](self, blob: Span[UInt8, origin]) -> Result:
         """The specified byte buffer should contain the binary content of a CA
@@ -2468,7 +2466,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.PROXY_ISSUER_CERT_BLOB, blob)
+        return self.inner.set_option_blob(Option.PROXY_ISSUER_CERT_BLOB, blob)
 
     def capath(self, path: Path) -> Result:
         """Names a directory holding multiple CA certificates to verify the peer
@@ -2555,7 +2553,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.CERT_INFO, c_long(Int(enable)))
+        return self.set_option(Option.CERT_INFO, _c_long_bool(enable))
 
     def pinned_public_key(self, var pubkey: String) -> Result:
         """Set pinned public key.
@@ -2689,7 +2687,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.SSL_SESSIONID_CACHE, c_long(Int(enable)))
+        return self.set_option(Option.SSL_SESSIONID_CACHE, _c_long_bool(enable))
 
     def ssl_options(self, option: SSLOption) -> Result:
         """Inform libcurl about SSL specific behaviors.
@@ -2734,7 +2732,7 @@ struct Easy(Movable):
         total latency since in the best case, an additional server roundtrip is required
         and in the worst case, the request is delayed by CURLOPT_EXPECT_100_TIMEOUT_MS.
 
-        More info: https://mojo_curl.se/libcurl/c/CURLOPT_EXPECT_100_TIMEOUT_MS.html
+        More info: https://curl.se/libcurl/c/CURLOPT_EXPECT_100_TIMEOUT_MS.html
 
         By default this option is not set and corresponds to
         CURLOPT_EXPECT_100_TIMEOUT_MS.
@@ -2747,7 +2745,7 @@ struct Easy(Movable):
         """
         return self.set_option(Option.EXPECT_100_TIMEOUT_MS, c_long(timeout_ms))
 
-    def effective_url(self) raises -> String:
+    def effective_url(self) raises InfoError -> String:
         """Get the last used effective URL.
 
         By default this option is not set and corresponds to
@@ -2757,11 +2755,11 @@ struct Easy(Movable):
             The last used effective URL as a string.
 
         Raises:
-            Error: If retrieving the URL fails.
+            InfoError: If libcurl fails to read it, or has no value for it.
         """
         return self.get_info(Info.EFFECTIVE_URL)
 
-    def response_code(self) raises -> c_long:
+    def response_code(self) raises CurlError -> c_long:
         """Get the last response code.
 
         By default this option is not set and corresponds to
@@ -2771,11 +2769,11 @@ struct Easy(Movable):
             The last response code.
 
         Raises:
-            Error: If retrieving the response code fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_long(Info.RESPONSE_CODE)
 
-    def http_connectcode(self) raises -> c_long:
+    def http_connectcode(self) raises CurlError -> c_long:
         """Get the CONNECT response code.
 
         By default this option is not set and corresponds to
@@ -2785,11 +2783,11 @@ struct Easy(Movable):
             The CONNECT response code.
 
         Raises:
-            Error: If retrieving the response code fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_long(Info.HTTP_CONNECT_CODE)
 
-    def file_time(self) raises -> c_long:
+    def file_time(self) raises CurlError -> c_long:
         """Get the remote time of the retrieved document.
 
         By default this option is not set and corresponds to
@@ -2799,11 +2797,11 @@ struct Easy(Movable):
             The remote time of the retrieved document.
 
         Raises:
-            Error: If retrieving the file time fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_long(Info.FILE_TIME)
 
-    def redirect_count(self) raises -> c_long:
+    def redirect_count(self) raises CurlError -> c_long:
         """Get the number of redirects.
 
         By default this option is not set and corresponds to
@@ -2813,11 +2811,11 @@ struct Easy(Movable):
             The number of redirects.
 
         Raises:
-            Error: If retrieving the redirect count fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_long(Info.REDIRECT_COUNT)
 
-    def redirect_url(self) raises -> String:
+    def redirect_url(self) raises InfoError -> String:
         """Get the URL a redirect would go to.
 
         By default this option is not set and corresponds to
@@ -2827,11 +2825,11 @@ struct Easy(Movable):
             The URL a redirect would go to.
 
         Raises:
-            Error: If retrieving the redirect URL fails.
+            InfoError: If libcurl fails to read it, or has no value for it.
         """
         return self.get_info(Info.REDIRECT_URL)
 
-    def header_size(self) raises -> c_long:
+    def header_size(self) raises CurlError -> c_long:
         """Get the number of bytes of all headers received.
 
         By default this option is not set and corresponds to
@@ -2841,11 +2839,11 @@ struct Easy(Movable):
             The total number of bytes of all headers received.
 
         Raises:
-            Error: If retrieving the header size fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_long(Info.HEADER_SIZE)
 
-    def request_size(self) raises -> c_long:
+    def request_size(self) raises CurlError -> c_long:
         """Get the number of bytes sent in the request.
 
         By default this option is not set and corresponds to
@@ -2855,11 +2853,11 @@ struct Easy(Movable):
             The total number of bytes sent in the request.
 
         Raises:
-            Error: If retrieving the request size fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_long(Info.REQUEST_SIZE)
 
-    def content_type(self) raises -> String:
+    def content_type(self) raises InfoError -> String:
         """Get the content-type of the downloaded object.
 
         By default this option is not set and corresponds to
@@ -2869,11 +2867,11 @@ struct Easy(Movable):
             The content-type of the downloaded object.
 
         Raises:
-            Error: If retrieving the content type fails.
+            InfoError: If libcurl fails to read it, or has no value for it.
         """
         return self.get_info(Info.CONTENT_TYPE)
 
-    def os_errno(self) raises -> c_long:
+    def os_errno(self) raises CurlError -> c_long:
         """Get errno number from last connect failure.
 
         By default this option is not set and corresponds to
@@ -2883,11 +2881,11 @@ struct Easy(Movable):
             The errno number from the last connect failure.
 
         Raises:
-            Error: If retrieving the errno fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_long(Info.OS_ERRNO)
 
-    def primary_ip(self) raises -> String:
+    def primary_ip(self) raises InfoError -> String:
         """Get the IP address of the most recent connection.
 
         By default this option is not set and corresponds to
@@ -2897,11 +2895,11 @@ struct Easy(Movable):
             The IP address of the most recent connection.
 
         Raises:
-            Error: If retrieving the primary IP fails.
+            InfoError: If libcurl fails to read it, or has no value for it.
         """
         return self.get_info(Info.PRIMARY_IP)
 
-    def primary_port(self) raises -> c_long:
+    def primary_port(self) raises CurlError -> c_long:
         """Get the destination port of the most recent connection.
 
         By default this option is not set and corresponds to
@@ -2911,11 +2909,11 @@ struct Easy(Movable):
             The destination port of the most recent connection.
 
         Raises:
-            Error: If retrieving the primary port fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_long(Info.PRIMARY_PORT)
 
-    def local_ip(self) raises -> String:
+    def local_ip(self) raises InfoError -> String:
         """Get the local IP address of the most recent connection.
 
         By default this option is not set and corresponds to
@@ -2925,11 +2923,11 @@ struct Easy(Movable):
             The local IP address of the most recent connection.
 
         Raises:
-            Error: If retrieving the local IP fails.
+            InfoError: If libcurl fails to read it, or has no value for it.
         """
         return self.get_info(Info.LOCAL_IP)
 
-    def local_port(self) raises -> c_long:
+    def local_port(self) raises CurlError -> c_long:
         """Get the local port of the most recent connection.
 
         By default this option is not set and corresponds to
@@ -2939,11 +2937,11 @@ struct Easy(Movable):
             The local port of the most recent connection.
 
         Raises:
-            Error: If retrieving the local port fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_long(Info.LOCAL_PORT)
 
-    def time_condition_unmet(self) raises -> c_long:
+    def time_condition_unmet(self) raises CurlError -> c_long:
         """Check if a time conditional was met.
 
         By default this option is not set and corresponds to
@@ -2953,11 +2951,11 @@ struct Easy(Movable):
             Non-zero if the time condition was not met.
 
         Raises:
-            Error: If retrieving the time condition status fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_long(Info.CONDITION_UNMET)
 
-    def download_size(self) raises -> Float64:
+    def download_size(self) raises CurlError -> Float64:
         """Get the content-length of the download.
 
         This is the value read from the Content-Length field.
@@ -2969,11 +2967,11 @@ struct Easy(Movable):
             The content-length of the download.
 
         Raises:
-            Error: If retrieving the download size fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_float(Info.CONTENT_LENGTH_DOWNLOAD_T)
 
-    def upload_size(self) raises -> Float64:
+    def upload_size(self) raises CurlError -> Float64:
         """Get the specified size of the upload.
 
         By default this option is not set and corresponds to
@@ -2983,11 +2981,11 @@ struct Easy(Movable):
             The specified size of the upload.
 
         Raises:
-            Error: If retrieving the upload size fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_float(Info.CONTENT_LENGTH_UPLOAD_T)
 
-    def total_time(self) raises -> Float64:
+    def total_time(self) raises CurlError -> Float64:
         """Get the total time of the previous transfer in seconds.
 
         By default this option is not set and corresponds to
@@ -2997,11 +2995,11 @@ struct Easy(Movable):
             The total time of the previous transfer in seconds.
 
         Raises:
-            Error: If retrieving the total time fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_float(Info.TOTAL_TIME)
 
-    def namelookup_time(self) raises -> Float64:
+    def namelookup_time(self) raises CurlError -> Float64:
         """Get the name lookup time in seconds.
 
         By default this option is not set and corresponds to
@@ -3011,11 +3009,11 @@ struct Easy(Movable):
             The name lookup time in seconds.
 
         Raises:
-            Error: If retrieving the name lookup time fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_float(Info.NAME_LOOKUP_TIME)
 
-    def connect_time(self) raises -> Float64:
+    def connect_time(self) raises CurlError -> Float64:
         """Get the time until connect in seconds.
 
         By default this option is not set and corresponds to
@@ -3025,11 +3023,11 @@ struct Easy(Movable):
             The time until connect in seconds.
 
         Raises:
-            Error: If retrieving the connect time fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_float(Info.CONNECT_TIME)
 
-    def appconnect_time(self) raises -> Float64:
+    def appconnect_time(self) raises CurlError -> Float64:
         """Get the time until the SSL/SSH handshake is completed in seconds.
 
         By default this option is not set and corresponds to
@@ -3039,11 +3037,11 @@ struct Easy(Movable):
             The time until the SSL/SSH handshake is completed in seconds.
 
         Raises:
-            Error: If retrieving the app connect time fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_float(Info.APP_CONNECT_TIME)
 
-    def pretransfer_time(self) raises -> Float64:
+    def pretransfer_time(self) raises CurlError -> Float64:
         """Get the time until the file transfer start in seconds.
 
         By default this option is not set and corresponds to
@@ -3053,11 +3051,11 @@ struct Easy(Movable):
             The time until the file transfer start in seconds.
 
         Raises:
-            Error: If retrieving the pre-transfer time fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_float(Info.PRE_TRANSFER_TIME)
 
-    def starttransfer_time(self) raises -> Float64:
+    def starttransfer_time(self) raises CurlError -> Float64:
         """Get the time until the first byte is received in seconds.
 
         By default this option is not set and corresponds to
@@ -3067,11 +3065,11 @@ struct Easy(Movable):
             The time until the first byte is received in seconds.
 
         Raises:
-            Error: If retrieving the start transfer time fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_float(Info.START_TRANSFER_TIME)
 
-    def redirect_time(self) raises -> Float64:
+    def redirect_time(self) raises CurlError -> Float64:
         """Get the time for all redirection steps in seconds.
 
         By default this option is not set and corresponds to
@@ -3081,11 +3079,11 @@ struct Easy(Movable):
             The time for all redirection steps in seconds.
 
         Raises:
-            Error: If retrieving the redirect time fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_float(Info.REDIRECT_TIME)
 
-    def speed_download(self) raises -> Float64:
+    def speed_download(self) raises CurlError -> Float64:
         """Get the average download speed in bytes per second.
 
         By default this option is not set and corresponds to
@@ -3095,11 +3093,11 @@ struct Easy(Movable):
             The average download speed in bytes per second.
 
         Raises:
-            Error: If retrieving the download speed fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_float(Info.SPEED_DOWNLOAD_T)
 
-    def speed_upload(self) raises -> Float64:
+    def speed_upload(self) raises CurlError -> Float64:
         """Get the average upload speed in bytes per second.
 
         By default this option is not set and corresponds to
@@ -3109,7 +3107,7 @@ struct Easy(Movable):
             The average upload speed in bytes per second.
 
         Raises:
-            Error: If retrieving the upload speed fails.
+            CurlError: If libcurl fails to read it.
         """
         return self.get_info_float(Info.SPEED_UPLOAD_T)
 
@@ -3148,7 +3146,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.PIPE_WAIT, c_long(Int(wait)))
+        return self.set_option(Option.PIPE_WAIT, _c_long_bool(wait))
 
     def http_09_allowed(self, *, allow: Bool = True) -> Result:
         """Allow HTTP/0.9 compliant responses.
@@ -3165,7 +3163,7 @@ struct Easy(Movable):
         Returns:
             A `Result` indicating success or failure of the operation.
         """
-        return self.set_option(Option.HTTP09_ALLOWED, c_long(Int(allow)))
+        return self.set_option(Option.HTTP09_ALLOWED, _c_long_bool(allow))
 
     # =========================================================================
     # Callback options
@@ -3206,14 +3204,11 @@ struct Easy(Movable):
         """
         return self.set_option(Option.WRITE_FUNCTION, callback)
 
-    def write_data[origin: MutOrigin, //](self, data: MutOpaquePointer[origin]) -> Result:
+    def write_data(self, data: MutPointer[NoneType, _]) -> Result:
         """Set custom pointer to pass to write callback.
 
         By default this option is not set and corresponds to
         `CURLOPT_WRITEDATA`.
-
-        Parameters:
-            origin: The lifetime of the data.
 
         Args:
             data: The pointer to custom user data.
@@ -3249,14 +3244,11 @@ struct Easy(Movable):
         """
         return self.set_option(Option.READ_FUNCTION, callback)
 
-    def read_data[origin: ImmOrigin, //](self, data: ImmOpaquePointer[origin]) -> Result:
+    def read_data(self, data: ImmPointer[NoneType, _]) -> Result:
         """Set custom pointer to pass to read callback.
 
         By default this option is not set and corresponds to
         `CURLOPT_READDATA`.
-
-        Parameters:
-            origin: The lifetime of the data.
 
         Args:
             data: The pointer to custom user data.
@@ -3285,7 +3277,7 @@ struct Easy(Movable):
         """
         return self.inner.headers(origin)
 
-    def get_scheme(self) raises -> String:
+    def get_scheme(self) raises InfoError -> String:
         """Get URL scheme used in transfer.
 
         Corresponds to `CURLINFO_SCHEME`.
@@ -3294,16 +3286,15 @@ struct Easy(Movable):
             The URL scheme used in the transfer.
 
         Raises:
-            Error: If the information is not available. This can happen if the transfer has not completed or if the information is not supported by the protocol used.
+            InfoError: If libcurl fails to read it, or has no value for it.
         """
         return self.get_info(Info.SCHEME)
 
-    def escape(self, var string: String) raises -> String:
+    def escape(self, var string: String) raises OutOfMemoryError -> String:
         """URL-encode the given string.
 
         This function returns a new string that is the URL-encoded version of
-        the input string. It is the caller's responsibility to free the returned
-        string when it is no longer needed.
+        the input string.
 
         By default this option is not set and corresponds to
         `curl_easy_escape`.
@@ -3315,6 +3306,6 @@ struct Easy(Movable):
             The URL-encoded version of the input string.
 
         Raises:
-            Error: If the encoding fails. This can happen if the input string is too long or if there is insufficient memory to allocate the output string.
+            OutOfMemoryError: If libcurl cannot allocate the encoded string.
         """
         return self.inner.escape(string)

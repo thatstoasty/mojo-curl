@@ -1,7 +1,9 @@
 """CURL C type definitions and constants from libcurl."""
 
-from std.ffi import c_char, c_int, c_long, c_size_t, c_uint, c_ulong, c_short, c_ushort
-from std.utils import StaticTuple
+from std.ffi import c_char, c_int, c_long, c_short, c_size_t, c_uint, c_ulong
+# `struct sockaddr`, in the target platform's layout (macOS has a leading `sa_len` byte).
+from std.net._socket import sockaddr
+
 
 comptime ImmExternalPointer[T: AnyType] = ImmPointer[T=T, origin=ImmUntrackedOrigin]
 """Type alias for immutable external pointers to untrackedorigin memory.
@@ -27,7 +29,23 @@ comptime CURLINFO = c_int
 comptime CURLcode = c_int
 """Type alias for CURL result codes."""
 comptime CURLHcode = c_int
-"""Type alias for CURL result codes."""
+"""Type alias for `curl_easy_header` result codes."""
+comptime CURLHE_OK: CURLHcode = 0
+"""The header was found."""
+comptime CURLHE_BADINDEX: CURLHcode = 1
+"""The header exists, but not with this index."""
+comptime CURLHE_MISSING: CURLHcode = 2
+"""No such header exists."""
+comptime CURLHE_NOHEADERS: CURLHcode = 3
+"""No headers at all exist (yet)."""
+comptime CURLHE_NOREQUEST: CURLHcode = 4
+"""No request with this number was used."""
+comptime CURLHE_OUT_OF_MEMORY: CURLHcode = 5
+"""Out of memory while processing."""
+comptime CURLHE_BAD_ARGUMENT: CURLHcode = 6
+"""A function argument was not okay."""
+comptime CURLHE_NOT_BUILT_IN: CURLHcode = 7
+"""The header API was disabled in the build."""
 comptime CURLversion = c_int
 """Type alias for CURL version enumeration."""
 comptime curl_socket_t = c_int
@@ -43,7 +61,7 @@ comptime time_t = Int64
 struct curl_httppost:
     """Struct used in curl_formadd to build up a linked list of HTTP POST data."""
 
-    var next: MutExternalPointer[curl_httppost]
+    var next: Optional[MutExternalPointer[curl_httppost]]
     """Next entry in the list."""
     var name: MutExternalPointer[c_char]
     """Pointer to allocated name."""
@@ -61,7 +79,7 @@ struct curl_httppost:
     """Content-Type."""
     var content_header: MutExternalPointer[curl_slist]
     """List of extra headers for this form."""
-    var more: MutExternalPointer[curl_httppost]
+    var more: Optional[MutExternalPointer[curl_httppost]]
     """If one field name has more than one file, this link should link to following files."""
     var flags: c_long
     """As defined below."""
@@ -209,14 +227,14 @@ struct curl_blob[origin: MutOrigin, //](Movable):
     with control over whether curl should copy the data or use it directly.
     """
 
-    var data: MutOpaquePointer[Self.origin]
+    var data: MutPointer[NoneType, Self.origin]
     """Pointer to the binary data."""
     var len: c_size_t
     """Length of the binary data."""
     var flags: c_uint
     """Control flags for the blob."""
 
-    def __init__(out self, data: MutOpaquePointer[Self.origin], len: c_size_t, flags: c_uint = CURL_BLOB_COPY):
+    def __init__(out self, data: MutPointer[NoneType, Self.origin], len: c_size_t, flags: c_uint = CURL_BLOB_COPY):
         """Initialize a curl_blob struct.
 
         Args:
@@ -579,6 +597,10 @@ comptime CURLPROXY_HTTP: curl_proxytype = 0
 """HTTP proxy type."""
 comptime CURLPROXY_HTTP_1_0: curl_proxytype = 1
 """HTTP 1.0 proxy type."""
+comptime CURLPROXY_HTTPS: curl_proxytype = 2
+"""HTTPS proxy, using HTTP/1."""
+comptime CURLPROXY_HTTPS2: curl_proxytype = 3
+"""HTTPS proxy, attempting HTTP/2."""
 comptime CURLPROXY_SOCKS4: curl_proxytype = 4
 """SOCKS4 proxy type."""
 comptime CURLPROXY_SOCKS5: curl_proxytype = 5
@@ -587,6 +609,8 @@ comptime CURLPROXY_SOCKS4A: curl_proxytype = 6
 """SOCKS4a proxy type."""
 comptime CURLPROXY_SOCKS5_HOSTNAME: curl_proxytype = 7
 """SOCKS5 proxy with hostname support."""
+comptime CURLPROXY_HTTPS3: curl_proxytype = 8
+"""HTTPS proxy, attempting HTTP/3."""
 
 comptime CURLAUTH_NONE: c_ulong = 0
 """No authentication."""
@@ -602,13 +626,17 @@ comptime CURLAUTH_DIGEST_IE: c_ulong = 1 << 4
 """HTTP Digest authentication (IE version)."""
 comptime CURLAUTH_NTLM_WB: c_ulong = 1 << 5
 """NTLM authentication with WinBind."""
+comptime CURLAUTH_BEARER: c_ulong = 1 << 6
+"""HTTP Bearer token authentication."""
 comptime CURLAUTH_AWS_SIGV4: c_ulong = 1 << 7
 """AWS Signature Version 4 authentication."""
+comptime CURLAUTH_HTTPSIG: c_ulong = 1 << 8
+"""HTTP Message Signatures authentication."""
 comptime CURLAUTH_ONLY: c_ulong = 1 << 31
 """Only use the authentication type requested."""
-comptime CURLAUTH_ANY: c_ulong = (~CURLAUTH_DIGEST_IE) & c_ulong(0xFFFFFFFF)
+comptime CURLAUTH_ANY: c_ulong = (~(CURLAUTH_DIGEST_IE | CURLAUTH_HTTPSIG)) & c_ulong(0xFFFFFFFF)
 """Any authentication type."""
-comptime CURLAUTH_ANYSAFE: c_ulong = (~(CURLAUTH_BASIC | CURLAUTH_DIGEST_IE)) & c_ulong(0xFFFFFFFF)
+comptime CURLAUTH_ANYSAFE: c_ulong = (~(CURLAUTH_BASIC | CURLAUTH_DIGEST_IE | CURLAUTH_HTTPSIG)) & c_ulong(0xFFFFFFFF)
 """Any safe authentication type."""
 
 comptime CURLSSH_AUTH_ANY: c_ulong = c_ulong(0xFFFFFFFF)
@@ -1223,7 +1251,9 @@ comptime CURL_HTTP_VERSION_2TLS: c_int = 4
 comptime CURL_HTTP_VERSION_2_PRIOR_KNOWLEDGE: c_int = 5
 """Assume HTTP/2 without upgrade."""
 comptime CURL_HTTP_VERSION_3: c_int = 30
-"""Use HTTP/3."""
+"""Use HTTP/3, falling back to HTTP/2 or HTTP/1 if needed."""
+comptime CURL_HTTP_VERSION_3ONLY: c_int = 31
+"""Use HTTP/3 only, with no fallback."""
 
 comptime CURL_SSLVERSION_DEFAULT: c_long = 0
 """Use default SSL/TLS version."""
@@ -1345,12 +1375,12 @@ comptime curl_formget_callback = def(MutExternalPointer[c_char], ImmExternalPoin
 """Callback function for curl_formget to receive form data as it is serialized."""
 
 
-struct curl_slist(TrivialRegisterPassable):
+struct curl_slist:
     """Singly linked list structure for curl string lists."""
 
     var data: MutExternalPointer[c_char]
     """Pointer to the data string for this node."""
-    var next: MutExternalPointer[curl_slist]
+    var next: Optional[MutExternalPointer[curl_slist]]
     """Pointer to the next node in the list."""
 
 
@@ -1945,35 +1975,12 @@ comptime CURLSOCKTYPE_IPCXN: curlsocktype = 0
 comptime CURLSOCKTYPE_ACCEPT: curlsocktype = 1
 """Socket created by accept() call."""
 
-comptime sa_family_t = c_ushort
-"""Address family type."""
 
+struct curl_sockaddr(not Deinitable else "libcurl owns `curl_sockaddr`; only use it through the pointer it passes."):
+    """Structure representing a socket address for CURLOPT_OPENSOCKETFUNCTION.
 
-struct sockaddr(TrivialRegisterPassable):
-    """Struct representing a socket address."""
-
-    var sa_family: sa_family_t
-    """Address family (e.g., AF_INET for IPv4, AF_INET6 for IPv6)."""
-    var sa_data: StaticTuple[c_char, 14]
-    """Address data (14 bytes, typically used for storing the actual address and port)."""
-
-    def __init__(
-        out self,
-        family: sa_family_t = 0,
-        data: StaticTuple[c_char, 14] = StaticTuple[c_char, 14](),
-    ):
-        """Initializes a `sockaddr` struct with the given address family and data.
-
-        Args:
-            family: The address family (e.g., AF_INET for IPv4, AF_INET6 for IPv6).
-            data: The address data (14 bytes, typically used for storing the actual address and port).
-        """
-        self.sa_family = family
-        self.sa_data = data
-
-
-struct curl_sockaddr:
-    """Structure representing a socket address for CURLOPT_OPENSOCKETFUNCTION."""
+    libcurl owns it and passes it to the callback by pointer, so it is never created or destroyed in Mojo.
+    """
 
     var family: c_int
     """Address family."""

@@ -1,14 +1,13 @@
 """SSL/TLS options configuration for CURL operations."""
 
-from std.ffi import c_long
-from mojo_curl.c.types import (
+from mojo_curl.curl.types import (
     CURLSSLOPT_ALLOW_BEAST,
-    CURLSSLOPT_NO_REVOKE,
+    CURLSSLOPT_AUTO_CLIENT_CERT,
+    CURLSSLOPT_NATIVE_CA,
     CURLSSLOPT_NO_PARTIALCHAIN,
     CURLSSLOPT_REVOKE_BEST_EFFORT,
-    CURLSSLOPT_NATIVE_CA,
-    CURLSSLOPT_AUTO_CLIENT_CERT,
 )
+from std.ffi import c_long
 
 
 @fieldwise_init

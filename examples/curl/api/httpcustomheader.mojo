@@ -1,8 +1,9 @@
 # Converted from allexamples/httpcustomheader.c
 # HTTP request with custom modified, removed and added headers
 
-from mojo_curl import Easy, CurlList
 from mojo_curl.result import Result
+
+from mojo_curl import CurlList, Easy
 
 
 def main() raises:

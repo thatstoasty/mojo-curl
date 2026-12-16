@@ -1,8 +1,9 @@
 # Converted from allexamples/localport.c
 # Use CURLOPT_LOCALPORT to control the outgoing local port number
 
-from mojo_curl import Easy
 from mojo_curl.result import Result
+
+from mojo_curl import Easy
 
 
 def main() raises:

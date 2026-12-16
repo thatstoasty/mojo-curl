@@ -1,10 +1,10 @@
 # Converted from allexamples/headerapi.c
 # Extract response headers after a transfer using the header API
 
+from mojo_curl.curl.types import MutExternalPointer
 from std.ffi import c_char, c_size_t
 
 from mojo_curl import Easy, Result
-from mojo_curl.c.types import MutExternalPointer
 
 
 def write_callback(

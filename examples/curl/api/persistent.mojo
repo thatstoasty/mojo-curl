@@ -1,8 +1,9 @@
 # Converted from allexamples/persistent.c
 # Reuse a single handle for two requests, demonstrating HTTP persistent connections
 
-from mojo_curl import Easy
 from mojo_curl.result import Result
+
+from mojo_curl import Easy
 
 
 def main() raises:

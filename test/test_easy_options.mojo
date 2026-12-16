@@ -1,7 +1,6 @@
-from std.ffi import c_long
 from std.testing import TestSuite, assert_equal, assert_true
 
-from mojo_curl import Easy, CurlList, Option, Result
+from mojo_curl import Easy, IpResolve, Netrc, Result
 
 
 # ── Behavior options ──────────────────────────────────────────────────────────
@@ -57,7 +56,7 @@ def test_ip_resolve_any_returns_ok() raises -> None:
     var easy = Easy()
     _ = easy.url("https://httpbin.org/get")
     # CURL_IPRESOLVE_WHATEVER = 0
-    var set_result = easy.ip_resolve(0)
+    var set_result = easy.ip_resolve(IpResolve.any)
     assert_equal(set_result, Result.OK)
     var result = easy.perform()
     assert_equal(result, Result.OK)
@@ -202,7 +201,7 @@ def test_netrc_returns_ok() raises -> None:
     var easy = Easy()
     _ = easy.url("https://httpbin.org/get")
     # CURL_NETRC_OPTIONAL = 1
-    var set_result = easy.netrc(1)
+    var set_result = easy.netrc(Netrc.optional)
     assert_equal(set_result, Result.OK)
     var result = easy.perform()
     assert_equal(result, Result.OK)

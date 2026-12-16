@@ -1,7 +1,6 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
-from mojo_curl import Easy, CurlList, Result
-from mojo_curl.header import HeaderOrigin
+from mojo_curl import CurlList, Easy, Result
 
 
 def test_http_headers_set_returns_ok() raises -> None:

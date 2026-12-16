@@ -1,8 +1,9 @@
+from mojo_curl.curl.types import MutExternalPointer
 from std.ffi import c_char, c_size_t
 from std.ffi.cstring import CStringSpan
 
 from mojo_curl import Easy, Result
-from mojo_curl.c.types import MutExternalPointer
+
 
 def write_callback(
     ptr: MutExternalPointer[c_char],

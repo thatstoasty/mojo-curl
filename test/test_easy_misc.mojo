@@ -1,9 +1,9 @@
+from mojo_curl.curl.types import MutExternalPointer
+from mojo_curl.ssl_options import SSLOption
 from std.ffi import c_char, c_size_t
 from std.testing import TestSuite, assert_equal, assert_true
 
-from mojo_curl import Easy, CurlList, Result, HTTPVersion
-from mojo_curl.c.types import MutExternalPointer
-from mojo_curl.ssl_options import SSLOption
+from mojo_curl import CurlList, Easy, HTTPVersion, Result
 
 
 # ── module-level read callback ────────────────────────────────────────────────
@@ -61,7 +61,7 @@ def test_nobody_response_code_200() raises -> None:
 def test_http_version_11_accepted() raises -> None:
     var easy = Easy()
     _ = easy.url("https://httpbin.org/get")
-    var set_result = easy.http_version(HTTPVersion.V1_1)
+    var set_result = easy.http_version(HTTPVersion.v1_1)
     assert_equal(set_result, Result.OK)
     assert_equal(easy.perform(), Result.OK)
 

@@ -1,7 +1,6 @@
-from std.testing import TestSuite, assert_equal, assert_true, assert_false
+from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
 from mojo_curl import CurlList
-from mojo_curl.c.types import curl_slist
 
 
 def _count_nodes(list: CurlList) -> Int:

@@ -1,8 +1,8 @@
+from mojo_curl.curl.types import MutExternalPointer
 from std.ffi import c_char, c_size_t
 from std.testing import TestSuite, assert_equal, assert_true
 
 from mojo_curl import Easy, Result
-from mojo_curl.c.types import MutExternalPointer
 
 
 # ── module-level callbacks ────────────────────────────────────────────────────

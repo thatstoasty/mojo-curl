@@ -1,8 +1,9 @@
 # Converted from allexamples/cookie_interface.c
 # Import and export cookies using the CURLOPT_COOKIELIST interface
 
-from mojo_curl import Easy
 from mojo_curl.result import Result
+
+from mojo_curl import Easy
 
 
 def main() raises:

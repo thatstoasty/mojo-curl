@@ -2,10 +2,10 @@
 # Shows how the write callback function can be used to download data into a
 # chunk of memory instead of storing it in a file.
 
+from mojo_curl.curl.types import MutExternalPointer
 from std.ffi import c_char, c_size_t
 
 from mojo_curl import Easy, Result
-from mojo_curl.c.types import MutExternalPointer
 
 
 def write_callback(

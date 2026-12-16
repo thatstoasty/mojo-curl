@@ -1,8 +1,9 @@
 # Converted from allexamples/https.c
 # Simple HTTPS GET
 
-from mojo_curl import Easy
 from mojo_curl.result import Result
+
+from mojo_curl import Easy
 
 
 def main() raises:

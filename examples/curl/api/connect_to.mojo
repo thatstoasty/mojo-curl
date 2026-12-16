@@ -1,8 +1,9 @@
 # Converted from allexamples/connect-to.c
 # Use CURLOPT_CONNECT_TO to physically connect to a different host than the URL
 
-from mojo_curl import Easy, CurlList
 from mojo_curl.result import Result
+
+from mojo_curl import CurlList, Easy
 
 
 def main() raises:

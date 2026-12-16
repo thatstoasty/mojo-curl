@@ -1,5 +1,7 @@
-from mojo_curl import Easy, CurlList
 from mojo_curl.result import Result
+
+from mojo_curl import CurlList, Easy
+
 
 def main() raises:
     var easy = Easy()

@@ -1,25 +1,141 @@
-"""HTTP protocol version configuration."""
+"""HTTP protocol version and time-condition settings."""
 
+from mojo_curl.curl.types import (
+    CURL_HTTP_VERSION_1_0,
+    CURL_HTTP_VERSION_1_1,
+    CURL_HTTP_VERSION_2_0,
+    CURL_HTTP_VERSION_2_PRIOR_KNOWLEDGE,
+    CURL_HTTP_VERSION_2TLS,
+    CURL_HTTP_VERSION_3,
+    CURL_HTTP_VERSION_3ONLY,
+    CURL_HTTP_VERSION_NONE,
+    CURL_TIMECOND_IFMODSINCE,
+    CURL_TIMECOND_IFUNMODSINCE,
+    CURL_TIMECOND_LASTMOD,
+    CURL_TIMECOND_NONE,
+)
 from std.ffi import c_long
 
 
-@fieldwise_init
-struct HTTPVersion(TrivialRegisterPassable):
-    """CURL HTTP version options for setting HTTP versions."""
+__enum HTTPVersion(Equatable, ImplicitlyCopyable, Writable):
+    """HTTP versions for `Easy.http_version()` (`CURLOPT_HTTP_VERSION`)."""
 
-    var value: c_long
-    """Internal enum value."""
-    comptime NONE = Self(0)
-    """Let libcurl decide which HTTP version to use based on the server's capabilities."""
-    comptime V1_0 = Self(1)
-    """Use HTTP/1.0. This is the default if you don't set any HTTP version and the URL doesn't start with `https://`."""
-    comptime V1_1 = Self(2)
-    """Use HTTP/1.1. This is the default if the URL starts with `https://`."""
-    comptime V2_0 = Self(3)
-    """Use HTTP/2.0. This requires libcurl to be built with HTTP/2 support."""
-    comptime V2_TLS = Self(4)
-    """Use HTTP/2.0, but only over TLS. This requires libcurl to be built with HTTP/2 support."""
-    comptime V2_PRIOR_KNOWLEDGE = Self(5)
-    """Use HTTP/2.0 with prior knowledge. This means that libcurl will attempt to use HTTP/2 without using HTTP/1.1 upgrade mechanism. This requires libcurl to be built with HTTP/2 support."""
-    comptime V3 = Self(30)
-    """Use HTTP/3. This requires libcurl to be built with HTTP/3 support."""
+    case none
+    """Let libcurl choose the HTTP version."""
+
+    case v1_0
+    """Use HTTP/1.0."""
+
+    case v1_1
+    """Use HTTP/1.1."""
+
+    case v2_0
+    """Attempt HTTP/2, falling back to HTTP/1.1."""
+
+    case v2_tls
+    """Attempt HTTP/2 over TLS (HTTPS) only; use HTTP/1.1 for plain HTTP."""
+
+    case v2_prior_knowledge
+    """Use HTTP/2 without an HTTP/1.1 upgrade."""
+
+    case v3
+    """Attempt HTTP/3, falling back to HTTP/2 or HTTP/1.1."""
+
+    case v3_only
+    """Use HTTP/3 only, failing if the server does not support it."""
+
+    def code(self) -> c_long:
+        """Returns the raw `CURL_HTTP_VERSION_*` value.
+
+        Returns:
+            The value libcurl uses for this case.
+        """
+        match self:
+            case .none:
+                return c_long(CURL_HTTP_VERSION_NONE)
+            case .v1_0:
+                return c_long(CURL_HTTP_VERSION_1_0)
+            case .v1_1:
+                return c_long(CURL_HTTP_VERSION_1_1)
+            case .v2_0:
+                return c_long(CURL_HTTP_VERSION_2_0)
+            case .v2_tls:
+                return c_long(CURL_HTTP_VERSION_2TLS)
+            case .v2_prior_knowledge:
+                return c_long(CURL_HTTP_VERSION_2_PRIOR_KNOWLEDGE)
+            case .v3:
+                return c_long(CURL_HTTP_VERSION_3)
+            case .v3_only:
+                return c_long(CURL_HTTP_VERSION_3ONLY)
+
+    def write_to(self, mut writer: Some[Writer]):
+        """Writes the libcurl constant name.
+
+        Args:
+            writer: The writer to write to.
+        """
+        match self:
+            case .none:
+                writer.write("CURL_HTTP_VERSION_NONE")
+            case .v1_0:
+                writer.write("CURL_HTTP_VERSION_1_0")
+            case .v1_1:
+                writer.write("CURL_HTTP_VERSION_1_1")
+            case .v2_0:
+                writer.write("CURL_HTTP_VERSION_2_0")
+            case .v2_tls:
+                writer.write("CURL_HTTP_VERSION_2TLS")
+            case .v2_prior_knowledge:
+                writer.write("CURL_HTTP_VERSION_2_PRIOR_KNOWLEDGE")
+            case .v3:
+                writer.write("CURL_HTTP_VERSION_3")
+            case .v3_only:
+                writer.write("CURL_HTTP_VERSION_3ONLY")
+
+
+__enum TimeCondition(Equatable, ImplicitlyCopyable, Writable):
+    """Conditions for `Easy.time_condition()` (`CURLOPT_TIMECONDITION`)."""
+
+    case none
+    """No time condition."""
+
+    case if_modified_since
+    """Transfer only if the resource was modified after `time_value`."""
+
+    case if_unmodified_since
+    """Transfer only if the resource was not modified after `time_value`."""
+
+    case last_modified
+    """Transfer only if the resource was last modified at `time_value`."""
+
+    def code(self) -> c_long:
+        """Returns the raw `CURL_TIMECOND_*` value.
+
+        Returns:
+            The value libcurl uses for this case.
+        """
+        match self:
+            case .none:
+                return c_long(CURL_TIMECOND_NONE)
+            case .if_modified_since:
+                return c_long(CURL_TIMECOND_IFMODSINCE)
+            case .if_unmodified_since:
+                return c_long(CURL_TIMECOND_IFUNMODSINCE)
+            case .last_modified:
+                return c_long(CURL_TIMECOND_LASTMOD)
+
+    def write_to(self, mut writer: Some[Writer]):
+        """Writes the libcurl constant name.
+
+        Args:
+            writer: The writer to write to.
+        """
+        match self:
+            case .none:
+                writer.write("CURL_TIMECOND_NONE")
+            case .if_modified_since:
+                writer.write("CURL_TIMECOND_IFMODSINCE")
+            case .if_unmodified_since:
+                writer.write("CURL_TIMECOND_IFUNMODSINCE")
+            case .last_modified:
+                writer.write("CURL_TIMECOND_LASTMOD")

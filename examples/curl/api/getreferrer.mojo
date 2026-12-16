@@ -3,6 +3,7 @@
 
 from mojo_curl import Easy, Info, Result
 
+
 def main() raises:
     var easy = Easy()
 

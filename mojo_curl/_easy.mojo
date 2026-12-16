@@ -1,99 +1,122 @@
-from std.pathlib import Path
-from std.ffi import c_long, c_char
-from std.collections.string.string import CStringSpan
-
-from mojo_curl.c import curl_ffi, curl, CURL
-from mojo_curl.list import CurlList
+from mojo_curl.curl.functions import (
+    curl_easy_cleanup,
+    curl_easy_escape,
+    curl_easy_getinfo,
+    curl_easy_init,
+    curl_easy_nextheader,
+    curl_easy_perform,
+    curl_easy_reset,
+    curl_easy_setopt,
+    curl_easy_strerror,
+    curl_free,
+)
+from mojo_curl.curl.types import CURL_BLOB_COPY, MutExternalPointer, curl_blob, curl_header, curl_write_callback
+from mojo_curl.error import CurlError, EasyInitError, InfoError, InfoUnavailableError, OutOfMemoryError
+from mojo_curl.header import HeaderOrigin
 from mojo_curl.info import Info
+from mojo_curl.list import CurlList
 from mojo_curl.option import Option
 from mojo_curl.result import Result
-from mojo_curl.c.types import MutExternalPointer, curl_slist, curl_write_callback, curl_read_callback, curl_header
-from mojo_curl.header import HeaderOrigin
+from std.collections.string.string import CStringSpan
+from std.ffi import c_char, c_int, c_long, c_size_t
+
+from mojo_curl.curl import CURL
 
 
-@explicit_destroy("The easy handle must be explicitly destroyed by calling `close()` to free resources.")
-struct InnerEasy(Deinitable where False, Movable):
+struct InnerEasy(
+    not Deinitable else "The easy handle must be explicitly destroyed by calling `close()` to free resources."
+):
     """Represents a libcurl easy handle, which is used to perform individual transfers."""
 
     var easy: CURL
     """Internal external pointer to the libcurl easy handle."""
 
-    def __init__(out self) raises:
-        self.easy = curl_ffi()[].easy_init()
+    def __init__(out self) raises EasyInitError:
+        guard case .some(easy) = curl_easy_init() else:
+            raise EasyInitError()
+        self.easy = easy
 
     def close(deinit self):
-        curl_ffi()[].easy_cleanup(self.easy)
+        curl_easy_cleanup(self.easy)
 
     def set_option(self, option: Option, parameter: CStringSpan) -> Result:
-        return curl_ffi()[].easy_setopt(self.easy, option.value, parameter)
+        return curl_easy_setopt(self.easy, option.value, parameter.ptr())
 
-    def set_option[origin: Origin, //](self, option: Option, parameter: Span[UInt8, origin]) -> Result:
-        return curl_ffi()[].easy_setopt(self.easy, option.value, parameter)
+    def set_option(self, option: Option, parameter: Span[UInt8, _]) -> Result:
+        return curl_easy_setopt(self.easy, option.value, parameter.unsafe_ptr().unsafe_bitcast[NoneType]())
+
+    def set_option_blob(self, option: Option, blob: Span[UInt8, _]) -> Result:
+        # A `*_BLOB` option takes a `struct curl_blob *`, not the bytes. With `CURL_BLOB_COPY`
+        # libcurl copies the bytes during the call, so the struct can live on the stack.
+        var data = blob.unsafe_ptr().unsafe_bitcast[NoneType]().unsafe_mut_cast[True]()
+        var c_blob = curl_blob(data, c_size_t(len(blob)), CURL_BLOB_COPY)
+        return curl_easy_setopt(self.easy, option.value, Pointer(to=c_blob).unsafe_bitcast[NoneType]())
 
     def set_option(self, option: Option, parameter: c_long) -> Result:
-        return curl_ffi()[].easy_setopt(self.easy, option.value, parameter)
+        return curl_easy_setopt(self.easy, option.value, parameter)
 
-    def set_option[origin: ImmOrigin, //](self, option: Option, parameter: Optional[OpaquePointer[origin]]) -> Result:
-        return curl_ffi()[].easy_setopt(self.easy, option.value, parameter)
-
-    def set_option[origin: MutOrigin, //](self, option: Option, parameter: Optional[OpaquePointer[origin]]) -> Result:
-        return curl_ffi()[].easy_setopt(self.easy, option.value, parameter)
+    def set_option(self, option: Option, parameter: Optional[Pointer[NoneType, _]]) -> Result:
+        return curl_easy_setopt(self.easy, option.value, parameter)
 
     def set_option(self, option: Option, parameter: curl_write_callback) -> Result:
-        return curl_ffi()[].easy_setopt(self.easy, option.value, parameter)
+        return curl_easy_setopt(self.easy, option.value, parameter)
 
-    def get_info(self, info: Info) raises -> String:
+    def get_info(self, info: Info) raises InfoError -> CStringSpan[ImmUntrackedOrigin]:
         # Data is filled by data owned curl and must not be freed by the caller (this library) :)
-        var data = MutExternalPointer[c_char].unsafe_dangling()
-        var result = curl_ffi()[].easy_getinfo(self.easy, info, data)
+        var data: Optional[MutExternalPointer[c_char]] = None
+        var result = curl_easy_getinfo(self.easy, info.value, Pointer(to=data))
         if result != 0:
-            raise Error(t"Failed to get info: {self.describe_error(result)}")
+            raise InfoError(CurlError(result))
 
-        return String(unsafe_from_utf8_ptr=data)
+        guard case .some(ptr) = data else:
+            raise InfoError(InfoUnavailableError(info))
 
-    def get_info_long(self, info: Info) raises -> c_long:
-        var response: c_long = 0
-        var result = curl_ffi()[].easy_getinfo(self.easy, info, response)
+        return CStringSpan(unsafe_from_ptr=ptr)
+
+    def get_info_long(self, info: Info) raises CurlError -> c_long:
+        var data: c_long = 0
+        var result = curl_easy_getinfo(self.easy, info.value, Pointer(to=data))
         if result != 0:
-            raise Error(t"Failed to get info: {self.describe_error(result)}")
+            raise CurlError(result)
 
-        return response
+        return data
 
-    def get_info_float(self, info: Info) raises -> Float64:
-        var response: Float64 = 0
-        var result = curl_ffi()[].easy_getinfo(self.easy, info, response)
+    def get_info_float(self, info: Info) raises CurlError -> Float64:
+        var data: Float64 = 0
+        var result = curl_easy_getinfo(self.easy, info.value, Pointer(to=data))
         if result != 0:
-            raise Error(t"Failed to get info: {self.describe_error(result)}")
+            raise CurlError(result)
 
-        return response
+        return data
 
-    def get_info_ptr[origin: MutOrigin, //](self, info: Info, mut ptr: MutOpaquePointer[origin]) raises:
-        var result = curl_ffi()[].easy_getinfo(self.easy, info, ptr)
+    def get_info_ptr(self, info: Info) raises InfoError -> MutExternalPointer[NoneType]:
+        var data: Optional[MutExternalPointer[NoneType]] = None
+        var result = curl_easy_getinfo(self.easy, info.value, Pointer(to=data))
         if result != 0:
-            raise Error(t"Failed to get info: {self.describe_error(result)}")
+            raise InfoError(CurlError(result))
 
-    def get_info_curl_slist(self, info: Info) raises -> CurlList:
+        guard case .some(ptr) = data else:
+            raise InfoError(InfoUnavailableError(info))
+
+        return ptr
+
+    def get_info_curl_slist(self, info: Info) raises CurlError -> CurlList:
         var list = CurlList()
-        var result = curl_ffi()[].easy_getinfo(self.easy, info, list.data)
+        var result = curl_easy_getinfo(self.easy, info.value, Pointer(to=list.data))
         if result != 0:
             list^.free()
-            raise Error(t"Failed to get info: {self.describe_error(result)}")
+            raise CurlError(result)
 
         return list^
 
     def perform(self) -> Result:
-        return curl_ffi()[].easy_perform(self.easy)
-
-    def cleanup(self):
-        curl_ffi()[].easy_cleanup(self.easy)
+        return curl_easy_perform(self.easy)
 
     def reset(self):
-        curl_ffi()[].easy_reset(self.easy)
+        curl_easy_reset(self.easy)
 
-    def describe_error(self, code: Result) -> String:
-        # TODO: StringSpan crashes, probably getting skill issued by
-        # pointer lifetime. Theoretically StringSpan[ImmAnyOrigin] should work.
-        return String(unsafe_from_utf8_ptr=curl_ffi()[].easy_strerror(code.value))
+    def describe_error(self, code: Result) -> CStringSpan[ImmUntrackedOrigin]:
+        return CStringSpan(unsafe_from_ptr=curl_easy_strerror(code.value))
 
     def headers(self, origin: HeaderOrigin) -> Dict[String, String]:
         var headers = Dict[String, String]()
@@ -102,7 +125,7 @@ struct InnerEasy(Deinitable where False, Movable):
         while True:
             # Request -1 selects the last request in the transfer, so redirected
             # transfers return the final response's headers rather than the first hop's.
-            var h = curl_ffi()[].easy_nextheader(self.easy, origin.value, -1, prev)
+            var h = curl_easy_nextheader(self.easy, origin.value, -1, prev)
             if not h:
                 break
             prev = h
@@ -110,6 +133,12 @@ struct InnerEasy(Deinitable where False, Movable):
 
         return headers^
 
-    def escape(self, mut string: String) raises -> String:
-        var data = curl_ffi()[].easy_escape(self.easy, string, 0)
-        return String(unsafe_from_utf8_ptr=data)
+    def escape(self, mut string: String) raises OutOfMemoryError -> String:
+        # Pass the length so embedded NUL bytes are encoded instead of ending the string.
+        var length = c_int(string.byte_length())
+        guard case .some(data) = curl_easy_escape(self.easy, string.as_c_string_span().ptr(), length) else:
+            raise OutOfMemoryError("curl_easy_escape")
+        # libcurl allocated the result; copy it, then hand it back to libcurl to free.
+        var escaped = String(unsafe_from_utf8_ptr=data)
+        curl_free(data.unsafe_bitcast[NoneType]())
+        return escaped^
