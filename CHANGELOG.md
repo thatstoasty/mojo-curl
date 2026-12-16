@@ -105,6 +105,9 @@ changes; see **Migrating from 0.4.x** below.
 - **Breaking:** `reset()` requires a mutable `Easy`.
 - `curl_sockaddr` uses the standard library's `sockaddr` with the target
   platform's layout, instead of a custom definition.
+- **Breaking:** in `mojo_curl.curl.types`, the `HTTPPOST_*` constants are
+  renamed `CURL_HTTPPOST_*`, and `CURLSSLBACKEND_QSOSSL` is renamed
+  `CURLSSLBACKEND_OBSOLETE4`, matching `curl.h`.
 - `curl_slist.next`, `curl_httppost.next` and `curl_httppost.more` are
   `Optional` pointers, since libcurl ends its lists with null.
 - If libcurl cannot be loaded, or `curl_global_init` fails, mojo-curl aborts with

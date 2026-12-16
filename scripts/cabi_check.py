@@ -137,7 +137,8 @@ STRUCT_PATTERN = re.compile(r"^struct (\w+)\b", re.MULTILINE)
 TYPEDEF_PATTERN = re.compile(r"^comptime (\w+)\s*=", re.MULTILINE)
 UNDECLARED_PATTERNS = [
     re.compile(r"use of undeclared identifier '(\w+)'"),  # clang
-    re.compile(r"'(\w+)' undeclared"),  # gcc
+    # gcc quotes with ‘’ in a UTF-8 locale and '' in the C locale.
+    re.compile(r"[‘'](\w+)[’'] undeclared"),
 ]
 FIELD_PATTERN = re.compile(r"^CABI_FIELD\((.+), (\w+), (\d+), (\d+)\)$")
 CONST_PATTERN = re.compile(r"^CABI_CONST\((\w+), ")
@@ -285,6 +286,8 @@ def compile_checks(cc: str, include: str, path: Path, checks: str) -> subprocess
         ],
         capture_output=True,
         text=True,
+        # Untranslated diagnostics, so the patterns above match.
+        env={**os.environ, "LC_ALL": "C"},
     )
 
 

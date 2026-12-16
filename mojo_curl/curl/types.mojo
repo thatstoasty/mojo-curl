@@ -86,27 +86,27 @@ struct curl_httppost:
     var show_file_name: MutExternalPointer[c_char]
     """The filename to show. If not set, the actual filename will be used (if this is a file part)."""
     var user_ptr: MutExternalPointer[NoneType]
-    """Custom user pointer used for HTTPPOST_CALLBACK posts."""
+    """Custom user pointer used for CURL_HTTPPOST_CALLBACK posts."""
     var contentlen: curl_off_t
     """Alternative length of contents field. Used if CURL_HTTPPOST_LARGE is set. Added in 7.46.0."""
 
 
-comptime HTTPPOST_FILENAME: c_long = (1 << 0)
+comptime CURL_HTTPPOST_FILENAME: c_long = (1 << 0)
 """Specified content is a filename."""
-comptime HTTPPOST_READFILE: c_long = (1 << 1)
+comptime CURL_HTTPPOST_READFILE: c_long = (1 << 1)
 """Specified content is a filename."""
-comptime HTTPPOST_PTRNAME: c_long = (1 << 2)
+comptime CURL_HTTPPOST_PTRNAME: c_long = (1 << 2)
 """Name is only stored pointer do not free in formfree."""
-comptime HTTPPOST_PTRCONTENTS: c_long = (1 << 3)
+comptime CURL_HTTPPOST_PTRCONTENTS: c_long = (1 << 3)
 """Contents is only stored pointer do not free in formfree."""
-comptime HTTPPOST_BUFFER: c_long = (1 << 4)
+comptime CURL_HTTPPOST_BUFFER: c_long = (1 << 4)
 """Upload file from buffer."""
-comptime HTTPPOST_PTRBUFFER: c_long = (1 << 5)
+comptime CURL_HTTPPOST_PTRBUFFER: c_long = (1 << 5)
 """Upload file from pointer contents."""
-comptime HTTPPOST_CALLBACK: c_long = (1 << 6)
+comptime CURL_HTTPPOST_CALLBACK: c_long = (1 << 6)
 """Upload file contents by using the regular read callback to get the data and
    pass the given pointer as custom pointer."""
-comptime HTTPPOST_LARGE: c_long = (1 << 7)
+comptime CURL_HTTPPOST_LARGE: c_long = (1 << 7)
 """Use size in 'contentlen', added in 7.46.0."""
 
 comptime curl_progress_callback = def(ImmExternalPointer[NoneType], Float64, Float64, Float64, Float64) abi(
@@ -1403,8 +1403,8 @@ comptime CURLSSLBACKEND_GNUTLS: curl_sslbackend = 2
 """GnuTLS SSL backend."""
 comptime CURLSSLBACKEND_NSS: curl_sslbackend = 3
 """NSS (Network Security Services) SSL backend."""
-comptime CURLSSLBACKEND_QSOSSL: curl_sslbackend = 4
-"""QsoSSL SSL backend."""
+comptime CURLSSLBACKEND_OBSOLETE4: curl_sslbackend = 4
+"""Formerly QsoSSL (`CURLSSLBACKEND_QSOSSL`), whose support libcurl removed."""
 comptime CURLSSLBACKEND_GSKIT: curl_sslbackend = 5
 """GSKIT SSL backend."""
 comptime CURLSSLBACKEND_POLARSSL: curl_sslbackend = 6
