@@ -14,7 +14,7 @@ repository = "https://github.com/thatstoasty/mojo-curl"
 preview = ["pixi-build"]
 
 [tasks]
-tests = "sh -c 'find test -name \"test_*.mojo\" -exec mojo -D ASSERT=all -I . {} \\;'"
+tests = "sh -c 'rc=0; for f in test/test_*.mojo; do mojo -D ASSERT=all -I . \"$f\" || rc=1; done; exit $rc'"
 examples = "sh -c 'find examples -name \"*.mojo\" -exec mojo -D ASSERT=all -I . {} \\;'"
 test_readme_examples = "sh -c 'mkdir -p build && mojo build scripts/test_readme_examples.mojo -o build/test_readme_examples && ./build/test_readme_examples'"
 cabi_check = "python3 scripts/cabi_check.py"

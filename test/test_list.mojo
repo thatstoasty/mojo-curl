@@ -5,14 +5,13 @@ from mojo_curl import CurlList
 
 def _count_nodes(list: CurlList) -> Int:
     """Traverses the underlying curl_slist linked list and returns the node count."""
-    if list.is_empty():
-        return 0
-    var count = 1
-    var node_ptr = list.data.value()
-    while Int(node_ptr[].next) != 0:
-        node_ptr = node_ptr[].next
+    var count = 0
+    var node = list.data
+    while True:
+        guard case .some(ptr) = node else:
+            return count
         count += 1
-    return count
+        node = ptr[].next
 
 
 def test_empty_init_is_falsy() raises -> None:
