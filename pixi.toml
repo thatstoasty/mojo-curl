@@ -20,6 +20,7 @@ examples = "sh -c 'find examples -name \"*.mojo\" -exec mojo -D ASSERT=all -I . 
 # Built rather than `mojo run`, which makes each `mojo build` it starts several times slower.
 test_readme_examples = "sh -c 'mkdir -p build && mojo build scripts/test_readme_examples.mojo -o build/test_readme_examples && ./build/test_readme_examples'"
 cabi_check = "python3 scripts/cabi_check.py"
+option_coverage = "python3 scripts/option_coverage.py"
 all_tests = [{ task = "tests" }, { task = "test_readme_examples" }, { task = "cabi_check" }]
 
 # Linting and Formatting
