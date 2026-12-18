@@ -1,21 +1,18 @@
 # Converted from allexamples/cookie_interface.c
 # Import and export cookies using the CURLOPT_COOKIELIST interface
 
+
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 
 def main() raises:
     var easy = Easy()
 
-    _ = easy.url("https://www.example.com/")
-    _ = easy.verbose()
+    _ = easy.url("https://www.example.com/").verbose()
     # Enable the cookie engine by providing an empty cookie file path
-    _ = easy.cookie_file()
+    _ = easy.cookie_file(None)  # Enable the cookie engine without reading a file.
 
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()
 
     # Print all cookies libcurl knows about
     print("Cookies, curl knows:")
@@ -61,6 +58,4 @@ def main() raises:
         print("(none)")
     jar3^.free()
 
-    result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()

@@ -1,8 +1,8 @@
 # Converted from allexamples/https.c
 # Simple HTTPS GET
 
+
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 
 def main() raises:
@@ -20,6 +20,4 @@ def main() raises:
     # Cache the CA cert bundle in memory for a week (604800 seconds)
     _ = easy.dns_cache_timeout(604800)
 
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()

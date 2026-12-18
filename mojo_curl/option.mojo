@@ -1,260 +1,296 @@
 """CURL option wrapper for setting options on CURL easy handles."""
 
-from std.ffi import c_int
-from mojo_curl.c.types import (
-    CURLOPT_FILE,
-    CURLOPT_URL,
-    CURLOPT_PORT,
-    CURLOPT_PROXY,
-    CURLOPT_USERPWD,
-    CURLOPT_PROXYUSERPWD,
-    CURLOPT_RANGE,
-    CURLOPT_INFILE,
-    CURLOPT_ERRORBUFFER,
-    CURLOPT_WRITEFUNCTION,
-    CURLOPT_READFUNCTION,
-    CURLOPT_TIMEOUT,
-    CURLOPT_INFILESIZE,
-    CURLOPT_POSTFIELDS,
-    CURLOPT_REFERER,
-    CURLOPT_FTPPORT,
-    CURLOPT_USERAGENT,
-    CURLOPT_LOW_SPEED_LIMIT,
-    CURLOPT_LOW_SPEED_TIME,
-    CURLOPT_RESUME_FROM,
-    CURLOPT_COOKIE,
-    CURLOPT_HTTPHEADER,
-    CURLOPT_HTTPPOST,
-    CURLOPT_SSLCERT,
-    CURLOPT_KEYPASSWD,
-    CURLOPT_CRLF,
-    CURLOPT_QUOTE,
-    CURLOPT_WRITEHEADER,
-    CURLOPT_COOKIEFILE,
-    CURLOPT_SSLVERSION,
-    CURLOPT_TIMECONDITION,
-    CURLOPT_TIMEVALUE,
-    CURLOPT_CUSTOMREQUEST,
-    CURLOPT_STDERR,
-    CURLOPT_POSTQUOTE,
-    CURLOPT_WRITEINFO,
-    CURLOPT_VERBOSE,
-    CURLOPT_HEADER,
-    CURLOPT_NOPROGRESS,
-    CURLOPT_NOBODY,
-    CURLOPT_FAILONERROR,
-    CURLOPT_UPLOAD,
-    CURLOPT_POST,
-    CURLOPT_DIRLISTONLY,
-    CURLOPT_APPEND,
-    CURLOPT_NETRC,
-    CURLOPT_FOLLOWLOCATION,
-    CURLOPT_TRANSFERTEXT,
-    CURLOPT_PUT,
-    CURLOPT_PROGRESSFUNCTION,
-    CURLOPT_PROGRESSDATA,
-    CURLOPT_AUTOREFERER,
-    CURLOPT_PROXYPORT,
-    CURLOPT_POSTFIELDSIZE,
-    CURLOPT_HTTPPROXYTUNNEL,
-    CURLOPT_INTERFACE,
-    CURLOPT_KRBLEVEL,
-    CURLOPT_SSL_VERIFYPEER,
-    CURLOPT_CAINFO,
-    CURLOPT_MAXREDIRS,
-    CURLOPT_FILETIME,
-    CURLOPT_TELNETOPTIONS,
-    CURLOPT_MAXCONNECTS,
-    CURLOPT_CLOSEPOLICY,
-    CURLOPT_FRESH_CONNECT,
-    CURLOPT_FORBID_REUSE,
-    CURLOPT_RANDOM_FILE,
-    CURLOPT_EGDSOCKET,
-    CURLOPT_CONNECTTIMEOUT,
-    CURLOPT_HEADERFUNCTION,
-    CURLOPT_HTTPGET,
-    CURLOPT_SSL_VERIFYHOST,
-    CURLOPT_COOKIEJAR,
-    CURLOPT_SSL_CIPHER_LIST,
-    CURLOPT_HTTP_VERSION,
-    CURLOPT_FTP_USE_EPSV,
-    CURLOPT_SSLCERTTYPE,
-    CURLOPT_SSLKEY,
-    CURLOPT_SSLKEYTYPE,
-    CURLOPT_SSLENGINE,
-    CURLOPT_SSLENGINE_DEFAULT,
-    CURLOPT_DNS_USE_GLOBAL_CACHE,
-    CURLOPT_DNS_CACHE_TIMEOUT,
-    CURLOPT_PREQUOTE,
-    CURLOPT_DEBUGFUNCTION,
-    CURLOPT_DEBUGDATA,
-    CURLOPT_COOKIESESSION,
-    CURLOPT_CAPATH,
-    CURLOPT_BUFFERSIZE,
-    CURLOPT_NOSIGNAL,
-    CURLOPT_SHARE,
-    CURLOPT_PROXYTYPE,
+from mojo_curl.curl.types import (
+    CURLOPT_ABSTRACT_UNIX_SOCKET,
     CURLOPT_ACCEPT_ENCODING,
-    CURLOPT_PRIVATE,
-    CURLOPT_HTTP200ALIASES,
-    CURLOPT_UNRESTRICTED_AUTH,
-    CURLOPT_FTP_USE_EPRT,
-    CURLOPT_HTTPAUTH,
-    CURLOPT_SSL_CTX_FUNCTION,
-    CURLOPT_SSL_CTX_DATA,
-    CURLOPT_FTP_CREATE_MISSING_DIRS,
-    CURLOPT_PROXYAUTH,
-    CURLOPT_FTP_RESPONSE_TIMEOUT,
-    CURLOPT_IPRESOLVE,
-    CURLOPT_MAXFILESIZE,
-    CURLOPT_INFILESIZE_LARGE,
-    CURLOPT_RESUME_FROM_LARGE,
-    CURLOPT_MAXFILESIZE_LARGE,
-    CURLOPT_NETRC_FILE,
-    CURLOPT_USE_SSL,
-    CURLOPT_POSTFIELDSIZE_LARGE,
-    CURLOPT_TCP_NODELAY,
-    CURLOPT_FTPSSLAUTH,
-    CURLOPT_IOCTLFUNCTION,
-    CURLOPT_IOCTLDATA,
-    CURLOPT_FTP_ACCOUNT,
+    CURLOPT_ACCEPTTIMEOUT_MS,
+    CURLOPT_ADDRESS_SCOPE,
+    CURLOPT_ALTSVC,
+    CURLOPT_ALTSVC_CTRL,
+    CURLOPT_APPEND,
+    CURLOPT_AUTOREFERER,
+    CURLOPT_AWS_SIGV4,
+    CURLOPT_BUFFERSIZE,
+    CURLOPT_CA_CACHE_TIMEOUT,
+    CURLOPT_CAINFO,
+    CURLOPT_CAINFO_BLOB,
+    CURLOPT_CAPATH,
+    CURLOPT_CERTINFO,
+    CURLOPT_CHUNK_BGN_FUNCTION,
+    CURLOPT_CHUNK_DATA,
+    CURLOPT_CHUNK_END_FUNCTION,
+    CURLOPT_CLOSESOCKETDATA,
+    CURLOPT_CLOSESOCKETFUNCTION,
+    CURLOPT_CONNECT_ONLY,
+    CURLOPT_CONNECT_TO,
+    CURLOPT_CONNECTTIMEOUT,
+    CURLOPT_CONNECTTIMEOUT_MS,
+    CURLOPT_COOKIE,
+    CURLOPT_COOKIEFILE,
+    CURLOPT_COOKIEJAR,
     CURLOPT_COOKIELIST,
-    CURLOPT_IGNORE_CONTENT_LENGTH,
-    CURLOPT_FTP_SKIP_PASV_IP,
+    CURLOPT_COOKIESESSION,
+    CURLOPT_COPYPOSTFIELDS,
+    CURLOPT_CRLF,
+    CURLOPT_CRLFILE,
+    CURLOPT_CURLU,
+    CURLOPT_CUSTOMREQUEST,
+    CURLOPT_DEBUGDATA,
+    CURLOPT_DEBUGFUNCTION,
+    CURLOPT_DEFAULT_PROTOCOL,
+    CURLOPT_DIRLISTONLY,
+    CURLOPT_DISALLOW_USERNAME_IN_URL,
+    CURLOPT_DNS_CACHE_TIMEOUT,
+    CURLOPT_DNS_INTERFACE,
+    CURLOPT_DNS_LOCAL_IP4,
+    CURLOPT_DNS_LOCAL_IP6,
+    CURLOPT_DNS_SERVERS,
+    CURLOPT_DNS_SHUFFLE_ADDRESSES,
+    CURLOPT_DOH_SSL_VERIFYHOST,
+    CURLOPT_DOH_SSL_VERIFYPEER,
+    CURLOPT_DOH_SSL_VERIFYSTATUS,
+    CURLOPT_DOH_URL,
+    CURLOPT_ECH,
+    CURLOPT_ERRORBUFFER,
+    CURLOPT_EXPECT_100_TIMEOUT_MS,
+    CURLOPT_FAILONERROR,
+    CURLOPT_FILE,
+    CURLOPT_FILETIME,
+    CURLOPT_FNMATCH_DATA,
+    CURLOPT_FNMATCH_FUNCTION,
+    CURLOPT_FOLLOWLOCATION,
+    CURLOPT_FORBID_REUSE,
+    CURLOPT_FRESH_CONNECT,
+    CURLOPT_FTP_ACCOUNT,
+    CURLOPT_FTP_ALTERNATIVE_TO_USER,
+    CURLOPT_FTP_CREATE_MISSING_DIRS,
     CURLOPT_FTP_FILEMETHOD,
+    CURLOPT_FTP_SKIP_PASV_IP,
+    CURLOPT_FTP_SSL_CCC,
+    CURLOPT_FTP_USE_EPRT,
+    CURLOPT_FTP_USE_EPSV,
+    CURLOPT_FTP_USE_PRET,
+    CURLOPT_FTPPORT,
+    CURLOPT_FTPSSLAUTH,
+    CURLOPT_GSSAPI_DELEGATION,
+    CURLOPT_HAPPY_EYEBALLS_TIMEOUT_MS,
+    CURLOPT_HAPROXY_CLIENT_IP,
+    CURLOPT_HAPROXYPROTOCOL,
+    CURLOPT_HEADER,
+    CURLOPT_HEADERDATA,
+    CURLOPT_HEADERFUNCTION,
+    CURLOPT_HEADEROPT,
+    CURLOPT_HSTS,
+    CURLOPT_HSTS_CTRL,
+    CURLOPT_HSTSREADDATA,
+    CURLOPT_HSTSREADFUNCTION,
+    CURLOPT_HSTSWRITEDATA,
+    CURLOPT_HSTSWRITEFUNCTION,
+    CURLOPT_HTTP09_ALLOWED,
+    CURLOPT_HTTP200ALIASES,
+    CURLOPT_HTTP_CONTENT_DECODING,
+    CURLOPT_HTTP_TRANSFER_DECODING,
+    CURLOPT_HTTP_VERSION,
+    CURLOPT_HTTPAUTH,
+    CURLOPT_HTTPGET,
+    CURLOPT_HTTPHEADER,
+    CURLOPT_HTTPPROXYTUNNEL,
+    CURLOPT_HTTPSIG_ALGORITHM,
+    CURLOPT_HTTPSIG_HEADERS,
+    CURLOPT_HTTPSIG_KEY,
+    CURLOPT_HTTPSIG_KEYID,
+    CURLOPT_IGNORE_CONTENT_LENGTH,
+    CURLOPT_INFILE,
+    CURLOPT_INFILESIZE,
+    CURLOPT_INFILESIZE_LARGE,
+    CURLOPT_INTERFACE,
+    CURLOPT_INTERLEAVEDATA,
+    CURLOPT_INTERLEAVEFUNCTION,
+    CURLOPT_IPRESOLVE,
+    CURLOPT_ISSUERCERT,
+    CURLOPT_ISSUERCERT_BLOB,
+    CURLOPT_KEEP_SENDING_ON_ERROR,
+    CURLOPT_KEYPASSWD,
     CURLOPT_LOCALPORT,
     CURLOPT_LOCALPORTRANGE,
-    CURLOPT_CONNECT_ONLY,
-    CURLOPT_CONV_FROM_NETWORK_FUNCTION,
-    CURLOPT_CONV_TO_NETWORK_FUNCTION,
-    CURLOPT_CONV_FROM_UTF8_FUNCTION,
-    CURLOPT_MAX_SEND_SPEED_LARGE,
-    CURLOPT_MAX_RECV_SPEED_LARGE,
-    CURLOPT_FTP_ALTERNATIVE_TO_USER,
-    CURLOPT_SOCKOPTFUNCTION,
-    CURLOPT_SOCKOPTDATA,
-    CURLOPT_SSL_SESSIONID_CACHE,
-    CURLOPT_SSH_AUTH_TYPES,
-    CURLOPT_SSH_PUBLIC_KEYFILE,
-    CURLOPT_SSH_PRIVATE_KEYFILE,
-    CURLOPT_FTP_SSL_CCC,
-    CURLOPT_TIMEOUT_MS,
-    CURLOPT_CONNECTTIMEOUT_MS,
-    CURLOPT_HTTP_TRANSFER_DECODING,
-    CURLOPT_HTTP_CONTENT_DECODING,
-    CURLOPT_NEW_FILE_PERMS,
-    CURLOPT_NEW_DIRECTORY_PERMS,
-    CURLOPT_POSTREDIR,
-    CURLOPT_SSH_HOST_PUBLIC_KEY_MD5,
-    CURLOPT_OPENSOCKETFUNCTION,
-    CURLOPT_OPENSOCKETDATA,
-    CURLOPT_COPYPOSTFIELDS,
-    CURLOPT_PROXY_TRANSFER_MODE,
-    CURLOPT_SEEKFUNCTION,
-    CURLOPT_SEEKDATA,
-    CURLOPT_CRLFILE,
-    CURLOPT_ISSUERCERT,
-    CURLOPT_ADDRESS_SCOPE,
-    CURLOPT_CERTINFO,
-    CURLOPT_USERNAME,
-    CURLOPT_PASSWORD,
-    CURLOPT_PROXYUSERNAME,
-    CURLOPT_PROXYPASSWORD,
-    CURLOPT_NOPROXY,
-    CURLOPT_TFTP_BLKSIZE,
-    CURLOPT_SOCKS5_GSSAPI_SERVICE,
-    CURLOPT_SOCKS5_GSSAPI_NEC,
-    CURLOPT_PROTOCOLS,
-    CURLOPT_REDIR_PROTOCOLS,
-    CURLOPT_SSH_KNOWNHOSTS,
-    CURLOPT_SSH_KEYFUNCTION,
-    CURLOPT_SSH_KEYDATA,
+    CURLOPT_LOGIN_OPTIONS,
+    CURLOPT_LOW_SPEED_LIMIT,
+    CURLOPT_LOW_SPEED_TIME,
+    CURLOPT_MAIL_AUTH,
     CURLOPT_MAIL_FROM,
     CURLOPT_MAIL_RCPT,
-    CURLOPT_FTP_USE_PRET,
+    CURLOPT_MAIL_RCPT_ALLOWFAILS,
+    CURLOPT_MAX_RECV_SPEED_LARGE,
+    CURLOPT_MAX_SEND_SPEED_LARGE,
+    CURLOPT_MAXAGE_CONN,
+    CURLOPT_MAXCONNECTS,
+    CURLOPT_MAXFILESIZE,
+    CURLOPT_MAXFILESIZE_LARGE,
+    CURLOPT_MAXLIFETIME_CONN,
+    CURLOPT_MAXREDIRS,
+    CURLOPT_MIME_OPTIONS,
+    CURLOPT_MIMEPOST,
+    CURLOPT_NETRC,
+    CURLOPT_NETRC_FILE,
+    CURLOPT_NEW_DIRECTORY_PERMS,
+    CURLOPT_NEW_FILE_PERMS,
+    CURLOPT_NOBODY,
+    CURLOPT_NOPROGRESS,
+    CURLOPT_NOPROXY,
+    CURLOPT_NOSIGNAL,
+    CURLOPT_OPENSOCKETDATA,
+    CURLOPT_OPENSOCKETFUNCTION,
+    CURLOPT_PASSWORD,
+    CURLOPT_PATH_AS_IS,
+    CURLOPT_PINNEDPUBLICKEY,
+    CURLOPT_PIPEWAIT,
+    CURLOPT_PORT,
+    CURLOPT_POST,
+    CURLOPT_POSTFIELDS,
+    CURLOPT_POSTFIELDSIZE,
+    CURLOPT_POSTFIELDSIZE_LARGE,
+    CURLOPT_POSTQUOTE,
+    CURLOPT_POSTREDIR,
+    CURLOPT_PRE_PROXY,
+    CURLOPT_PREQUOTE,
+    CURLOPT_PREREQDATA,
+    CURLOPT_PREREQFUNCTION,
+    CURLOPT_PRIVATE,
+    CURLOPT_PROTOCOLS_STR,
+    CURLOPT_PROXY,
+    CURLOPT_PROXY_CAINFO,
+    CURLOPT_PROXY_CAINFO_BLOB,
+    CURLOPT_PROXY_CAPATH,
+    CURLOPT_PROXY_CRLFILE,
+    CURLOPT_PROXY_ISSUERCERT,
+    CURLOPT_PROXY_ISSUERCERT_BLOB,
+    CURLOPT_PROXY_KEYPASSWD,
+    CURLOPT_PROXY_PINNEDPUBLICKEY,
+    CURLOPT_PROXY_SERVICE_NAME,
+    CURLOPT_PROXY_SSL_CIPHER_LIST,
+    CURLOPT_PROXY_SSL_OPTIONS,
+    CURLOPT_PROXY_SSL_VERIFYHOST,
+    CURLOPT_PROXY_SSL_VERIFYPEER,
+    CURLOPT_PROXY_SSLCERT,
+    CURLOPT_PROXY_SSLCERT_BLOB,
+    CURLOPT_PROXY_SSLCERTTYPE,
+    CURLOPT_PROXY_SSLKEY,
+    CURLOPT_PROXY_SSLKEY_BLOB,
+    CURLOPT_PROXY_SSLKEYTYPE,
+    CURLOPT_PROXY_SSLVERSION,
+    CURLOPT_PROXY_TLS13_CIPHERS,
+    CURLOPT_PROXY_TRANSFER_MODE,
+    CURLOPT_PROXYAUTH,
+    CURLOPT_PROXYHEADER,
+    CURLOPT_PROXYPASSWORD,
+    CURLOPT_PROXYPORT,
+    CURLOPT_PROXYTYPE,
+    CURLOPT_PROXYUSERNAME,
+    CURLOPT_PROXYUSERPWD,
+    CURLOPT_QUICK_EXIT,
+    CURLOPT_QUOTE,
+    CURLOPT_RANGE,
+    CURLOPT_READFUNCTION,
+    CURLOPT_REDIR_PROTOCOLS_STR,
+    CURLOPT_REFERER,
+    CURLOPT_REQUEST_TARGET,
+    CURLOPT_RESOLVE,
+    CURLOPT_RESOLVER_START_DATA,
+    CURLOPT_RESOLVER_START_FUNCTION,
+    CURLOPT_RESUME_FROM,
+    CURLOPT_RESUME_FROM_LARGE,
+    CURLOPT_RTSP_CLIENT_CSEQ,
     CURLOPT_RTSP_REQUEST,
+    CURLOPT_RTSP_SERVER_CSEQ,
     CURLOPT_RTSP_SESSION_ID,
     CURLOPT_RTSP_STREAM_URI,
     CURLOPT_RTSP_TRANSPORT,
-    CURLOPT_RTSP_CLIENT_CSEQ,
-    CURLOPT_RTSP_SERVER_CSEQ,
-    CURLOPT_INTERLEAVEDATA,
-    CURLOPT_INTERLEAVEFUNCTION,
-    CURLOPT_WILDCARDMATCH,
-    CURLOPT_CHUNK_BGN_FUNCTION,
-    CURLOPT_CHUNK_END_FUNCTION,
-    CURLOPT_FNMATCH_FUNCTION,
-    CURLOPT_CHUNK_DATA,
-    CURLOPT_FNMATCH_DATA,
-    CURLOPT_RESOLVE,
-    CURLOPT_TLSAUTH_USERNAME,
-    CURLOPT_TLSAUTH_PASSWORD,
-    CURLOPT_TLSAUTH_TYPE,
-    CURLOPT_TRANSFER_ENCODING,
-    CURLOPT_CLOSESOCKETFUNCTION,
-    CURLOPT_CLOSESOCKETDATA,
-    CURLOPT_GSSAPI_DELEGATION,
-    CURLOPT_DNS_SERVERS,
+    CURLOPT_SASL_AUTHZID,
+    CURLOPT_SASL_IR,
+    CURLOPT_SEEKDATA,
+    CURLOPT_SEEKFUNCTION,
+    CURLOPT_SERVER_RESPONSE_TIMEOUT,
+    CURLOPT_SERVER_RESPONSE_TIMEOUT_MS,
+    CURLOPT_SERVICE_NAME,
+    CURLOPT_SHARE,
+    CURLOPT_SOCKOPTDATA,
+    CURLOPT_SOCKOPTFUNCTION,
+    CURLOPT_SOCKS5_AUTH,
+    CURLOPT_SOCKS5_GSSAPI_NEC,
+    CURLOPT_SSH_AUTH_TYPES,
+    CURLOPT_SSH_COMPRESSION,
+    CURLOPT_SSH_HOST_PUBLIC_KEY_MD5,
+    CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256,
+    CURLOPT_SSH_HOSTKEYDATA,
+    CURLOPT_SSH_HOSTKEYFUNCTION,
+    CURLOPT_SSH_KEYDATA,
+    CURLOPT_SSH_KEYFUNCTION,
+    CURLOPT_SSH_KNOWNHOSTS,
+    CURLOPT_SSH_PRIVATE_KEYFILE,
+    CURLOPT_SSH_PUBLIC_KEYFILE,
+    CURLOPT_SSL_CIPHER_LIST,
+    CURLOPT_SSL_CTX_DATA,
+    CURLOPT_SSL_CTX_FUNCTION,
+    CURLOPT_SSL_EC_CURVES,
+    CURLOPT_SSL_ENABLE_ALPN,
+    CURLOPT_SSL_OPTIONS,
+    CURLOPT_SSL_SESSIONID_CACHE,
+    CURLOPT_SSL_SIGNATURE_ALGORITHMS,
+    CURLOPT_SSL_VERIFYHOST,
+    CURLOPT_SSL_VERIFYPEER,
+    CURLOPT_SSL_VERIFYSTATUS,
+    CURLOPT_SSLCERT,
+    CURLOPT_SSLCERT_BLOB,
+    CURLOPT_SSLCERTTYPE,
+    CURLOPT_SSLENGINE,
+    CURLOPT_SSLENGINE_DEFAULT,
+    CURLOPT_SSLKEY,
+    CURLOPT_SSLKEY_BLOB,
+    CURLOPT_SSLKEYTYPE,
+    CURLOPT_SSLVERSION,
+    CURLOPT_STDERR,
+    CURLOPT_STREAM_WEIGHT,
+    CURLOPT_SUPPRESS_CONNECT_HEADERS,
+    CURLOPT_TCP_FASTOPEN,
     CURLOPT_TCP_KEEPALIVE,
+    CURLOPT_TCP_KEEPCNT,
     CURLOPT_TCP_KEEPIDLE,
     CURLOPT_TCP_KEEPINTVL,
-    CURLOPT_SSL_OPTIONS,
-    CURLOPT_EXPECT_100_TIMEOUT_MS,
-    CURLOPT_PINNEDPUBLICKEY,
+    CURLOPT_TCP_NODELAY,
+    CURLOPT_TELNETOPTIONS,
+    CURLOPT_TFTP_BLKSIZE,
+    CURLOPT_TFTP_NO_OPTIONS,
+    CURLOPT_TIMECONDITION,
+    CURLOPT_TIMEOUT,
+    CURLOPT_TIMEOUT_MS,
+    CURLOPT_TIMEVALUE,
+    CURLOPT_TIMEVALUE_LARGE,
+    CURLOPT_TLS13_CIPHERS,
+    CURLOPT_TRAILERDATA,
+    CURLOPT_TRAILERFUNCTION,
+    CURLOPT_TRANSFER_ENCODING,
+    CURLOPT_TRANSFERTEXT,
     CURLOPT_UNIX_SOCKET_PATH,
-    CURLOPT_PATH_AS_IS,
-    CURLOPT_PIPEWAIT,
-    CURLOPT_CONNECT_TO,
-    CURLOPT_PROXY_CAINFO,
-    CURLOPT_PROXY_CAPATH,
-    CURLOPT_PROXY_SSL_VERIFYPEER,
-    CURLOPT_PROXY_SSL_VERIFYHOST,
-    CURLOPT_PROXY_SSLVERSION,
-    CURLOPT_PROXY_SSLCERT,
-    CURLOPT_PROXY_SSLCERTTYPE,
-    CURLOPT_PROXY_SSLKEY,
-    CURLOPT_PROXY_SSLKEYTYPE,
-    CURLOPT_PROXY_KEYPASSWD,
-    CURLOPT_PROXY_SSL_CIPHER_LIST,
-    CURLOPT_PROXY_CRLFILE,
-    CURLOPT_PROXY_SSL_OPTIONS,
-    CURLOPT_ABSTRACT_UNIX_SOCKET,
-    CURLOPT_DOH_URL,
+    CURLOPT_UNRESTRICTED_AUTH,
+    CURLOPT_UPKEEP_INTERVAL_MS,
+    CURLOPT_UPLOAD,
     CURLOPT_UPLOAD_BUFFERSIZE,
-    CURLOPT_HTTP09_ALLOWED,
-    CURLOPT_MAXAGE_CONN,
-    CURLOPT_SSLCERT_BLOB,
-    CURLOPT_SSLKEY_BLOB,
-    CURLOPT_PROXY_SSLCERT_BLOB,
-    CURLOPT_PROXY_SSLKEY_BLOB,
-    CURLOPT_ISSUERCERT_BLOB,
-    CURLOPT_PROXY_ISSUERCERT,
-    CURLOPT_PROXY_ISSUERCERT_BLOB,
-    CURLOPT_AWS_SIGV4,
-    CURLOPT_DOH_SSL_VERIFYPEER,
-    CURLOPT_DOH_SSL_VERIFYHOST,
-    CURLOPT_DOH_SSL_VERIFYSTATUS,
-    CURLOPT_CAINFO_BLOB,
-    CURLOPT_PROXY_CAINFO_BLOB,
-    CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256,
-    CURLOPT_PREREQ_FUNCTION,
-    CURLOPT_PREREQ_DATA,
-    CURLOPT_MAX_LIFETIME_CONN,
-    CURLOPT_MIME_OPTIONS,
-    CURLOPT_SSH_HOST_KEY_FUNCTION,
-    CURLOPT_SSH_HOST_KEY_DATA,
-    CURLOPT_PROTOCOLS_STR,
-    CURLOPT_REDIR_PROTOCOLS_STR,
-    CURLOPT_WS_OPTIONS,
-    CURLOPT_CA_CACHE_TIMEOUT,
-    CURLOPT_QUICK_EXIT,
-    CURLOPT_HAPROXY_CLIENT_IP,
-    CURLOPT_SERVER_RESPONSE_TIMEOUT_MS,
-    CURLOPT_ECH,
-    CURLOPT_TCP_KEEPCNT,
     CURLOPT_UPLOAD_FLAGS,
-    CURLOPT_SSL_SIGNATURE_ALGORITHMS,
+    CURLOPT_URL,
+    CURLOPT_USE_SSL,
+    CURLOPT_USERAGENT,
+    CURLOPT_USERNAME,
+    CURLOPT_USERPWD,
+    CURLOPT_VERBOSE,
+    CURLOPT_WILDCARDMATCH,
+    CURLOPT_WRITEFUNCTION,
+    CURLOPT_WRITEHEADER,
+    CURLOPT_WS_OPTIONS,
+    CURLOPT_XFERINFODATA,
+    CURLOPT_XFERINFOFUNCTION,
+    CURLOPT_XOAUTH2_BEARER,
 )
+from std.ffi import c_int
 
 
 struct Option(TrivialRegisterPassable):
@@ -335,6 +371,8 @@ struct Option(TrivialRegisterPassable):
     """The file to write error messages to."""
     comptime POST_QUOTE: Self = CURLOPT_POSTQUOTE
     """The FTP commands to send after a POST request."""
+    comptime XFER_INFO_DATA: Self = CURLOPT_XFERINFODATA
+    """Custom pointer passed to the progress callback as its first argument."""
     comptime VERBOSE: Self = CURLOPT_VERBOSE
     """Whether to enable verbose output."""
     comptime HEADER: Self = CURLOPT_HEADER
@@ -359,9 +397,7 @@ struct Option(TrivialRegisterPassable):
     """Whether to follow redirects."""
     comptime TRANSFER_TEXT: Self = CURLOPT_TRANSFERTEXT
     """Whether to transfer data as text."""
-    comptime PROGRESS_FUNCTION: Self = CURLOPT_PROGRESSFUNCTION
-    """The callback function for progress updates."""
-    comptime PROGRESS_DATA: Self = CURLOPT_PROGRESSDATA
+    comptime PROGRESS_DATA: Self = CURLOPT_XFERINFODATA
     """The data to pass to the progress callback."""
     comptime AUTO_REFERER: Self = CURLOPT_AUTOREFERER
     """Whether to automatically set the Referer header."""
@@ -373,8 +409,6 @@ struct Option(TrivialRegisterPassable):
     """Whether to tunnel through the HTTP proxy."""
     comptime INTERFACE: Self = CURLOPT_INTERFACE
     """The network interface to use."""
-    comptime KRB_LEVEL: Self = CURLOPT_KRBLEVEL
-    """The Kerberos authentication level."""
     comptime SSL_VERIFYPEER: Self = CURLOPT_SSL_VERIFYPEER
     """Whether to verify the peer's SSL certificate."""
     comptime CAINFO: Self = CURLOPT_CAINFO
@@ -391,10 +425,6 @@ struct Option(TrivialRegisterPassable):
     """Whether to use a new connection."""
     comptime FORBID_REUSE: Self = CURLOPT_FORBID_REUSE
     """Whether to forbid reusing connections."""
-    comptime RANDOM_FILE: Self = CURLOPT_RANDOM_FILE
-    """The file containing random data for SSL."""
-    comptime EGD_SOCKET: Self = CURLOPT_EGDSOCKET
-    """The path to the EGD socket."""
     comptime CONNECT_TIMEOUT: Self = CURLOPT_CONNECTTIMEOUT
     """The maximum time in seconds that you allow the connection to the server to take."""
     comptime HEADER_FUNCTION: Self = CURLOPT_HEADERFUNCTION
@@ -421,8 +451,6 @@ struct Option(TrivialRegisterPassable):
     """The SSL engine to use."""
     comptime SSL_ENGINE_DEFAULT: Self = CURLOPT_SSLENGINE_DEFAULT
     """The SSL engine to use as default."""
-    comptime DNS_USE_GLOBAL_CACHE: Self = CURLOPT_DNS_USE_GLOBAL_CACHE
-    """Whether to use the global DNS cache."""
     comptime DNS_CACHE_TIMEOUT: Self = CURLOPT_DNS_CACHE_TIMEOUT
     """The timeout for the DNS cache in seconds."""
     comptime PREQUOTE: Self = CURLOPT_PREQUOTE
@@ -463,7 +491,9 @@ struct Option(TrivialRegisterPassable):
     """Whether to create missing directories during FTP upload."""
     comptime PROXY_AUTH: Self = CURLOPT_PROXYAUTH
     """The proxy authentication method to use."""
-    comptime FTP_RESPONSE_TIMEOUT: Self = CURLOPT_FTP_RESPONSE_TIMEOUT
+    comptime SERVER_RESPONSE_TIMEOUT: Self = CURLOPT_SERVER_RESPONSE_TIMEOUT
+    """The maximum time in seconds to wait for a server response on protocols like FTP and IMAP."""
+    comptime FTP_RESPONSE_TIMEOUT: Self = CURLOPT_SERVER_RESPONSE_TIMEOUT
     """The timeout for FTP response in seconds."""
     comptime IP_RESOLVE: Self = CURLOPT_IPRESOLVE
     """The IP address resolution strategy."""
@@ -485,10 +515,6 @@ struct Option(TrivialRegisterPassable):
     """Whether to enable TCP_NODELAY."""
     comptime FTP_SSL_AUTH: Self = CURLOPT_FTPSSLAUTH
     """The FTP SSL authentication method."""
-    comptime IOCTL_FUNCTION: Self = CURLOPT_IOCTLFUNCTION
-    """The callback function for ioctl."""
-    comptime IOCTL_DATA: Self = CURLOPT_IOCTLDATA
-    """The data to pass to the ioctl callback."""
     comptime FTP_ACCOUNT: Self = CURLOPT_FTP_ACCOUNT
     """The FTP account information."""
     comptime COOKIE_LIST: Self = CURLOPT_COOKIELIST
@@ -505,12 +531,6 @@ struct Option(TrivialRegisterPassable):
     """The range of local ports to bind to."""
     comptime CONNECT_ONLY: Self = CURLOPT_CONNECT_ONLY
     """Whether to connect only without transferring data."""
-    comptime CONV_FROM_NETWORK_FUNCTION: Self = CURLOPT_CONV_FROM_NETWORK_FUNCTION
-    """The callback function for character conversion from network."""
-    comptime CONV_TO_NETWORK_FUNCTION: Self = CURLOPT_CONV_TO_NETWORK_FUNCTION
-    """The callback function for character conversion to network."""
-    comptime CONV_FROM_UTF8_FUNCTION: Self = CURLOPT_CONV_FROM_UTF8_FUNCTION
-    """The callback function for character conversion from UTF-8."""
     comptime MAX_SEND_SPEED_LARGE: Self = CURLOPT_MAX_SEND_SPEED_LARGE
     """The maximum send speed in bytes per second (large)."""
     comptime MAX_RECV_SPEED_LARGE: Self = CURLOPT_MAX_RECV_SPEED_LARGE
@@ -579,14 +599,8 @@ struct Option(TrivialRegisterPassable):
     """The list of hosts that should not use a proxy."""
     comptime TFTP_BLK_SIZE: Self = CURLOPT_TFTP_BLKSIZE
     """The block size for TFTP."""
-    comptime SOCKS5_GSSAPI_SERVICE: Self = CURLOPT_SOCKS5_GSSAPI_SERVICE
-    """The SOCKS5 GSSAPI service name."""
     comptime SOCKS5_GSSAPI_NEC: Self = CURLOPT_SOCKS5_GSSAPI_NEC
     """Whether to use SOCKS5 GSSAPI NEC mode."""
-    comptime PROTOCOLS: Self = CURLOPT_PROTOCOLS
-    """The allowed protocols."""
-    comptime REDIR_PROTOCOLS: Self = CURLOPT_REDIR_PROTOCOLS
-    """The allowed protocols for redirects."""
     comptime SSH_KNOWNHOSTS: Self = CURLOPT_SSH_KNOWNHOSTS
     """The SSH known hosts file."""
     comptime SSH_KEY_FUNCTION: Self = CURLOPT_SSH_KEYFUNCTION
@@ -622,29 +636,49 @@ struct Option(TrivialRegisterPassable):
     comptime CHUNK_END_FUNCTION: Self = CURLOPT_CHUNK_END_FUNCTION
     """The callback function at the end of a chunk."""
     comptime FN_MATCH_FUNCTION: Self = CURLOPT_FNMATCH_FUNCTION
-    """The callback function for filename matching."""
+    """The callback function for file name matching."""
     comptime CHUNK_DATA: Self = CURLOPT_CHUNK_DATA
     """The data to pass to the chunk callbacks."""
     comptime FN_MATCH_DATA: Self = CURLOPT_FNMATCH_DATA
-    """The data to pass to the filename match callback."""
+    """The data to pass to the file name match callback."""
     comptime RESOLVE: Self = CURLOPT_RESOLVE
     """The list of host/IP pairs to resolve."""
-    comptime TLS_AUTH_USERNAME: Self = CURLOPT_TLSAUTH_USERNAME
-    """The username for TLS authentication."""
-    comptime TLS_AUTH_PASSWORD: Self = CURLOPT_TLSAUTH_PASSWORD
-    """The password for TLS authentication."""
-    comptime TLS_AUTH_TYPE: Self = CURLOPT_TLSAUTH_TYPE
-    """The TLS authentication type."""
     comptime TRANSFER_ENCODING: Self = CURLOPT_TRANSFER_ENCODING
     """Whether to enable transfer encoding."""
     comptime CLOSE_SOCKET_FUNCTION: Self = CURLOPT_CLOSESOCKETFUNCTION
     """The callback function for closing a socket."""
+    comptime XFER_INFO_FUNCTION: Self = CURLOPT_XFERINFOFUNCTION
+    """The progress callback, which gets transfer sizes as `curl_off_t` values."""
+    comptime RESOLVER_START_FUNCTION: Self = CURLOPT_RESOLVER_START_FUNCTION
+    """The callback called before each name resolution starts."""
+    comptime TRAILER_FUNCTION: Self = CURLOPT_TRAILERFUNCTION
+    """The callback that supplies trailing headers for a chunked upload."""
+    comptime HSTS_READ_FUNCTION: Self = CURLOPT_HSTSREADFUNCTION
+    """The callback that loads HSTS entries into libcurl's cache."""
+    comptime HSTS_WRITE_FUNCTION: Self = CURLOPT_HSTSWRITEFUNCTION
+    """The callback that saves libcurl's HSTS cache entries."""
     comptime CLOSE_SOCKET_DATA: Self = CURLOPT_CLOSESOCKETDATA
     """The data to pass to the close socket callback."""
     comptime GSSAPI_DELEGATION: Self = CURLOPT_GSSAPI_DELEGATION
     """The GSSAPI delegation level."""
+    comptime ACCEPT_TIMEOUT_MS: Self = CURLOPT_ACCEPTTIMEOUT_MS
+    """The time in milliseconds to wait for an FTP server to connect back in active mode."""
     comptime DNS_SERVERS: Self = CURLOPT_DNS_SERVERS
     """The list of DNS servers to use."""
+    comptime MAIL_AUTH: Self = CURLOPT_MAIL_AUTH
+    """The `AUTH` address to send with an SMTP `MAIL FROM` command."""
+    comptime XOAUTH2_BEARER: Self = CURLOPT_XOAUTH2_BEARER
+    """The OAuth 2.0 bearer token to authenticate with."""
+    comptime DNS_INTERFACE: Self = CURLOPT_DNS_INTERFACE
+    """The network interface that DNS requests are sent from."""
+    comptime DNS_LOCAL_IP4: Self = CURLOPT_DNS_LOCAL_IP4
+    """The local IPv4 address that DNS requests are sent from."""
+    comptime DNS_LOCAL_IP6: Self = CURLOPT_DNS_LOCAL_IP6
+    """The local IPv6 address that DNS requests are sent from."""
+    comptime LOGIN_OPTIONS: Self = CURLOPT_LOGIN_OPTIONS
+    """Protocol-specific login options, such as the IMAP or POP3 authentication mechanism."""
+    comptime PROXY_HEADER: Self = CURLOPT_PROXYHEADER
+    """A linked list of headers to send to the proxy only."""
     comptime TCP_KEEPALIVE: Self = CURLOPT_TCP_KEEPALIVE
     """Whether to enable TCP keep-alive."""
     comptime TCP_KEEPIDLE: Self = CURLOPT_TCP_KEEPIDLE
@@ -653,16 +687,36 @@ struct Option(TrivialRegisterPassable):
     """The TCP keep-alive interval in seconds."""
     comptime SSL_OPTIONS: Self = CURLOPT_SSL_OPTIONS
     """The SSL options."""
+    comptime SASL_IR: Self = CURLOPT_SASL_IR
+    """Whether to send the SASL initial response in the first authentication message."""
+    comptime SSL_ENABLE_ALPN: Self = CURLOPT_SSL_ENABLE_ALPN
+    """Whether to use ALPN in the TLS handshake to negotiate HTTP/2."""
     comptime EXPECT_100_TIMEOUT_MS: Self = CURLOPT_EXPECT_100_TIMEOUT_MS
     """The timeout for Expect: 100-continue in milliseconds."""
+    comptime HEADER_OPT: Self = CURLOPT_HEADEROPT
+    """Whether `CURLOPT_HTTPHEADER` headers are sent to the proxy too, or only to the server."""
     comptime PINNED_PUBLIC_KEY: Self = CURLOPT_PINNEDPUBLICKEY
     """The pinned public key."""
     comptime UNIX_SOCKET_PATH: Self = CURLOPT_UNIX_SOCKET_PATH
     """The path to the Unix domain socket."""
+    comptime PROXY_SERVICE_NAME: Self = CURLOPT_PROXY_SERVICE_NAME
+    """The authentication service name to use with the proxy."""
+    comptime SERVICE_NAME: Self = CURLOPT_SERVICE_NAME
+    """The authentication service name to use with the server."""
+    comptime DEFAULT_PROTOCOL: Self = CURLOPT_DEFAULT_PROTOCOL
+    """The protocol to use when the URL has no scheme."""
     comptime PATH_AS_IS: Self = CURLOPT_PATH_AS_IS
     """Whether to disable path normalization."""
     comptime PIPE_WAIT: Self = CURLOPT_PIPEWAIT
     """Whether to wait for pipe connection."""
+    comptime STREAM_WEIGHT: Self = CURLOPT_STREAM_WEIGHT
+    """The HTTP/2 stream weight, from 1 to 256."""
+    comptime TFTP_NO_OPTIONS: Self = CURLOPT_TFTP_NO_OPTIONS
+    """Whether to leave TFTP options out of read and write requests."""
+    comptime TCP_FASTOPEN: Self = CURLOPT_TCP_FASTOPEN
+    """Whether to use TCP Fast Open."""
+    comptime KEEP_SENDING_ON_ERROR: Self = CURLOPT_KEEP_SENDING_ON_ERROR
+    """Whether to keep sending the request body after the server responds with an error."""
     comptime CONNECT_TO: Self = CURLOPT_CONNECT_TO
     """The list of host substitutions for connection."""
     comptime PROXY_CAINFO: Self = CURLOPT_PROXY_CAINFO
@@ -689,18 +743,52 @@ struct Option(TrivialRegisterPassable):
     """The list of SSL ciphers to use for proxy."""
     comptime PROXY_CRL_FILE: Self = CURLOPT_PROXY_CRLFILE
     """The file containing proxy CRL (Certificate Revocation List)."""
+    comptime PRE_PROXY: Self = CURLOPT_PRE_PROXY
+    """The SOCKS proxy to connect through before connecting to the HTTP(S) proxy."""
     comptime PROXY_SSL_OPTIONS: Self = CURLOPT_PROXY_SSL_OPTIONS
     """The SSL options for proxy."""
+    comptime SUPPRESS_CONNECT_HEADERS: Self = CURLOPT_SUPPRESS_CONNECT_HEADERS
+    """Whether to hide the proxy's `CONNECT` response headers from the header callback and output."""
+    comptime SOCKS5_AUTH: Self = CURLOPT_SOCKS5_AUTH
+    """A bitmask of the authentication methods to allow with a SOCKS5 proxy."""
+    comptime SSH_COMPRESSION: Self = CURLOPT_SSH_COMPRESSION
+    """Whether to ask for SSH compression."""
+    comptime HAPPY_EYEBALLS_TIMEOUT_MS: Self = CURLOPT_HAPPY_EYEBALLS_TIMEOUT_MS
+    """The head start in milliseconds that IPv6 connection attempts get over IPv4."""
+    comptime HAPROXY_PROTOCOL: Self = CURLOPT_HAPROXYPROTOCOL
+    """Whether to send an HAProxy PROXY protocol v1 header at the start of the connection."""
+    comptime DNS_SHUFFLE_ADDRESSES: Self = CURLOPT_DNS_SHUFFLE_ADDRESSES
+    """Whether to shuffle the addresses a host name resolves to before trying them."""
+    comptime DISALLOW_USERNAME_IN_URL: Self = CURLOPT_DISALLOW_USERNAME_IN_URL
+    """Whether to reject URLs that contain a user name."""
     comptime ABSTRACT_UNIX_SOCKET: Self = CURLOPT_ABSTRACT_UNIX_SOCKET
     """The abstract Unix domain socket path."""
+    comptime REQUEST_TARGET: Self = CURLOPT_REQUEST_TARGET
+    """The request target to send instead of the path from the URL, such as `*` for `OPTIONS`."""
     comptime DOH_URL: Self = CURLOPT_DOH_URL
     """The DNS over HTTPS URL."""
+    comptime CURLU: Self = CURLOPT_CURLU
+    """A `CURLU` URL handle to use instead of `CURLOPT_URL`."""
+    comptime TRAILER_DATA: Self = CURLOPT_TRAILERDATA
+    """Custom pointer passed to the trailer callback as its last argument."""
+    comptime ALT_SVC: Self = CURLOPT_ALTSVC
+    """The path of the file that caches `Alt-Svc` entries."""
+    comptime SASL_AUTHZID: Self = CURLOPT_SASL_AUTHZID
+    """The SASL authorization identity to act as."""
     comptime UPLOAD_BUFFER_SIZE: Self = CURLOPT_UPLOAD_BUFFERSIZE
     """The upload buffer size."""
+    comptime UPKEEP_INTERVAL_MS: Self = CURLOPT_UPKEEP_INTERVAL_MS
+    """How often in milliseconds `curl_easy_upkeep` sends connection keep-alive messages."""
     comptime HTTP09_ALLOWED: Self = CURLOPT_HTTP09_ALLOWED
     """Whether to allow HTTP/0.9."""
+    comptime ALT_SVC_CTRL: Self = CURLOPT_ALTSVC_CTRL
+    """A bitmask that controls how libcurl uses `Alt-Svc` headers."""
     comptime MAX_AGE_CONN: Self = CURLOPT_MAXAGE_CONN
     """The maximum age of a connection to reuse."""
+    comptime MAIL_RCPT_ALLOW_FAILS: Self = CURLOPT_MAIL_RCPT_ALLOWFAILS
+    """Whether an SMTP transfer continues when some recipients are rejected."""
+    comptime HSTS_CTRL: Self = CURLOPT_HSTS_CTRL
+    """A bitmask that controls HSTS (HTTP Strict Transport Security) support."""
     comptime SSL_CERT_BLOB: Self = CURLOPT_SSLCERT_BLOB
     """The SSL certificate as a blob."""
     comptime SSL_KEY_BLOB: Self = CURLOPT_SSLKEY_BLOB
@@ -713,6 +801,14 @@ struct Option(TrivialRegisterPassable):
     """The issuer certificate as a blob."""
     comptime PROXY_ISSUER_CERT: Self = CURLOPT_PROXY_ISSUERCERT
     """The proxy issuer certificate."""
+    comptime SSL_EC_CURVES: Self = CURLOPT_SSL_EC_CURVES
+    """The list of elliptic curves to offer in the TLS handshake."""
+    comptime HSTS: Self = CURLOPT_HSTS
+    """The path of the file that caches HSTS entries."""
+    comptime HSTS_READ_DATA: Self = CURLOPT_HSTSREADDATA
+    """Custom pointer passed to the HSTS read callback as its last argument."""
+    comptime HSTS_WRITE_DATA: Self = CURLOPT_HSTSWRITEDATA
+    """Custom pointer passed to the HSTS write callback as its last argument."""
     comptime PROXY_ISSUER_CERT_BLOB: Self = CURLOPT_PROXY_ISSUERCERT_BLOB
     """The proxy issuer certificate as a blob."""
     comptime AWS_SIGV4: Self = CURLOPT_AWS_SIGV4
@@ -729,17 +825,17 @@ struct Option(TrivialRegisterPassable):
     """The proxy CA certificates as a blob."""
     comptime SSH_HOST_PUBLIC_KEY_SHA256: Self = CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256
     """The SHA256 hash of the SSH host public key."""
-    comptime PREREQ_FUNCTION: Self = CURLOPT_PREREQ_FUNCTION
+    comptime PREREQ_FUNCTION: Self = CURLOPT_PREREQFUNCTION
     """The callback function for pre-request processing."""
-    comptime PREREQ_DATA: Self = CURLOPT_PREREQ_DATA
+    comptime PREREQ_DATA: Self = CURLOPT_PREREQDATA
     """The data to pass to the pre-request callback."""
-    comptime MAX_LIFETIME_CONN: Self = CURLOPT_MAX_LIFETIME_CONN
+    comptime MAX_LIFETIME_CONN: Self = CURLOPT_MAXLIFETIME_CONN
     """The maximum lifetime of a connection in milliseconds."""
     comptime MIME_OPTIONS: Self = CURLOPT_MIME_OPTIONS
     """The MIME options."""
-    comptime SSH_HOST_KEY_FUNCTION: Self = CURLOPT_SSH_HOST_KEY_FUNCTION
+    comptime SSH_HOST_KEY_FUNCTION: Self = CURLOPT_SSH_HOSTKEYFUNCTION
     """The callback function for SSH host key verification."""
-    comptime SSH_HOST_KEY_DATA: Self = CURLOPT_SSH_HOST_KEY_DATA
+    comptime SSH_HOST_KEY_DATA: Self = CURLOPT_SSH_HOSTKEYDATA
     """The data to pass to the SSH host key callback."""
     comptime PROTOCOLS_STR: Self = CURLOPT_PROTOCOLS_STR
     """The allowed protocols as a string."""
@@ -761,8 +857,32 @@ struct Option(TrivialRegisterPassable):
     """The TCP keep-alive probe count."""
     comptime UPLOAD_FLAGS: Self = CURLOPT_UPLOAD_FLAGS
     """The upload flags."""
+    comptime HTTPSIG_ALGORITHM: Self = CURLOPT_HTTPSIG_ALGORITHM
+    """The algorithm used to sign HTTP messages."""
     comptime SSL_SIGNATURE_ALGORITHMS: Self = CURLOPT_SSL_SIGNATURE_ALGORITHMS
     """The SSL signature algorithms."""
+    comptime HTTPSIG_KEY: Self = CURLOPT_HTTPSIG_KEY
+    """The key used to sign HTTP messages."""
+    comptime HTTPSIG_KEY_ID: Self = CURLOPT_HTTPSIG_KEYID
+    """The identifier of the key used to sign HTTP messages."""
+    comptime HTTPSIG_HEADERS: Self = CURLOPT_HTTPSIG_HEADERS
+    """The headers and other message components to include in HTTP message signatures."""
+    comptime HEADER_DATA: Self = CURLOPT_HEADERDATA
+    """[CURLOPT_HEADERDATA] Pointer passed to the header callback."""
+    comptime SSL_VERIFY_STATUS: Self = CURLOPT_SSL_VERIFYSTATUS
+    """[CURLOPT_SSL_VERIFYSTATUS] Verify the server certificate's status with OCSP stapling."""
+    comptime PROXY_PINNED_PUBLIC_KEY: Self = CURLOPT_PROXY_PINNEDPUBLICKEY
+    """[CURLOPT_PROXY_PINNEDPUBLICKEY] Pinned public key for the HTTPS proxy."""
+    comptime MIME_POST: Self = CURLOPT_MIMEPOST
+    """[CURLOPT_MIMEPOST] Multipart (MIME) body to send."""
+    comptime RESOLVER_START_DATA: Self = CURLOPT_RESOLVER_START_DATA
+    """Custom pointer passed to the resolver start callback as its last argument."""
+    comptime TIME_VALUE_LARGE: Self = CURLOPT_TIMEVALUE_LARGE
+    """[CURLOPT_TIMEVALUE_LARGE] 64-bit time value for conditional requests."""
+    comptime TLS13_CIPHERS: Self = CURLOPT_TLS13_CIPHERS
+    """[CURLOPT_TLS13_CIPHERS] TLS 1.3 cipher suites to use."""
+    comptime PROXY_TLS13_CIPHERS: Self = CURLOPT_PROXY_TLS13_CIPHERS
+    """[CURLOPT_PROXY_TLS13_CIPHERS] TLS 1.3 cipher suites to use for the HTTPS proxy."""
 
     @implicit
     def __init__(out self, value: Int):

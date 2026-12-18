@@ -1,8 +1,8 @@
 # Converted from allexamples/connect-to.c
 # Use CURLOPT_CONNECT_TO to physically connect to a different host than the URL
 
-from mojo_curl import Easy, CurlList
-from mojo_curl.result import Result
+
+from mojo_curl import CurlList, Easy
 
 
 def main() raises:
@@ -13,20 +13,14 @@ def main() raises:
     var host = CurlList()
     try:
         host.append("curl.se:443:example.com:443")
-        _ = easy.connect_to(host)
     except e:
         host^.free()
         raise e^
-    _ = easy.verbose()
-    _ = easy.url("https://curl.se/")
+    # The handle now owns the list and frees it when it closes.
+    _ = easy.connect_to(host^).verbose().url("https://curl.se/")
 
     # The TLS certificate belongs to example.com, not curl.se — disable host
     # name verification so the connection succeeds despite the mismatch.
     _ = easy.ssl_verify_host(verify=False)
 
-    var result = easy.perform()
-    if result != Result.OK:
-        host^.free()
-        raise Error(easy.describe_error(result))
-
-    host^.free()
+    easy.perform()

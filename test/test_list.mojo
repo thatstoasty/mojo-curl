@@ -1,19 +1,18 @@
-from std.testing import TestSuite, assert_equal, assert_true, assert_false
+from harness import run_suite
+from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
 from mojo_curl import CurlList
-from mojo_curl.c.types import curl_slist
 
 
 def _count_nodes(list: CurlList) -> Int:
     """Traverses the underlying curl_slist linked list and returns the node count."""
-    if list.is_empty():
-        return 0
-    var count = 1
-    var node_ptr = list.data.value()
-    while Int(node_ptr[].next) != 0:
-        node_ptr = node_ptr[].next
+    var count = 0
+    var node = list.data
+    while True:
+        guard case .some(ptr) = node else:
+            return count
         count += 1
-    return count
+        node = ptr[].next
 
 
 def test_empty_init_is_falsy() raises -> None:
@@ -29,7 +28,7 @@ def test_append_single_makes_list_truthy() raises -> None:
         list.append("Content-Type: application/json")
     except e:
         list^.free()
-        raise e^
+        raise e
     var is_empty = list.is_empty()
     list^.free()
     assert_false(is_empty)
@@ -43,7 +42,7 @@ def test_append_increments_node_count() raises -> None:
         list.append("X-Third: three")
     except e:
         list^.free()
-        raise e^
+        raise e
     var count = _count_nodes(list)
     list^.free()
     assert_equal(count, 3)
@@ -80,7 +79,7 @@ def test_free_nonempty_list_does_not_crash() raises -> None:
         list.append("X-Test: value")
     except e:
         list^.free()
-        raise e^
+        raise e
     list^.free()
 
 
@@ -91,7 +90,7 @@ def test_append_suppress_header_format() raises -> None:
         list.append("Accept;")
     except e:
         list^.free()
-        raise e^
+        raise e
     var is_empty = list.is_empty()
     var count = _count_nodes(list)
     list^.free()
@@ -105,7 +104,7 @@ def test_single_node_count() raises -> None:
         list.append("X-Only: header")
     except e:
         list^.free()
-        raise e^
+        raise e
     var count = _count_nodes(list)
     list^.free()
     assert_equal(count, 1)
@@ -119,7 +118,7 @@ def test_iteration_yields_items_in_order() raises -> None:
         list.append("X-Third: three")
     except e:
         list^.free()
-        raise e^
+        raise e
 
     var collected = List[String]()
     for item in list:
@@ -142,4 +141,4 @@ def test_iteration_over_empty_list_yields_nothing() raises -> None:
 
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

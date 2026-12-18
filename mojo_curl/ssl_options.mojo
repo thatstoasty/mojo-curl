@@ -1,19 +1,22 @@
 """SSL/TLS options configuration for CURL operations."""
 
-from std.ffi import c_long
-from mojo_curl.c.types import (
+from mojo_curl._bitflags import _FlagWriter
+from mojo_curl.curl.types import (
     CURLSSLOPT_ALLOW_BEAST,
-    CURLSSLOPT_NO_REVOKE,
+    CURLSSLOPT_AUTO_CLIENT_CERT,
+    CURLSSLOPT_NATIVE_CA,
     CURLSSLOPT_NO_PARTIALCHAIN,
     CURLSSLOPT_REVOKE_BEST_EFFORT,
-    CURLSSLOPT_NATIVE_CA,
-    CURLSSLOPT_AUTO_CLIENT_CERT,
 )
+from std.ffi import c_long
 
 
 @fieldwise_init
-struct SSLOption(TrivialRegisterPassable):
-    """Struct representing SSL options for the CURLSSLOPT option in libcurl."""
+struct SSLOption(Equatable, TrivialRegisterPassable, Writable):
+    """Struct representing SSL options for the CURLSSLOPT option in libcurl.
+
+    Combine options with `|`, and test for one with `in`.
+    """
 
     var bits: c_long
     """The bits representing the SSL options."""
@@ -63,3 +66,61 @@ struct SSLOption(TrivialRegisterPassable):
     Since the server can request any certificate that supports client authentication in
     the OS certificate store it could be a privacy violation and unexpected. (Added in 7.77.0)
     """
+
+    def __eq__(self, other: Self) -> Bool:
+        """Whether both hold the same bits.
+
+        Args:
+            other: The flags to compare with.
+
+        Returns:
+            True if the bits are equal.
+        """
+        return self.bits == other.bits
+
+    def __or__(self, other: Self) -> Self:
+        """Combine two sets of flags.
+
+        Args:
+            other: The flags to add.
+
+        Returns:
+            The flags set in either.
+        """
+        return Self(self.bits | other.bits)
+
+    def __and__(self, other: Self) -> Self:
+        """Keep the flags set in both.
+
+        Args:
+            other: The flags to keep.
+
+        Returns:
+            The flags set in both.
+        """
+        return Self(self.bits & other.bits)
+
+    def __contains__(self, other: Self) -> Bool:
+        """Whether every flag in `other` is set here.
+
+        Args:
+            other: The flags to look for.
+
+        Returns:
+            True if all of `other`'s bits are set.
+        """
+        return (self.bits & other.bits) == other.bits
+
+    def write_to(self, mut writer: Some[Writer]):
+        """Writes the set flags as libcurl constant names joined by ` | `.
+
+        Args:
+            writer: The writer to write to.
+        """
+        var flags = _FlagWriter(UInt64(self.bits))
+        flags.write(writer, UInt64(CURLSSLOPT_REVOKE_BEST_EFFORT), "CURLSSLOPT_REVOKE_BEST_EFFORT")
+        flags.write(writer, UInt64(CURLSSLOPT_ALLOW_BEAST), "CURLSSLOPT_ALLOW_BEAST")
+        flags.write(writer, UInt64(CURLSSLOPT_NO_PARTIALCHAIN), "CURLSSLOPT_NO_PARTIALCHAIN")
+        flags.write(writer, UInt64(CURLSSLOPT_NATIVE_CA), "CURLSSLOPT_NATIVE_CA")
+        flags.write(writer, UInt64(CURLSSLOPT_AUTO_CLIENT_CERT), "CURLSSLOPT_AUTO_CLIENT_CERT")
+        flags.finish(writer, "0")

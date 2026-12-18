@@ -1,48 +1,40 @@
-from std.ffi import c_char, c_long, c_size_t
-from std.ffi.cstring import CStringSpan
+from mojo_curl.curl.types import MutExternalPointer
+from std.ffi import c_char, c_size_t
 
-from mojo_curl.c.types import MutExternalPointer
-from mojo_curl import Easy, Option, Result, CurlList
+from mojo_curl import CurlList, Easy
 
 
-def write_callback(ptr: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: MutExternalPointer[NoneType]) abi("C") -> c_size_t:
+def write_callback(
+    ptr: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: MutExternalPointer[NoneType]
+) abi("C") -> c_size_t:
     print("write callback called with size:", size * nmemb)
-    print(CStringSpan(unsafe_from_ptr=ptr))
+    # The data is not NUL-terminated, so read exactly `size * nmemb` bytes.
+    var data = Span(unsafe_ptr=ptr.unsafe_bitcast[UInt8](), length=Int(size * nmemb))
+    print(StringSpan(unsafe_from_utf8=data))
     return size * nmemb
 
 
 def main() raises:
     var easy = Easy()
 
-    # Set the url
-    var result = easy.url("https://google.com")
-    print("URL set Result:", result)
+    # Each setter raises a `CurlError` if libcurl rejects the option.
+    _ = easy.url("https://google.com")
 
     # Set the callback function to handle received data
-    result = easy.write_function(write_callback)
-    print("Write callback set result:", result)
+    _ = easy.write_function(write_callback)
 
-    # set headers
-    var list = CurlList({"User-Agent": "mojo-codecurl/1.0", "Accept": "application/json"})
-    result = easy.http_headers(list)
-    print("HTTP headers set result:", result)
+    # Set headers. The handle takes ownership of the list.
+    _ = easy.http_headers(CurlList({"User-Agent": "mojo-codecurl/1.0", "Accept": "application/json"}))
 
-    # Perform the transfer. The response will be sent to standard output by default.
-    result = easy.perform()
-    print("curl_easy_perform() result:", result)
+    # Perform the transfer. It raises a `CurlError` if the transfer fails.
+    try:
+        easy.perform()
+    except e:
+        print("curl_easy_perform() failed with error code:", e.code)
+        raise e
 
     print("Response Headers:")
     var response_headers = easy.headers()
     for pair in response_headers.items():
         print(t"{pair.key}: {pair.value}")
-
-    # Check for errors
-    if result != Result.OK:
-        print("curl_easy_perform() failed with error code:", result)
-        list^.free()
-        raise Error(easy.describe_error(result))
-    else:
-        print("Request completed successfully!")
-
-    list^.free()
-    easy.cleanup()
+    print("Request completed successfully!")

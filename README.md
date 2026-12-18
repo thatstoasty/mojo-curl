@@ -1,6 +1,6 @@
 # mojo-curl
 
-![Mojo Version](https://img.shields.io/badge/Mojo%F0%9F%94%A5-1.2.0-orange)
+![Mojo Version](https://img.shields.io/badge/Mojo%F0%9F%94%A5-1.3.0-orange)
 ![Build Status](https://github.com/thatstoasty/mojo-curl/actions/workflows/build.yml/badge.svg)
 ![Test Status](https://github.com/thatstoasty/mojo-curl/actions/workflows/test.yml/badge.svg)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -15,17 +15,7 @@ First, you'll need to enable `pixi-build` backends for your project. Add the fol
 preview = ["pixi-build"]
 ```
 
-### Prerequisite: Adding the `curl_wrapper` dependency
-
-> Note: Mojo cannot currently support calling C functions with variadic arguments, and the libcurl client interface makes heavy use of them. The `curl_wrapper` library provides a thin wrapper around libcurl to avoid this issue. Remember to always validate the code you're pulling from third-party sources!
-
-Next, you can add `curl_wrapper` by running:
-
-```bash
-pixi add curl_wrapper --git "https://github.com/thatstoasty/mojo-curl.git" --subdir shim --tag "v0.4.7"
-```
-
-Next, run the following commands in your terminal:
+Then run the following commands in your terminal:
 
 ```bash
 pixi add mojo-curl && pixi install
@@ -42,7 +32,7 @@ There's two ways to build `mojo-curl` from source: directly from the Git reposit
 Run the following commands in your terminal:
 
 ```bash
-pixi add mojo-curl --git "https://github.com/thatstoasty/mojo-curl.git" --tag "v0.4.7" && pixi install
+pixi add mojo-curl --git "https://github.com/thatstoasty/mojo-curl.git" --tag "v0.5.0" && pixi install
 ```
 
 #### Building from source: Local
@@ -57,39 +47,37 @@ pixi add -s ./path/to/mojo-curl && pixi install
 
 ## Configuring library paths
 
-`mojo-curl` needs to locate two dynamic libraries at runtime: `libcurl` and `libcurl_wrapper` (the thin C shim that wraps libcurl's variadic functions).
+`mojo-curl` loads `libcurl` dynamically at runtime.
 
 ### Default behavior
 
-By default, the library looks for both in your project's Pixi environment:
+By default, it looks in your project's Pixi environment:
 
 | Library | macOS | Linux |
 | --- | --- | --- |
 | libcurl | `.pixi/envs/default/lib/libcurl.dylib` | `.pixi/envs/default/lib/libcurl.so` |
-| curl_wrapper | `.pixi/envs/default/lib/libcurl_wrapper.dylib` | `.pixi/envs/default/lib/libcurl_wrapper.so` |
 
-If you installed `mojo-curl` and `curl_wrapper` via Pixi (as described above), the libraries will already be in the expected location and no additional configuration is needed.
+If you installed `mojo-curl` via Pixi (as described above), libcurl will already be in the expected location and no additional configuration is needed.
 
 ### Custom library paths
 
-If your libraries are in a different location, you can override the paths using either **environment variables** or **compile-time defines**.
+If libcurl is in a different location, you can override the path using either **environment variables** or **compile-time defines**.
 
 #### Environment variables
 
-Set `LIBCURL_LIB_PATH` and `CURL_WRAPPER_LIB_PATH` before running your program:
+Set `LIBCURL_LIB_PATH` before running your program:
 
 ```bash
 export LIBCURL_LIB_PATH="/usr/lib/libcurl.so"
-export CURL_WRAPPER_LIB_PATH="/opt/mylibs/libcurl_wrapper.so"
 mojo run my_program.mojo
 ```
 
 #### Compile-time defines
 
-Pass the paths as `-D` flags when compiling or running:
+Pass the path as `-D` flags when compiling or running:
 
 ```bash
-mojo run -D LIBCURL_LIB_PATH="/usr/lib/libcurl.so" -D CURL_WRAPPER_LIB_PATH="/opt/mylibs/libcurl_wrapper.so" my_program.mojo
+mojo run -D LIBCURL_LIB_PATH="/usr/lib/libcurl.so" my_program.mojo
 ```
 
 Compile-time defines take priority over environment variables. If neither is set, the default Pixi environment paths are used.
@@ -100,19 +88,29 @@ Compile-time defines take priority over environment variables. If neither is set
 
 ```mojo
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 def main() raises:
     var easy = Easy()
 
-    # Set the URL to request
+    # Set the URL to request. Setters return the handle so they can be chained;
+    # assign the result to `_` to discard it.
     _ = easy.url("https://httpbin.org/get")
 
-    # Perform the request (response goes to stdout by default)
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    # Perform the request (response goes to stdout by default).
+    # Setters and `perform` raise a `CurlError` if libcurl reports a failure.
+    easy.perform()
+```
 
+Every option setter returns a reference to the handle, so several can be set in
+one statement:
+
+```mojo
+from mojo_curl import Easy
+
+def main() raises:
+    var easy = Easy()
+    _ = easy.url("https://httpbin.org/get").follow_location().timeout(10_000)
+    easy.perform()
 ```
 
 ### Using a write callback
@@ -121,36 +119,35 @@ Define a callback function to handle received data instead of printing to stdout
 
 ```mojo
 from std.ffi import c_char, c_size_t
-from std.ffi.cstring import CStringSpan
 
 from mojo_curl import Easy
-from mojo_curl.c.types import MutExternalOpaquePointer, MutExternalPointer, Result
+from mojo_curl.curl.types import MutExternalPointer
 
 def write_callback(
     ptr: MutExternalPointer[c_char],
     size: c_size_t,
     nmemb: c_size_t,
-    userdata: MutExternalOpaquePointer,
-) -> c_size_t:
-    print(CStringSpan(unsafe_from_ptr=ptr))
+    userdata: MutExternalPointer[NoneType],
+) abi("C") -> c_size_t:
+    # The data is not NUL-terminated, so read exactly `size * nmemb` bytes.
+    var data = Span(unsafe_ptr=ptr.unsafe_bitcast[UInt8](), length=Int(size * nmemb))
+    print(StringSpan(unsafe_from_utf8=data), end="")
     return size * nmemb
 
 def main() raises:
     var easy = Easy()
-    _ = easy.url("https://httpbin.org/get")
-    _ = easy.write_function(write_callback)
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    _ = easy.url("https://httpbin.org/get").write_function(write_callback)
+    easy.perform()
 ```
 
 ### Setting custom HTTP headers
 
-Use `CurlList` to attach headers to your request:
+Use `CurlList` to attach headers to your request. libcurl keeps reading the list
+during every transfer, so `http_headers` (like `resolve` and `connect_to`) takes
+ownership of it:
 
 ```mojo
-from mojo_curl import Easy, CurlList
-from mojo_curl.result import Result
+from mojo_curl import CurlList, Easy
 
 def main() raises:
     var easy = Easy()
@@ -162,14 +159,11 @@ def main() raises:
         "User-Agent": "mojo-curl/1.0",
         "Accept": "application/json",
     })
-    _ = easy.http_headers(headers)
+    # The handle takes ownership of the list and frees it when it is closed,
+    # reset, or given another list.
+    _ = easy.http_headers(headers^)
 
-    var result = easy.perform()
-    if result != Result.OK:
-        headers^.free()
-        raise Error(easy.describe_error(result))
-
-    headers^.free()
+    easy.perform()
 ```
 
 ### Reading response headers
@@ -178,36 +172,111 @@ After performing a request, you can read the response headers:
 
 ```mojo
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 def main() raises:
     var easy = Easy()
 
     _ = easy.url("https://httpbin.org/get")
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()
 
+    # One header (matched case-insensitively).
+    print("Content-Type:", easy.header("content-type"))
+
+    # Every header.
     var response_headers = easy.headers()
     for pair in response_headers.items():
         print(String(pair.key, ": ", pair.value))
 ```
 
+`header()` raises a `HeaderError` when the header is absent;
+`e.result()` returns the `CurlHeaderResult`, such as `CurlHeaderResult.missing`.
+
 ### Making a POST request
 
 ```mojo
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 def main() raises:
     var easy = Easy()
 
-    _ = easy.url("https://httpbin.org/post")
-    _ = easy.post_fields("field1=value1&field2=value2".as_bytes())
+    # `post_fields_copy` copies the body, so it can be built from a temporary.
+    var body = String("field1=", 1, "&field2=", 2)
+    _ = easy.url("https://httpbin.org/post").post_fields_copy(body.as_bytes())
 
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()
+```
+
+`unsafe_post_fields` sends the bytes without copying them, so they must stay
+alive until `perform()` returns. Mojo destroys a value right after its last use,
+so keep the buffer alive past `perform()` (for example with `_ = data^`).
+Prefer `post_fields_copy` unless avoiding the copy matters.
+
+### Uploading a multipart form
+
+`mime_post` sends a `multipart/form-data` body, like an HTML form with a file
+input. The handle takes ownership of the `Mime`:
+
+```mojo
+from mojo_curl import Easy
+
+def main() raises:
+    var easy = Easy()
+    var mime = easy.new_mime()
+    _ = mime.add_part().name("name").data("Ada")
+    _ = mime.add_part().name("notes").data("hello").file_name("notes.txt").content_type("text/plain")
+    # `file_data` instead reads a file from disk during the transfer.
+    _ = easy.url("https://httpbin.org/post").mime_post(mime^)
+    easy.perform()
+```
+
+### Connecting through a Unix socket
+
+```mojo
+from std.pathlib import Path
+
+from mojo_curl import Easy
+
+def main() raises:
+    var easy = Easy()
+    # The URL still sets the Host header and path.
+    _ = easy.url("http://localhost/version").unix_socket_path(Path("/var/run/docker.sock"))
+    try:
+        easy.perform()
+    except e:
+        print("Could not reach the socket:", e)
+```
+
+### Choosing protocol settings
+
+Options that take one of a fixed set of libcurl values use enums instead of
+plain integers:
+
+| Enum | Setters | Cases |
+| --- | --- | --- |
+| `HTTPVersion` | `http_version` | `none`, `v1_0`, `v1_1`, `v2_0`, `v2_tls`, `v2_prior_knowledge`, `v3`, `v3_only` |
+| `SSLVersion` | `ssl_version`, `proxy_ssl_version`, `ssl_min_max_version`, `proxy_ssl_min_max_version` | `default`, `tlsv1`, `sslv2`, `sslv3`, `tlsv1_0`, `tlsv1_1`, `tlsv1_2`, `tlsv1_3` |
+| `IPResolve` | `ip_resolve` | `any`, `v4`, `v6` |
+| `ProxyType` | `proxy_type` | `http`, `http_1_0`, `https`, `https2`, `https3`, `socks4`, `socks4a`, `socks5`, `socks5_hostname` |
+| `NetRC` | `netrc` | `ignored`, `optional`, `required` |
+| `TimeCondition` | `time_condition` | `none`, `if_modified_since`, `if_unmodified_since`, `last_modified` |
+
+Each enum's `code()` returns the raw libcurl value, and printing one shows the
+libcurl constant name (for example `CURL_HTTP_VERSION_2TLS`).
+
+```mojo
+from mojo_curl import Easy, HTTPVersion, IPResolve, SSLVersion
+
+def main() raises:
+    var easy = Easy()
+    _ = (
+        easy.url("https://httpbin.org/get")
+        .http_version(HTTPVersion.v2_tls)
+        .ip_resolve(IPResolve.v4)
+        # Require TLS 1.2 or 1.3.
+        .ssl_min_max_version(SSLVersion.tlsv1_2, SSLVersion.tlsv1_3)
+    )
+
+    easy.perform()
 ```
 
 ### Enabling verbose output
@@ -216,14 +285,65 @@ Useful for debugging requests and seeing the full protocol exchange:
 
 ```mojo
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 def main() raises:
     var easy = Easy()
 
-    _ = easy.url("https://httpbin.org/get")
-    _ = easy.verbose(True)
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    _ = easy.url("https://httpbin.org/get").verbose()
+    easy.perform()
 ```
+
+## Error handling
+
+mojo-curl reports failures by raising typed errors, all exported from `mojo_curl`:
+
+| Error | Raised by | Meaning |
+| --- | --- | --- |
+| `EasyInitError` | `Easy()` | libcurl could not create the handle. |
+| `CurlError` | `perform()`, every option setter, and numeric info getters such as `response_code()` and `total_time()` | libcurl returned an error code. `.code` is the `Result` (libcurl's `CURLcode`), such as `Result.COULDNT_CONNECT`, and printing the error includes libcurl's description. |
+| `InfoError` | string info getters such as `effective_url()`, `redirect_url()`, `content_type()` | Either `.curl(CurlError)`, or `.unavailable(InfoUnavailableError)` when libcurl has no value, for example `redirect_url()` without a redirect. |
+| `HeaderError` | `header()` | The header is missing, `index` is out of range, or libcurl failed. `.result()` gives the `CurlHeaderResult`. |
+| `OutOfMemoryError` | `CurlList.append()`, the `CurlList` constructors, `escape()` | libcurl could not allocate memory. |
+
+All of them are `Writable`, so a function declared plain `raises` can call these
+methods and let the error propagate. To handle one, catch it. A `CurlError`
+carries the code:
+
+```mojo
+from mojo_curl import Easy, Result
+
+def main() raises:
+    var easy = Easy()
+    _ = easy.url("https://httpbin.org/status/404").fail_on_error()
+    try:
+        easy.perform()
+    except e:
+        if e.code == Result.HTTP_RETURNED_ERROR:
+            print("The server answered with an error status:", e)
+        else:
+            raise e
+```
+
+`InfoError` is a union, so `match` on it:
+
+```mojo
+from mojo_curl import Easy
+
+def main() raises:
+    var easy = Easy()
+    _ = easy.url("https://httpbin.org/get")
+    easy.perform()
+
+    try:
+        print("Redirected to", easy.redirect_url())
+    except e:
+        match e:
+            case .unavailable(_):
+                print("The response was not a redirect.")
+            case .curl(err):
+                raise Error(err)
+```
+
+If libcurl cannot be loaded at all, mojo-curl aborts with a message naming the
+cause: no library path set, the library failed to load, or the library lacks a
+function mojo-curl needs (it may be too old).

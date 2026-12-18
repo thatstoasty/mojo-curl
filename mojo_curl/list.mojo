@@ -1,8 +1,9 @@
 """CURL linked list structure for HTTP headers."""
 
+from mojo_curl.curl.functions import curl_slist_append, curl_slist_free_all
+from mojo_curl.curl.types import MutExternalPointer, curl_slist
+from mojo_curl.error import OutOfMemoryError
 from std.ffi.cstring import CStringSpan
-from mojo_curl.c.types import curl_slist, MutExternalPointer
-from mojo_curl.c.api import curl_ffi
 
 
 def _build_header_string(key: String, value: String) -> String:
@@ -30,8 +31,9 @@ def _build_header_string(key: String, value: String) -> String:
     return header^
 
 
-@explicit_destroy("CurlList must be explicitly destroyed using the `free` method.")
-struct CurlList(Boolable, Defaultable, Deinitable where False, Movable):
+struct CurlList(
+    Boolable, Defaultable, not Deinitable else "CurlList must be explicitly destroyed using the `free` method."
+):
     """Represents a linked list of HTTP headers for use with libcurl."""
 
     var data: Optional[MutExternalPointer[curl_slist]]
@@ -41,14 +43,14 @@ struct CurlList(Boolable, Defaultable, Deinitable where False, Movable):
         """Initialize an empty CurlList."""
         self.data = None
 
-    def __init__(out self, headers: Dict[String, String]) raises:
+    def __init__(out self, headers: Dict[String, String]) raises OutOfMemoryError:
         """Initialize a CurlList from a dictionary of headers.
 
         Args:
             headers: A dictionary mapping header names to values.
 
         Raises:
-            Error: If appending headers to the list fails.
+            OutOfMemoryError: If libcurl cannot allocate a list node.
         """
         self.data = None
         for pair in headers.items():
@@ -64,7 +66,7 @@ struct CurlList(Boolable, Defaultable, Deinitable where False, Movable):
         var headers: List[String],
         var values: List[String],
         __dict_literal__: NoneType,
-    ) raises:
+    ) raises OutOfMemoryError:
         """Initialize a CurlList from separate lists of header names and values.
 
         Args:
@@ -73,7 +75,7 @@ struct CurlList(Boolable, Defaultable, Deinitable where False, Movable):
             __dict_literal__: Internal parameter for dict literal syntax.
 
         Raises:
-            Error: If appending headers to the list fails.
+            OutOfMemoryError: If libcurl cannot allocate a list node.
         """
         self.data = None
         for pair in zip(headers, values):
@@ -100,51 +102,54 @@ struct CurlList(Boolable, Defaultable, Deinitable where False, Movable):
         """
         return not self.data
 
-    def append(mut self, var value: String) raises:
+    def append(mut self, var value: String) raises OutOfMemoryError:
         """Appends a value to the string list.
 
         Args:
             value: The string value to append.
 
         Raises:
-            Error: If appending to the list fails.
+            OutOfMemoryError: If libcurl cannot allocate a list node.
         """
-        var ptr = curl_ffi()[].slist_append(self.data, value.as_c_string_span().ptr())
-        if not ptr:
-            raise Error("Failed to append to curl_slist")
+        guard case .some(ptr) = curl_slist_append(self.data, value.as_c_string_span().ptr()) else:
+            raise OutOfMemoryError("curl_slist_append")
         self.data = ptr
 
-    def append(mut self, value: CStringSpan) raises:
+    def append(mut self, value: CStringSpan) raises OutOfMemoryError:
         """Appends a value to the string list.
 
         Args:
             value: The string value to append.
 
         Raises:
-            Error: If appending to the list fails.
+            OutOfMemoryError: If libcurl cannot allocate a list node.
         """
-        var ptr = curl_ffi()[].slist_append(self.data, value.ptr())
-        if not ptr:
-            raise Error("Failed to append to curl_slist")
+        guard case .some(ptr) = curl_slist_append(self.data, value.ptr()) else:
+            raise OutOfMemoryError("curl_slist_append")
         self.data = ptr
 
     def free(deinit self):
         """Frees the memory allocated for the string list."""
-        if self.data:
-            curl_ffi()[].slist_free_all(self.data.value())
+        if case .some(data) = self.data:
+            curl_slist_free_all(data)
+
+    def unsafe_release(deinit self):
+        """Give up ownership of the list without freeing it.
+
+        Call this only after handing the list to libcurl in a way that makes
+        libcurl free it, such as `curl_mime_headers` with `take_ownership` set.
+        """
+        pass
 
     def unsafe_ptr[origin: Origin, //](ref[origin] self) -> Optional[Pointer[curl_slist, origin]]:
         """Retrieves a pointer to the underlying memory.
 
-        Parameters:
-            origin: The origin of the `CurlList`.
-
         Returns:
             The pointer to the underlying memory.
         """
-        if not self.data:
+        guard case .some(data) = self.data else:
             return None
-        return self.data.value().unsafe_mut_cast[origin.mut]().unsafe_origin_cast[origin]()
+        return data.unsafe_mut_cast[origin.mut]().unsafe_origin_cast[origin]()
 
     @always_inline
     def __iter__(ref self) -> _CurlListIterator[origin_of(self)]:
@@ -184,14 +189,6 @@ struct _CurlListIterator[origin: Origin](Copyable, Iterable, Iterator):
         self.src = src
         self.curr = src[].data
 
-    def __has_next__(self) -> Bool:
-        """Checks if there are more rows available.
-
-        Returns:
-            True if there are more rows to iterate over, False otherwise.
-        """
-        return Bool(self.curr)
-
     def __iter__(ref self) -> Self.IteratorType[origin_of(self)]:
         """Create an iterator from this iterator (for iteration protocol).
 
@@ -200,21 +197,17 @@ struct _CurlListIterator[origin: Origin](Copyable, Iterable, Iterator):
         """
         return self.copy()
 
-    def __next_ref__(mut self) -> Self.Element:
-        """Get the next element in the iteration without consuming it.
+    def __next__(mut self) raises StopIteration -> Self.Element:
+        """Returns the next header string in the list.
 
         Returns:
             A CStringSpan pointing to the current header string.
+
+        Raises:
+            StopIteration: When there are no more nodes in the list.
         """
-        var old = self.curr
-        self.curr = self.curr.value()[].next if self.curr else None
-
-        return CStringSpan(unsafe_from_ptr=old.value()[].data)
-
-    def __next__(mut self) -> Self.Element:
-        """Returns the next row in the result set.
-
-        Returns:
-            The next Row object.
-        """
-        return self.__next_ref__()
+        guard case .some(node) = self.curr else:
+            raise StopIteration()
+        var data = node[].data
+        self.curr = node[].next
+        return CStringSpan(unsafe_from_ptr=data)

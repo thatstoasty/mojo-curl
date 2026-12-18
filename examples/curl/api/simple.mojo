@@ -1,8 +1,8 @@
 # Converted from allexamples/simple.c
 # Simple HTTP GET
 
+
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 
 def main() raises:
@@ -13,6 +13,4 @@ def main() raises:
     _ = easy.follow_location()
 
     # Perform the request; response is written to stdout by default
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()

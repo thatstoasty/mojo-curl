@@ -1,7 +1,7 @@
 # Converted from allexamples/unixsocket.c
 # Access an HTTP server over a Unix domain socket
 
-from mojo_curl import Easy, Option, Result
+from mojo_curl import Easy, Option
 
 
 def main() raises:
@@ -14,6 +14,4 @@ def main() raises:
     var path: String = "/tmp/http-unix-domain"
     _ = easy.set_option(Option.UNIX_SOCKET_PATH, path.as_c_string_span())
 
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()

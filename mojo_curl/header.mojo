@@ -1,6 +1,17 @@
 """CURL header information and origin bits."""
 
-from std.ffi import c_uint, c_int
+from mojo_curl.curl.types import (
+    CURLHE_BAD_ARGUMENT,
+    CURLHE_BADINDEX,
+    CURLHE_MISSING,
+    CURLHE_NOHEADERS,
+    CURLHE_NOREQUEST,
+    CURLHE_NOT_BUILT_IN,
+    CURLHE_OK,
+    CURLHE_OUT_OF_MEMORY,
+    CURLHcode,
+)
+from std.ffi import c_uint
 
 
 struct HeaderOrigin(TrivialRegisterPassable):
@@ -30,34 +41,106 @@ struct HeaderOrigin(TrivialRegisterPassable):
         self.value = c_uint(value)
 
 
-struct CurlHeaderResult(TrivialRegisterPassable):
-    """CURLHcode result codes."""
+enum CurlHeaderResult(Equatable, ImplicitlyCopyable, Writable):
+    """Result codes of `curl_easy_header` (`CURLHcode`)."""
 
-    var value: c_int
-    """[CURLHcode] Result codes for `curl_easy_nextheader`."""
+    case ok
+    """The header was found."""
 
-    comptime OK: Self = 0
-    """[CURLHE_OK] Header exists, but not with this index."""
-    comptime BAD_INDEX: Self = 1
-    """[CURLHE_BADINDEX] No such header exists."""
-    comptime MISSING: Self = 2
-    """[CURLHE_MISSING] No headers at all exist (yet)."""
-    comptime NO_HEADERS: Self = 3
-    """[CURLHE_NOHEADERS] No request with this number was used."""
-    comptime NO_REQUEST: Self = 4
-    """[CURLHE_NOREQUEST] Out of memory while processing."""
-    comptime OUT_OF_MEMORY: Self = 5
-    """[CURLHE_OUT_OF_MEMORY] A function argument was not okay."""
-    comptime BAD_ARGUMENT: Self = 6
-    """[CURLHE_BAD_ARGUMENT] If API was disabled in the build."""
-    comptime NOT_BUILT_IN: Self = 7
-    """[CURLHE_NOT_BUILT_IN] If API was disabled in the build."""
+    case bad_index
+    """The header exists, but not with this index."""
 
-    @implicit
-    def __init__(out self, value: Int):
-        """Implicit conversion from Int.
+    case missing
+    """No such header exists."""
+
+    case no_headers
+    """No headers at all exist (yet)."""
+
+    case no_request
+    """No request with this number was used."""
+
+    case out_of_memory
+    """Out of memory while processing."""
+
+    case bad_argument
+    """A function argument was not okay."""
+
+    case not_built_in
+    """The header API was disabled in the build."""
+
+    def code(self) -> CURLHcode:
+        """Returns the raw `CURLHE_*` value.
+
+        Returns:
+            The value libcurl uses for this case.
+        """
+        match self:
+            case .ok:
+                return CURLHcode(CURLHE_OK)
+            case .bad_index:
+                return CURLHcode(CURLHE_BADINDEX)
+            case .missing:
+                return CURLHcode(CURLHE_MISSING)
+            case .no_headers:
+                return CURLHcode(CURLHE_NOHEADERS)
+            case .no_request:
+                return CURLHcode(CURLHE_NOREQUEST)
+            case .out_of_memory:
+                return CURLHcode(CURLHE_OUT_OF_MEMORY)
+            case .bad_argument:
+                return CURLHcode(CURLHE_BAD_ARGUMENT)
+            case .not_built_in:
+                return CURLHcode(CURLHE_NOT_BUILT_IN)
+
+    def write_to(self, mut writer: Some[Writer]):
+        """Writes the libcurl constant name.
 
         Args:
-            value: The integer value to convert to CurlHeaderResult.
+            writer: The writer to write to.
         """
-        self.value = c_int(value)
+        match self:
+            case .ok:
+                writer.write("CURLHE_OK")
+            case .bad_index:
+                writer.write("CURLHE_BADINDEX")
+            case .missing:
+                writer.write("CURLHE_MISSING")
+            case .no_headers:
+                writer.write("CURLHE_NOHEADERS")
+            case .no_request:
+                writer.write("CURLHE_NOREQUEST")
+            case .out_of_memory:
+                writer.write("CURLHE_OUT_OF_MEMORY")
+            case .bad_argument:
+                writer.write("CURLHE_BAD_ARGUMENT")
+            case .not_built_in:
+                writer.write("CURLHE_NOT_BUILT_IN")
+
+    @staticmethod
+    def from_code(code: CURLHcode) -> Optional[Self]:
+        """Converts a `CURLHcode` returned by libcurl.
+
+        Args:
+            code: The code `curl_easy_header` returned.
+
+        Returns:
+            The matching case, or `None` for a code this version of mojo_curl does not know.
+        """
+        if code == CURLHE_OK:
+            return Self.ok
+        elif code == CURLHE_BADINDEX:
+            return Self.bad_index
+        elif code == CURLHE_MISSING:
+            return Self.missing
+        elif code == CURLHE_NOHEADERS:
+            return Self.no_headers
+        elif code == CURLHE_NOREQUEST:
+            return Self.no_request
+        elif code == CURLHE_OUT_OF_MEMORY:
+            return Self.out_of_memory
+        elif code == CURLHE_BAD_ARGUMENT:
+            return Self.bad_argument
+        elif code == CURLHE_NOT_BUILT_IN:
+            return Self.not_built_in
+        else:
+            return None

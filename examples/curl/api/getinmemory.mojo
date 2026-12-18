@@ -2,10 +2,10 @@
 # Shows how the write callback function can be used to download data into a
 # chunk of memory instead of storing it in a file.
 
+from mojo_curl.curl.types import MutExternalPointer
 from std.ffi import c_char, c_size_t
 
-from mojo_curl import Easy, Result
-from mojo_curl.c.types import MutExternalPointer
+from mojo_curl import Easy
 
 
 def write_callback(
@@ -25,15 +25,11 @@ def main() raises:
     var easy = Easy()
     var chunk = List[UInt8]()
 
-    _ = easy.url("https://www.example.com/")
-    _ = easy.write_function(write_callback)
+    _ = easy.url("https://www.example.com/").write_function(write_callback)
     # Pass a pointer to our buffer so the callback can append data into it
-    _ = easy.write_data(Pointer(to=chunk).unsafe_bitcast[NoneType]())
-    _ = easy.useragent("libcurl-agent/1.0")
+    _ = easy.write_data(Pointer(to=chunk).unsafe_bitcast[NoneType]()).user_agent("libcurl-agent/1.0")
 
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()
 
     print(t"Downloaded {len(chunk)} bytes")
     # Print the downloaded content as a string

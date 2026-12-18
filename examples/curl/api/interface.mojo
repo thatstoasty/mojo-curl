@@ -1,8 +1,8 @@
 # Converted from allexamples/interface.c
 # Use CURLOPT_INTERFACE to bind the outgoing socket to a specific interface
 
+
 from mojo_curl import Easy
-from mojo_curl.result import Result
 
 
 def main() raises:
@@ -14,6 +14,4 @@ def main() raises:
 
     _ = easy.url("https://curl.se/")
 
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()

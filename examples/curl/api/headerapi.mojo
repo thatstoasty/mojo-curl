@@ -1,10 +1,10 @@
 # Converted from allexamples/headerapi.c
 # Extract response headers after a transfer using the header API
 
+from mojo_curl.curl.types import MutExternalPointer
 from std.ffi import c_char, c_size_t
 
-from mojo_curl import Easy, Result
-from mojo_curl.c.types import MutExternalPointer
+from mojo_curl import Easy
 
 
 def write_callback(
@@ -26,9 +26,7 @@ def main() raises:
     # Suppress body output; all data goes to the discard callback
     _ = easy.write_function(write_callback)
 
-    var result = easy.perform()
-    if result != Result.OK:
-        raise Error(easy.describe_error(result))
+    easy.perform()
 
     # Retrieve all server response headers as a dict
     var hdrs = easy.headers()
