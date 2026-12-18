@@ -94,6 +94,12 @@ def canonical(name: str, aliases: dict[str, str]) -> str:
 def easy_references() -> tuple[dict[str, set[str]], dict[str, set[str]]]:
     """Map each `Option.*` and `Info.*` name used in `Easy` to the methods that use it."""
     source = (PACKAGE / "easy.mojo").read_text()
+    # Only `Easy`'s own methods count, not helpers such as `_OwnedLists.replace` that name options too.
+    start = source.find("\nstruct Easy(")
+    if start < 0:
+        raise SystemExit("error: struct Easy not found in mojo_curl/easy.mojo")
+    end = re.search(r"\n(?:struct|def|@)", source[start + 1 :])
+    source = source[start : start + 1 + end.start()] if end else source[start:]
     options: dict[str, set[str]] = {}
     infos: dict[str, set[str]] = {}
     for body in re.split(r"\n    def ", source)[1:]:

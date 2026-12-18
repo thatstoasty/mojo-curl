@@ -2420,6 +2420,30 @@ struct Easy(Movable):
         """
         return self.set_option(Option.HEADER_OPT, option.code())
 
+    def proxy_headers[
+        origin: MutOrigin, //
+    ](ref[origin] self, var headers: CurlList) raises CurlError -> ref[origin] Self:
+        """Set headers to send to a proxy only.
+
+        libcurl sends these in the `CONNECT` request to an HTTPS proxy, and with each request to an HTTP proxy. They reach only the proxy when `header_opt` is `HeaderOption.separate`, the default; with `HeaderOption.unified` the proxy gets `http_headers` too.
+
+        The same rules as for `http_headers` apply: an entry like `Name:` removes a header libcurl would add, and `Name;` sends one with no value.
+
+        By default this option is not set and corresponds to `CURLOPT_PROXYHEADER`.
+
+        Args:
+            headers: The headers, one `Name: value` per entry. The handle takes ownership and frees it
+                when the handle is closed, reset, or given another list. An empty list
+                removes the entries set by an earlier call.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self._set_list[Option.PROXY_HEADER](headers^)
+
     def cookie[origin: MutOrigin, //](ref[origin] self, var cookie: String) raises CurlError -> ref[origin] Self:
         """Set the contents of the HTTP Cookie header.
 
@@ -3182,6 +3206,110 @@ struct Easy(Movable):
         """
         return self._set_list[Option.RESOLVE](list^)
 
+    def quote[origin: MutOrigin, //](ref[origin] self, var commands: CurlList) raises CurlError -> ref[origin] Self:
+        """Send these FTP or SFTP commands before the transfer, after the connection is set up.
+
+        A command that fails stops the transfer with an error, unless it starts with `*`. For SFTP, use SFTP commands such as `rename` and `rm`.
+
+        By default this option is not set and corresponds to `CURLOPT_QUOTE`.
+
+        Args:
+            commands: The commands, one per entry, such as `DELE file.txt`. The handle takes ownership and frees it
+                when the handle is closed, reset, or given another list. An empty list
+                removes the entries set by an earlier call.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self._set_list[Option.QUOTE](commands^)
+
+    def pre_quote[origin: MutOrigin, //](ref[origin] self, var commands: CurlList) raises CurlError -> ref[origin] Self:
+        """Send these FTP commands just before the transfer starts, after the transfer type is set.
+
+        This is later than `quote`. A command that fails stops the transfer, unless it starts with `*`.
+
+        By default this option is not set and corresponds to `CURLOPT_PREQUOTE`.
+
+        Args:
+            commands: The commands, one per entry. The handle takes ownership and frees it
+                when the handle is closed, reset, or given another list. An empty list
+                removes the entries set by an earlier call.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self._set_list[Option.PREQUOTE](commands^)
+
+    def post_quote[
+        origin: MutOrigin, //
+    ](ref[origin] self, var commands: CurlList) raises CurlError -> ref[origin] Self:
+        """Send these FTP or SFTP commands after the transfer has finished.
+
+        A command that fails makes the transfer fail, unless it starts with `*`.
+
+        By default this option is not set and corresponds to `CURLOPT_POSTQUOTE`.
+
+        Args:
+            commands: The commands, one per entry. The handle takes ownership and frees it
+                when the handle is closed, reset, or given another list. An empty list
+                removes the entries set by an earlier call.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self._set_list[Option.POST_QUOTE](commands^)
+
+    def mail_rcpt[
+        origin: MutOrigin, //
+    ](ref[origin] self, var recipients: CurlList) raises CurlError -> ref[origin] Self:
+        """Set the recipients of an SMTP message.
+
+        libcurl sends one `RCPT TO` for each entry. Without `upload`, the recipients are verified (`VRFY`) or expanded (`EXPN`) instead.
+
+        By default this option is not set and corresponds to `CURLOPT_MAIL_RCPT`.
+
+        Args:
+            recipients: The addresses, one per entry, such as `<alice@example.com>`. The handle takes ownership and frees it
+                when the handle is closed, reset, or given another list. An empty list
+                removes the entries set by an earlier call.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self._set_list[Option.MAIL_RCPT](recipients^)
+
+    def telnet_options[
+        origin: MutOrigin, //
+    ](ref[origin] self, var options: CurlList) raises CurlError -> ref[origin] Self:
+        """Set telnet options to negotiate, such as `TTYPE`, `XDISPLOC` and `NEW_ENV`.
+
+        By default this option is not set and corresponds to `CURLOPT_TELNETOPTIONS`.
+
+        Args:
+            options: The options, one `NAME=value` per entry, such as `TTYPE=vt100`. The handle takes ownership and frees it
+                when the handle is closed, reset, or given another list. An empty list
+                removes the entries set by an earlier call.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self._set_list[Option.TELNET_OPTIONS](options^)
+
     def connect_only[
         origin: MutOrigin, //
     ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
@@ -3529,6 +3657,28 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self.set_option(Option.HTTP_VERSION, version.code())
+
+    def http_200_aliases[
+        origin: MutOrigin, //
+    ](ref[origin] self, var aliases: CurlList) raises CurlError -> ref[origin] Self:
+        """Accept these status lines as if they were `HTTP/1.0 200 OK`.
+
+        Some servers, such as SHOUTcast streams, answer with a status line that is not HTTP, which libcurl would otherwise reject.
+
+        By default this option is not set and corresponds to `CURLOPT_HTTP200ALIASES`.
+
+        Args:
+            aliases: The status-line prefixes, such as `ICY 200 OK`. The handle takes ownership and frees it
+                when the handle is closed, reset, or given another list. An empty list
+                removes the entries set by an earlier call.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self._set_list[Option.HTTP200_ALIASES](aliases^)
 
     def keep_sending_on_error[
         origin: MutOrigin, //

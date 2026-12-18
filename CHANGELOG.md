@@ -65,6 +65,10 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
     `ca_cache_timeout`, `ech`, `proxy_ssl_cert_blob`, `proxy_ssl_key_blob`.
   - Authentication: `netrc_file`, `gssapi_delegation`.
   - Alt-Svc and HSTS caches: `alt_svc`, `alt_svc_ctrl`, `hsts`, `hsts_ctrl`.
+- `Easy` setters for the remaining list options: `proxy_headers`,
+  `http_200_aliases`, `quote`, `pre_quote`, `post_quote`, `mail_rcpt` and
+  `telnet_options`. Like `http_headers`, each takes a `CurlList`, which the
+  handle owns and frees when it is closed, reset or given another list.
 
 ### Changed
 
