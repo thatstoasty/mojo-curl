@@ -35,9 +35,25 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `curl_hstsentry`, `curl_index` and `curl_khkey`; and the `CURLSTScode`,
   `curl_khtype`, `curl_khstat` and `curl_khmatch` values, plus
   `CURL_PREREQFUNC_OK` and `CURL_PREREQFUNC_ABORT`.
+- Enums for options that take one of a set of values: `UseSSL`, `FtpSslAuth`,
+  `FtpFileMethod`, `FtpSslCcc`, `RtspRequest`, `GssapiDelegation` and
+  `HeaderOption`.
+- Bitflag types for options that take a set of flags: `Auth`, `SshAuth`,
+  `AltSvcControl`, `HstsControl`, `WsOption`, `MimeOption` and `UploadFlag`.
+  Flags combine with `|` and `&`, `in` tests for one, and printing one writes
+  the libcurl constant names. `SSLOption` gains the same operators, so its
+  options can now be combined.
+- In `mojo_curl.curl.types`, the `CURLFTPAUTH_*`, `CURLFTPMETHOD_*`,
+  `CURLFTPSSL_CCC_*`, `CURL_RTSPREQ_*`, `CURLHEADER_*`, `CURLALTSVC_*`,
+  `CURLHSTS_*`, `CURLWS_RAW_MODE`, `CURLWS_NOAUTOPONG`,
+  `CURLMIMEOPT_FORMESCAPE` and `CURLULFLAG_*` constants, plus
+  `CURLAUTH_NEGOTIATE`, `CURLAUTH_GSSAPI` and `CURLSSH_AUTH_GSSAPI`.
 
 ### Changed
 
+- **Breaking:** `Easy.http_auth` and `Easy.proxy_auth` take `Auth` instead of
+  `Int`. Replace `easy.http_auth(Int(CURLAUTH_BASIC | CURLAUTH_DIGEST))` with
+  `easy.http_auth(Auth.BASIC | Auth.DIGEST)`.
 - **Breaking:** `Easy.set_option` no longer takes callbacks. Replace
   `easy.set_option(Option.WRITE_FUNCTION, callback)` with
   `easy.set_callback[Option.WRITE_FUNCTION](callback)`. In

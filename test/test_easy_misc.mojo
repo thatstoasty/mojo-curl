@@ -7,7 +7,7 @@ from std.pathlib import Path
 from std.tempfile import mkdtemp
 from std.testing import TestSuite, assert_equal, assert_true
 
-from mojo_curl import CurlList, Easy, HTTPVersion, Result, TimeCondition
+from mojo_curl import Auth, CurlList, Easy, HTTPVersion, Result, TimeCondition
 
 
 # ── module-level read callback ────────────────────────────────────────────────
@@ -120,6 +120,31 @@ def test_upload_with_read_function() raises -> None:
     _ = easy.url(TEST_ENDPOINT + "/put").upload().read_function(_empty_read).read_file_size(0)
     easy.perform()
     assert_equal(easy.response_code(), 200)
+
+
+def test_http_auth_basic() raises -> None:
+    var easy = Easy()
+    _ = (
+        easy.url(TEST_ENDPOINT + "/basic-auth/user/passwd")
+        .http_auth(Auth.BASIC)
+        .username("user")
+        .password("passwd")
+    )
+    easy.perform()
+    assert_equal(easy.response_code(), 200)
+
+
+def test_http_auth_rejects_disallowed_method() raises -> None:
+    # The server asks for Basic, which `Auth.DIGEST` does not allow, so no credentials are sent.
+    var easy = Easy()
+    _ = (
+        easy.url(TEST_ENDPOINT + "/basic-auth/user/passwd")
+        .http_auth(Auth.DIGEST)
+        .username("user")
+        .password("passwd")
+    )
+    easy.perform()
+    assert_equal(easy.response_code(), 401)
 
 
 # ── Option behavioral tests ───────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 """Multipart (MIME) request bodies, for use with `Easy.mime_post`."""
 
+from mojo_curl._bitflags import _FlagWriter
 from mojo_curl.curl.functions import (
     curl_mime_addpart,
     curl_mime_data,
@@ -11,11 +12,11 @@ from mojo_curl.curl.functions import (
     curl_mime_name,
     curl_mime_type,
 )
-from mojo_curl.curl.types import MutExternalPointer, curl_mime, curl_mimepart
+from mojo_curl.curl.types import CURLMIMEOPT_FORMESCAPE, MutExternalPointer, curl_mime, curl_mimepart
 from mojo_curl.error import CurlError, OutOfMemoryError
 from mojo_curl.list import CurlList
 from mojo_curl.result import Result
-from std.ffi import c_char, c_int, c_size_t
+from std.ffi import c_char, c_int, c_long, c_size_t
 from std.pathlib import Path
 
 
@@ -241,3 +242,71 @@ struct MimePart[origin: MutOrigin](ImplicitlyCopyable):
         # libcurl now owns the list and frees it with the part.
         headers^.unsafe_release()
         return self
+
+
+@fieldwise_init
+struct MimeOption(Equatable, TrivialRegisterPassable, Writable):
+    """MIME settings, for `Easy.mime_options()` (`CURLOPT_MIME_OPTIONS`).
+
+    Combine flags with `|`, and test for one with `in`.
+    """
+
+    var bits: c_long
+    """The raw bits passed to libcurl."""
+
+    comptime FORM_ESCAPE = Self(CURLMIMEOPT_FORMESCAPE)
+    """Escape form field and file names with backslashes instead of percent-encoding them."""
+
+    def __eq__(self, other: Self) -> Bool:
+        """Whether both hold the same bits.
+
+        Args:
+            other: The flags to compare with.
+
+        Returns:
+            True if the bits are equal.
+        """
+        return self.bits == other.bits
+
+    def __or__(self, other: Self) -> Self:
+        """Combine two sets of flags.
+
+        Args:
+            other: The flags to add.
+
+        Returns:
+            The flags set in either.
+        """
+        return Self(self.bits | other.bits)
+
+    def __and__(self, other: Self) -> Self:
+        """Keep the flags set in both.
+
+        Args:
+            other: The flags to keep.
+
+        Returns:
+            The flags set in both.
+        """
+        return Self(self.bits & other.bits)
+
+    def __contains__(self, other: Self) -> Bool:
+        """Whether every flag in `other` is set here.
+
+        Args:
+            other: The flags to look for.
+
+        Returns:
+            True if all of `other`'s bits are set.
+        """
+        return (self.bits & other.bits) == other.bits
+
+    def write_to(self, mut writer: Some[Writer]):
+        """Writes the set flags as libcurl constant names joined by ` | `.
+
+        Args:
+            writer: The writer to write to.
+        """
+        var flags = _FlagWriter(UInt64(self.bits))
+        flags.write(writer, UInt64(CURLMIMEOPT_FORMESCAPE), "CURLMIMEOPT_FORMESCAPE")
+        flags.finish(writer, "0")

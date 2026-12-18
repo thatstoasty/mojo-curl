@@ -684,6 +684,10 @@ comptime CURLAUTH_DIGEST: c_ulong = 1 << 1
 """HTTP Digest authentication."""
 comptime CURLAUTH_GSSNEGOTIATE: c_ulong = 1 << 2
 """GSS-Negotiate authentication."""
+comptime CURLAUTH_NEGOTIATE: c_ulong = 1 << 2
+"""HTTP Negotiate (SPNEGO) authentication."""
+comptime CURLAUTH_GSSAPI: c_ulong = CURLAUTH_NEGOTIATE
+"""Alias for `CURLAUTH_NEGOTIATE`."""
 comptime CURLAUTH_NTLM: c_ulong = 1 << 3
 """NTLM authentication."""
 comptime CURLAUTH_DIGEST_IE: c_ulong = 1 << 4
@@ -717,6 +721,8 @@ comptime CURLSSH_AUTH_KEYBOARD: c_ulong = 1 << 3
 """SSH keyboard-interactive authentication."""
 comptime CURLSSH_AUTH_AGENT: c_ulong = 1 << 4
 """SSH authentication agent."""
+comptime CURLSSH_AUTH_GSSAPI: c_ulong = 1 << 5
+"""SSH GSSAPI (Kerberos) authentication."""
 comptime CURLSSH_AUTH_DEFAULT: c_ulong = CURLSSH_AUTH_ANY
 """Default SSH authentication methods."""
 
@@ -744,6 +750,82 @@ comptime CURLUSESSL_CONTROL: curl_usessl = 2
 """Require SSL for the control connection."""
 comptime CURLUSESSL_ALL: curl_usessl = 3
 """Require SSL for all connections."""
+comptime CURLFTPAUTH_DEFAULT: c_long = 0
+"""Let libcurl decide whether to send `AUTH SSL` or `AUTH TLS` first."""
+comptime CURLFTPAUTH_SSL: c_long = 1
+"""Try `AUTH SSL` first, then `AUTH TLS`."""
+comptime CURLFTPAUTH_TLS: c_long = 2
+"""Try `AUTH TLS` first, then `AUTH SSL`."""
+comptime CURLFTPMETHOD_DEFAULT: c_long = 0
+"""Let libcurl pick how to reach an FTP file."""
+comptime CURLFTPMETHOD_MULTICWD: c_long = 1
+"""Send one `CWD` for each directory in the path."""
+comptime CURLFTPMETHOD_NOCWD: c_long = 2
+"""Send no `CWD`; use the full path in each command."""
+comptime CURLFTPMETHOD_SINGLECWD: c_long = 3
+"""Send one `CWD` with the whole directory path."""
+comptime CURLFTPSSL_CCC_NONE: c_long = 0
+"""Do not send `CCC`."""
+comptime CURLFTPSSL_CCC_PASSIVE: c_long = 1
+"""Send `CCC` and let the server start the shutdown."""
+comptime CURLFTPSSL_CCC_ACTIVE: c_long = 2
+"""Send `CCC` and start the shutdown."""
+comptime CURL_RTSPREQ_NONE: c_long = 0
+"""No RTSP request."""
+comptime CURL_RTSPREQ_OPTIONS: c_long = 1
+"""RTSP `OPTIONS`."""
+comptime CURL_RTSPREQ_DESCRIBE: c_long = 2
+"""RTSP `DESCRIBE`."""
+comptime CURL_RTSPREQ_ANNOUNCE: c_long = 3
+"""RTSP `ANNOUNCE`."""
+comptime CURL_RTSPREQ_SETUP: c_long = 4
+"""RTSP `SETUP`."""
+comptime CURL_RTSPREQ_PLAY: c_long = 5
+"""RTSP `PLAY`."""
+comptime CURL_RTSPREQ_PAUSE: c_long = 6
+"""RTSP `PAUSE`."""
+comptime CURL_RTSPREQ_TEARDOWN: c_long = 7
+"""RTSP `TEARDOWN`."""
+comptime CURL_RTSPREQ_GET_PARAMETER: c_long = 8
+"""RTSP `GET_PARAMETER`."""
+comptime CURL_RTSPREQ_SET_PARAMETER: c_long = 9
+"""RTSP `SET_PARAMETER`."""
+comptime CURL_RTSPREQ_RECORD: c_long = 10
+"""RTSP `RECORD`."""
+comptime CURL_RTSPREQ_RECEIVE: c_long = 11
+"""Receive interleaved RTP data."""
+comptime CURLHEADER_UNIFIED: c_long = 0
+"""Send `CURLOPT_HTTPHEADER` headers to both the server and the proxy."""
+comptime CURLHEADER_SEPARATE: c_long = 1 << 0
+"""Send `CURLOPT_HTTPHEADER` headers to the server only; the proxy gets `CURLOPT_PROXYHEADER`."""
+comptime CURLALTSVC_READONLYFILE: c_long = 1 << 2
+"""Do not write the `Alt-Svc` cache file."""
+comptime CURLALTSVC_H1: c_long = 1 << 3
+"""Accept `Alt-Svc` entries for HTTP/1.1."""
+comptime CURLALTSVC_H2: c_long = 1 << 4
+"""Accept `Alt-Svc` entries for HTTP/2."""
+comptime CURLALTSVC_H3: c_long = 1 << 5
+"""Accept `Alt-Svc` entries for HTTP/3."""
+comptime CURLHSTS_ENABLE: c_long = 1 << 0
+"""Enable HSTS."""
+comptime CURLHSTS_READONLYFILE: c_long = 1 << 1
+"""Do not write the HSTS cache file."""
+comptime CURLWS_RAW_MODE: c_long = 1 << 0
+"""Pass WebSocket data through without framing it."""
+comptime CURLWS_NOAUTOPONG: c_long = 1 << 1
+"""Do not answer WebSocket `PING` frames automatically."""
+comptime CURLMIMEOPT_FORMESCAPE: c_long = 1 << 0
+"""Escape form field and file names with backslashes."""
+comptime CURLULFLAG_ANSWERED: c_long = 1 << 0
+"""The IMAP `\\Answered` flag."""
+comptime CURLULFLAG_DELETED: c_long = 1 << 1
+"""The IMAP `\\Deleted` flag."""
+comptime CURLULFLAG_DRAFT: c_long = 1 << 2
+"""The IMAP `\\Draft` flag."""
+comptime CURLULFLAG_FLAGGED: c_long = 1 << 3
+"""The IMAP `\\Flagged` flag."""
+comptime CURLULFLAG_SEEN: c_long = 1 << 4
+"""The IMAP `\\Seen` flag."""
 
 
 comptime CURLOPTTYPE_LONG: CURLoption = 0

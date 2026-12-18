@@ -2,6 +2,10 @@
 
 from mojo_curl.curl.types import (
     CURL_SSLVERSION_DEFAULT,
+    CURLUSESSL_ALL,
+    CURLUSESSL_CONTROL,
+    CURLUSESSL_NONE,
+    CURLUSESSL_TRY,
     CURL_SSLVERSION_SSLv2,
     CURL_SSLVERSION_SSLv3,
     CURL_SSLVERSION_TLSv1,
@@ -87,3 +91,51 @@ enum SSLVersion(Equatable, ImplicitlyCopyable, Writable):
                 writer.write("CURL_SSLVERSION_TLSv1_2")
             case .tlsv1_3:
                 writer.write("CURL_SSLVERSION_TLSv1_3")
+
+
+enum UseSSL(Equatable, ImplicitlyCopyable, Writable):
+    """Whether to use TLS for FTP, IMAP, POP3 and SMTP, for `Easy.use_ssl()` (`CURLOPT_USE_SSL`)."""
+
+    case none
+    """Do not use TLS."""
+
+    case attempt
+    """Try TLS, and go on without it if the server does not support it."""
+
+    case control
+    """Use TLS for the control connection, or fail."""
+
+    case all
+    """Use TLS for all communication, or fail."""
+
+    def code(self) -> c_long:
+        """Returns the raw `CURLUSESSL_*` value.
+
+        Returns:
+            The value libcurl uses for this case.
+        """
+        match self:
+            case .none:
+                return c_long(CURLUSESSL_NONE)
+            case .attempt:
+                return c_long(CURLUSESSL_TRY)
+            case .control:
+                return c_long(CURLUSESSL_CONTROL)
+            case .all:
+                return c_long(CURLUSESSL_ALL)
+
+    def write_to(self, mut writer: Some[Writer]):
+        """Writes the libcurl constant name.
+
+        Args:
+            writer: The writer to write to.
+        """
+        match self:
+            case .none:
+                writer.write("CURLUSESSL_NONE")
+            case .attempt:
+                writer.write("CURLUSESSL_TRY")
+            case .control:
+                writer.write("CURLUSESSL_CONTROL")
+            case .all:
+                writer.write("CURLUSESSL_ALL")

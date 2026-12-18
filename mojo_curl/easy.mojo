@@ -1,6 +1,7 @@
 """CURL easy interface for performing HTTP requests."""
 
 from mojo_curl._easy import InnerEasy
+from mojo_curl.auth import Auth
 from mojo_curl.curl.types import (
     CURLOPTTYPE_FUNCTIONPOINT,
     CURLOPTTYPE_OFF_T,
@@ -1390,7 +1391,7 @@ struct Easy(Movable):
         """
         return self.set_option(Option.PASSWORD, password.as_c_string_span())
 
-    def http_auth[origin: MutOrigin, //](ref[origin] self, auth: Int) raises CurlError -> ref[origin] Self:
+    def http_auth[origin: MutOrigin, //](ref[origin] self, auth: Auth) raises CurlError -> ref[origin] Self:
         """Set HTTP server authentication methods to try.
 
         If more than one method is set, libcurl will first query the site to see
@@ -1401,10 +1402,10 @@ struct Easy(Movable):
 
         For authentication with a proxy, see `proxy_auth`.
 
-        By default this value is basic and corresponds to `CURLOPT_HTTPAUTH`.
+        By default this value is `Auth.BASIC` and corresponds to `CURLOPT_HTTPAUTH`.
 
         Args:
-            auth: The authentication method bitmask.
+            auth: The methods to allow, such as `Auth.BASIC | Auth.DIGEST`, or `Auth.ANY_SAFE`.
 
         Returns:
             A reference to this handle, for chaining.
@@ -1412,7 +1413,7 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        return self.set_option(Option.HTTP_AUTH, c_long(auth))
+        return self.set_option(Option.HTTP_AUTH, c_long(auth.bits))
 
     def aws_sigv4[origin: MutOrigin, //](ref[origin] self, var param: String) raises CurlError -> ref[origin] Self:
         """Provides AWS V4 signature authentication on HTTP(S) header.
@@ -1487,7 +1488,7 @@ struct Easy(Movable):
         """
         return self.set_option(Option.PROXY_PASSWORD, password.as_c_string_span())
 
-    def proxy_auth[origin: MutOrigin, //](ref[origin] self, auth: Int) raises CurlError -> ref[origin] Self:
+    def proxy_auth[origin: MutOrigin, //](ref[origin] self, auth: Auth) raises CurlError -> ref[origin] Self:
         """Set HTTP proxy authentication methods to try.
 
         If more than one method is set, libcurl will first query the site to see
@@ -1496,10 +1497,10 @@ struct Easy(Movable):
         round-trip. Set the actual name and password with the `proxy_password`
         and `proxy_username` methods.
 
-        By default this value is basic and corresponds to `CURLOPT_PROXYAUTH`.
+        By default this value is `Auth.BASIC` and corresponds to `CURLOPT_PROXYAUTH`.
 
         Args:
-            auth: The authentication method bitmask.
+            auth: The methods to allow, such as `Auth.BASIC | Auth.DIGEST`, or `Auth.ANY_SAFE`.
 
         Returns:
             A reference to this handle, for chaining.
@@ -1507,7 +1508,7 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        return self.set_option(Option.PROXY_AUTH, c_long(auth))
+        return self.set_option(Option.PROXY_AUTH, c_long(auth.bits))
 
     def netrc[origin: MutOrigin, //](ref[origin] self, netrc: Netrc) raises CurlError -> ref[origin] Self:
         """Enable .netrc parsing.
