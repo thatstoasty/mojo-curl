@@ -9,7 +9,7 @@ from mojo_curl.http import AltSvcControl, HeaderOption, HstsControl, HTTPVersion
 from mojo_curl.info import Info
 from mojo_curl.list import CurlList
 from mojo_curl.mail import UploadFlag
-from mojo_curl.mime import Mime, MimeOption, MimePart
+from mojo_curl.mime import Mime, MimeEncoding, MimeOption, MimePart
 from mojo_curl.network import IpResolve, Netrc, ProxyError, ProxyType
 from mojo_curl.option import Option
 from mojo_curl.result import Result

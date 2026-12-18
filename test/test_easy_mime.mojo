@@ -6,7 +6,7 @@ from std.pathlib import Path
 from std.testing import TestSuite, assert_equal, assert_true
 from std.time import sleep
 
-from mojo_curl import CurlList, Easy, Result
+from mojo_curl import CurlList, Easy, MimeEncoding, Result
 
 
 def _buffer_callback(
@@ -102,16 +102,42 @@ def test_mime_file_data_missing_file_raises() raises -> None:
     raise Error("file_data should fail for a missing file")
 
 
-def test_mime_encoder_rejects_unknown_encoding() raises -> None:
+def test_mime_encoder_accepts_every_encoding() raises -> None:
     var easy = Easy()
     var mime = easy.new_mime()
     var part = mime.add_part()
-    try:
-        _ = part.encoder("not-an-encoding")
-    except e:
-        assert_equal(e.code, Result.BAD_FUNCTION_ARGUMENT)
-        return
-    raise Error("encoder should reject an unknown encoding")
+    for encoding in [
+        MimeEncoding.binary,
+        MimeEncoding.eight_bit,
+        MimeEncoding.seven_bit,
+        MimeEncoding.base64,
+        MimeEncoding.quoted_printable,
+        MimeEncoding.none,
+    ]:
+        _ = part.encoder(encoding)
+
+
+def test_mime_base64_encoder_encodes_data() raises -> None:
+    var body = List[UInt8]()
+    var easy = Easy()
+    var mime = easy.new_mime()
+    _ = mime.add_part().name("greeting").data("hello").encoder(MimeEncoding.base64)
+    _ = (
+        easy.url(TEST_ENDPOINT + "/post")
+        .mime_post(mime^)
+        .write_function(_buffer_callback)
+        .write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    )
+    _perform(easy)
+    assert_equal(easy.response_code(), 200)
+    var text = String(unsafe_from_utf8=body)
+    # httpbin does not decode the transfer encoding, so it echoes the base64 text.
+    assert_true('"greeting": "aGVsbG8="' in text, text)
+
+
+def test_mime_encoding_writes_header_name() raises -> None:
+    assert_equal(String(MimeEncoding.quoted_printable), "quoted-printable")
+    assert_equal(String(MimeEncoding.eight_bit), "8bit")
 
 
 def test_mime_freed_without_posting() raises -> None:

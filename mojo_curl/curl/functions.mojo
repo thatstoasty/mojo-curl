@@ -564,12 +564,13 @@ def curl_mime_type(part: MutExternalPointer[curl_mimepart], mimetype: ImmPointer
     return curl()._curl_mime_type(part, mimetype)
 
 
-def curl_mime_encoder(part: MutExternalPointer[curl_mimepart], encoding: ImmPointer[c_char, _]) -> CURLcode:
+def curl_mime_encoder(part: MutExternalPointer[curl_mimepart], encoding: Optional[ImmPointer[c_char, _]]) -> CURLcode:
     """Set a MIME part's transfer encoding. libcurl copies the string.
 
     Args:
         part: The part.
-        encoding: The encoding name (`binary`, `8bit`, `7bit`, `base64` or `quoted-printable`), or NULL.
+        encoding: The encoding name (`binary`, `8bit`, `7bit`, `base64` or `quoted-printable`), or `None`
+            for no encoding.
 
     Returns:
         CURLcode result code.

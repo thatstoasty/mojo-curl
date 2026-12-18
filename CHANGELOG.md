@@ -12,6 +12,7 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
 
 - `Mime` and `MimePart`, with `Easy.new_mime` and `Easy.mime_post`, for
   multipart (`multipart/form-data`) bodies such as form fields and file uploads.
+  `MimePart.encoder` takes a `MimeEncoding`, such as `MimeEncoding.base64`.
 - `Easy.header_function` and `header_data`, to receive each response header line
   as it arrives.
 - `Easy.debug_function` and `debug_data`, to receive libcurl's verbose output

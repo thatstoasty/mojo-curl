@@ -12,7 +12,7 @@ from mojo_curl.curl.functions import (
     curl_mime_name,
     curl_mime_type,
 )
-from mojo_curl.curl.types import CURLMIMEOPT_FORMESCAPE, MutExternalPointer, curl_mime, curl_mimepart
+from mojo_curl.curl.types import CURLMIMEOPT_FORMESCAPE, CURLcode, MutExternalPointer, curl_mime, curl_mimepart
 from mojo_curl.error import CurlError, OutOfMemoryError
 from mojo_curl.list import CurlList
 from mojo_curl.result import Result
@@ -206,19 +206,27 @@ struct MimePart[origin: MutOrigin](ImplicitlyCopyable):
         Result(curl_mime_type(self.part, content_type.as_c_string_span().ptr())).raise_if_error()
         return self
 
-    def encoder(self, var encoding: String) raises CurlError -> Self:
-        """Set the part's `Content-Transfer-Encoding`.
+    def encoder(self, encoding: MimeEncoding) raises CurlError -> Self:
+        """Set the part's `Content-Transfer-Encoding`, and encode its data with it.
 
         Args:
-            encoding: One of `"binary"`, `"8bit"`, `"7bit"`, `"base64"` or `"quoted-printable"`.
+            encoding: The encoding, or `MimeEncoding.none` for none (the default).
 
         Returns:
             This part, for chaining.
 
         Raises:
-            CurlError: If libcurl does not support the encoding (`Result.BAD_FUNCTION_ARGUMENT`).
+            CurlError: If libcurl rejects the encoding.
         """
-        Result(curl_mime_encoder(self.part, encoding.as_c_string_span().ptr())).raise_if_error()
+        var result: CURLcode
+        if encoding == MimeEncoding.none:
+            # A null encoding turns encoding off.
+            result = curl_mime_encoder(self.part, Optional[ImmPointer[c_char, ImmStaticOrigin]](None))
+        else:
+            var name = String(encoding)
+            # libcurl copies the name.
+            result = curl_mime_encoder(self.part, name.as_c_string_span().ptr())
+        Result(result).raise_if_error()
         return self
 
     def headers(self, var headers: CurlList) raises CurlError -> Self:
@@ -310,3 +318,49 @@ struct MimeOption(Equatable, TrivialRegisterPassable, Writable):
         var flags = _FlagWriter(UInt64(self.bits))
         flags.write(writer, UInt64(CURLMIMEOPT_FORMESCAPE), "CURLMIMEOPT_FORMESCAPE")
         flags.finish(writer, "0")
+
+
+enum MimeEncoding(Equatable, ImplicitlyCopyable, Writable):
+    """A MIME part's `Content-Transfer-Encoding`, for `MimePart.encoder()` (`curl_mime_encoder`).
+
+    libcurl encodes the part's data with it, except for `binary`, `eight_bit` and
+    `seven_bit`, which only set the header.
+    """
+
+    case none
+    """No encoding and no header. This is the default."""
+
+    case binary
+    """`binary`: send the data as it is."""
+
+    case eight_bit
+    """`8bit`: send the data as it is. libcurl does not check it."""
+
+    case seven_bit
+    """`7bit`: send the data as it is. The transfer fails if a byte is not 7-bit ASCII."""
+
+    case base64
+    """`base64`: encode the data as base64, in lines of 76 characters."""
+
+    case quoted_printable
+    """`quoted-printable`: encode the data as quoted-printable, in lines of at most 76 characters."""
+
+    def write_to(self, mut writer: Some[Writer]):
+        """Writes the encoding's name, as it appears in the header, or `none`.
+
+        Args:
+            writer: The writer to write to.
+        """
+        match self:
+            case .none:
+                writer.write("none")
+            case .binary:
+                writer.write("binary")
+            case .eight_bit:
+                writer.write("8bit")
+            case .seven_bit:
+                writer.write("7bit")
+            case .base64:
+                writer.write("base64")
+            case .quoted_printable:
+                writer.write("quoted-printable")
