@@ -56,6 +56,7 @@ from mojo_curl.curl.types import (
     CURLINFO_RTSP_SERVER_CSEQ,
     CURLINFO_RTSP_SESSION_ID,
     CURLINFO_SCHEME,
+    CURLINFO_SIZE_DELIVERED,
     CURLINFO_SIZE_DOWNLOAD_T,
     CURLINFO_SIZE_UPLOAD_T,
     CURLINFO_SPEED_DOWNLOAD_T,
@@ -212,6 +213,8 @@ struct Info(TrivialRegisterPassable):
     """[CURLINFO_POSTTRANSFER_TIME_T] Get the time from start until the last byte is sent by libcurl in microseconds."""
     comptime EARLY_DATA_SENT_T = Self(CURLINFO_EARLYDATA_SENT_T)
     """[CURLINFO_EARLYDATA_SENT_T] Get amount of TLS early data sent in number of bytes."""
+    comptime SIZE_DELIVERED = Self(CURLINFO_SIZE_DELIVERED)
+    """[CURLINFO_SIZE_DELIVERED] Get the number of bytes passed to the write callback, after any decoding."""
     comptime HTTP_AUTH_USED = Self(CURLINFO_HTTPAUTH_USED)
     """[CURLINFO_HTTPAUTH_USED] Get used HTTP authentication method."""
     comptime PROXY_AUTH_USED = Self(CURLINFO_PROXYAUTH_USED)

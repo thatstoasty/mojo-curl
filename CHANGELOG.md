@@ -22,9 +22,22 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `proxy_tls13_ciphers` and `proxy_pinned_public_key`.
 - `Easy.bytes_downloaded` and `bytes_uploaded`, the number of body bytes a
   transfer actually moved.
+- `Option` constants for every libcurl option that is not deprecated, such as
+  `Option.XFER_INFO_FUNCTION`, `PROXY_HEADER` and `HSTS`, with the matching
+  `CURLOPT_*` constants in `mojo_curl.curl.types`, and `Info.SIZE_DELIVERED`.
+  Options without an `Easy` method can be set with `Easy.set_option`.
 
 ### Changed
 
+- **Breaking:** in `mojo_curl.curl.types`, five constants are renamed to match
+  `curl.h`: `CURLOPT_PREREQ_FUNCTION`, `CURLOPT_PREREQ_DATA`,
+  `CURLOPT_MAX_LIFETIME_CONN`, `CURLOPT_SSH_HOST_KEY_FUNCTION` and
+  `CURLOPT_SSH_HOST_KEY_DATA` are now `CURLOPT_PREREQFUNCTION`,
+  `CURLOPT_PREREQDATA`, `CURLOPT_MAXLIFETIME_CONN`, `CURLOPT_SSH_HOSTKEYFUNCTION`
+  and `CURLOPT_SSH_HOSTKEYDATA`. The `Option` names are unchanged.
+- `CURLOPT_XFERINFODATA` and `CURLOPT_SERVER_RESPONSE_TIMEOUT` are now the
+  primary names, as in `curl.h`; `CURLOPT_PROGRESSDATA` and
+  `CURLOPT_FTP_RESPONSE_TIMEOUT` remain as aliases.
 - `Easy.time_value` sets `CURLOPT_TIMEVALUE_LARGE`, and `Easy.file_time` reads
   `CURLINFO_FILETIME_T` and returns `Int64`, so both handle times after 2038.
 

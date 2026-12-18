@@ -713,8 +713,8 @@ comptime CURLOPT_FOLLOWLOCATION: CURLoption = CURLOPTTYPE_LONG + 52
 """Whether to follow HTTP 3xx redirects."""
 comptime CURLOPT_TRANSFERTEXT: CURLoption = CURLOPTTYPE_LONG + 53
 """Whether to use ASCII/text transfer mode for FTP transfers."""
-comptime CURLOPT_PROGRESSDATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 57
-"""Custom pointer passed to the progress callback as its last argument."""
+comptime CURLOPT_XFERINFODATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 57
+"""Custom pointer passed to the progress callback as its first argument."""
 comptime CURLOPT_AUTOREFERER: CURLoption = CURLOPTTYPE_LONG + 58
 """Whether to automatically set the `Referer` header when following redirects."""
 comptime CURLOPT_PROXYPORT: CURLoption = CURLOPTTYPE_LONG + 59
@@ -810,8 +810,8 @@ comptime CURLOPT_FTP_CREATE_MISSING_DIRS: CURLoption = CURLOPTTYPE_LONG + 110
 """Whether to create missing directories on the remote FTP server when uploading."""
 comptime CURLOPT_PROXYAUTH: CURLoption = CURLOPTTYPE_LONG + 111
 """The HTTP authentication method(s) to use for the proxy."""
-comptime CURLOPT_FTP_RESPONSE_TIMEOUT: CURLoption = CURLOPTTYPE_LONG + 112
-"""The maximum time in seconds to wait for an FTP server response."""
+comptime CURLOPT_SERVER_RESPONSE_TIMEOUT: CURLoption = CURLOPTTYPE_LONG + 112
+"""The maximum time in seconds to wait for a server response on protocols like FTP and IMAP."""
 comptime CURLOPT_IPRESOLVE: CURLoption = CURLOPTTYPE_LONG + 113
 """Which IP version(s) to use when resolving host names."""
 comptime CURLOPT_MAXFILESIZE: CURLoption = CURLOPTTYPE_LONG + 114
@@ -970,6 +970,8 @@ comptime CURLOPT_GSSAPI_DELEGATION: CURLoption = CURLOPTTYPE_LONG + 210
 """The GSS-API credential delegation policy to use."""
 comptime CURLOPT_DNS_SERVERS: CURLoption = CURLOPTTYPE_OBJECTPOINT + 211
 """A comma-separated list of custom DNS server addresses to use."""
+comptime CURLOPT_ACCEPTTIMEOUT_MS: CURLoption = CURLOPTTYPE_LONG + 212
+"""The time in milliseconds to wait for an FTP server to connect back in active mode."""
 comptime CURLOPT_TCP_KEEPALIVE: CURLoption = CURLOPTTYPE_LONG + 213
 """Whether to enable TCP keep-alive probing on the connection."""
 comptime CURLOPT_TCP_KEEPIDLE: CURLoption = CURLOPTTYPE_LONG + 214
@@ -978,8 +980,30 @@ comptime CURLOPT_TCP_KEEPINTVL: CURLoption = CURLOPTTYPE_LONG + 215
 """The interval in seconds between subsequent TCP keep-alive probes."""
 comptime CURLOPT_SSL_OPTIONS: CURLoption = CURLOPTTYPE_LONG + 216
 """A bitmask of SSL-related behavior options."""
+comptime CURLOPT_MAIL_AUTH: CURLoption = CURLOPTTYPE_OBJECTPOINT + 217
+"""The `AUTH` address to send with an SMTP `MAIL FROM` command."""
+comptime CURLOPT_SASL_IR: CURLoption = CURLOPTTYPE_LONG + 218
+"""Whether to send the SASL initial response in the first authentication message."""
+comptime CURLOPT_XFERINFOFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 219
+"""The progress callback, which gets transfer sizes as `curl_off_t` values."""
+comptime CURLOPT_XOAUTH2_BEARER: CURLoption = CURLOPTTYPE_OBJECTPOINT + 220
+"""The OAuth 2.0 bearer token to authenticate with."""
+comptime CURLOPT_DNS_INTERFACE: CURLoption = CURLOPTTYPE_OBJECTPOINT + 221
+"""The network interface that DNS requests are sent from."""
+comptime CURLOPT_DNS_LOCAL_IP4: CURLoption = CURLOPTTYPE_OBJECTPOINT + 222
+"""The local IPv4 address that DNS requests are sent from."""
+comptime CURLOPT_DNS_LOCAL_IP6: CURLoption = CURLOPTTYPE_OBJECTPOINT + 223
+"""The local IPv6 address that DNS requests are sent from."""
+comptime CURLOPT_LOGIN_OPTIONS: CURLoption = CURLOPTTYPE_OBJECTPOINT + 224
+"""Protocol-specific login options, such as the IMAP or POP3 authentication mechanism."""
+comptime CURLOPT_SSL_ENABLE_ALPN: CURLoption = CURLOPTTYPE_LONG + 226
+"""Whether to use ALPN in the TLS handshake to negotiate HTTP/2."""
 comptime CURLOPT_EXPECT_100_TIMEOUT_MS: CURLoption = CURLOPTTYPE_LONG + 227
 """The time in milliseconds to wait for a `100-continue` response before sending the request body."""
+comptime CURLOPT_PROXYHEADER: CURLoption = CURLOPTTYPE_OBJECTPOINT + 228
+"""A linked list of headers to send to the proxy only."""
+comptime CURLOPT_HEADEROPT: CURLoption = CURLOPTTYPE_VALUES + 229
+"""Whether `CURLOPT_HTTPHEADER` headers are sent to the proxy too, or only to the server."""
 comptime CURLOPT_PINNEDPUBLICKEY: CURLoption = CURLOPTTYPE_OBJECTPOINT + 230
 """The public key, in PEM/DER format or as a hash, to pin the peer's key to."""
 comptime CURLOPT_UNIX_SOCKET_PATH: CURLoption = CURLOPTTYPE_OBJECTPOINT + 231
@@ -988,10 +1012,24 @@ comptime CURLOPT_SSL_VERIFYSTATUS: CURLoption = CURLOPTTYPE_LONG + 232
 """Whether to verify the server certificate's status with OCSP stapling."""
 comptime CURLOPT_PATH_AS_IS: CURLoption = CURLOPTTYPE_LONG + 234
 """Whether to leave the URL path as-is, without squashing `..` and `.` sequences."""
+comptime CURLOPT_PROXY_SERVICE_NAME: CURLoption = CURLOPTTYPE_OBJECTPOINT + 235
+"""The authentication service name to use with the proxy."""
+comptime CURLOPT_SERVICE_NAME: CURLoption = CURLOPTTYPE_OBJECTPOINT + 236
+"""The authentication service name to use with the server."""
 comptime CURLOPT_PIPEWAIT: CURLoption = CURLOPTTYPE_LONG + 237
 """Whether to wait for pipelining/multiplexing before starting a new connection."""
+comptime CURLOPT_DEFAULT_PROTOCOL: CURLoption = CURLOPTTYPE_OBJECTPOINT + 238
+"""The protocol to use when the URL has no scheme."""
+comptime CURLOPT_STREAM_WEIGHT: CURLoption = CURLOPTTYPE_LONG + 239
+"""The HTTP/2 stream weight, from 1 to 256."""
+comptime CURLOPT_TFTP_NO_OPTIONS: CURLoption = CURLOPTTYPE_LONG + 242
+"""Whether to leave TFTP options out of read and write requests."""
 comptime CURLOPT_CONNECT_TO: CURLoption = CURLOPTTYPE_OBJECTPOINT + 243
 """A linked list of specific host/port pairs to connect to instead of the request's URL host/port."""
+comptime CURLOPT_TCP_FASTOPEN: CURLoption = CURLOPTTYPE_LONG + 244
+"""Whether to use TCP Fast Open."""
+comptime CURLOPT_KEEP_SENDING_ON_ERROR: CURLoption = CURLOPTTYPE_LONG + 245
+"""Whether to keep sending the request body after the server responds with an error."""
 comptime CURLOPT_PROXY_CAINFO: CURLoption = CURLOPTTYPE_OBJECTPOINT + 246
 """The path to a file holding CA certificates used to verify the HTTPS proxy."""
 comptime CURLOPT_PROXY_CAPATH: CURLoption = CURLOPTTYPE_OBJECTPOINT + 247
@@ -1018,30 +1056,68 @@ comptime CURLOPT_PROXY_CRLFILE: CURLoption = CURLOPTTYPE_OBJECTPOINT + 260
 """The path to a certificate revocation list file used to verify the HTTPS proxy."""
 comptime CURLOPT_PROXY_SSL_OPTIONS: CURLoption = CURLOPTTYPE_LONG + 261
 """A bitmask of SSL-related behavior options for the HTTPS proxy connection."""
+comptime CURLOPT_PRE_PROXY: CURLoption = CURLOPTTYPE_OBJECTPOINT + 262
+"""The SOCKS proxy to connect through before connecting to the HTTP(S) proxy."""
 
 comptime CURLOPT_ABSTRACT_UNIX_SOCKET: CURLoption = CURLOPTTYPE_OBJECTPOINT + 264
 """The path to an abstract Unix domain socket to connect through."""
+comptime CURLOPT_SUPPRESS_CONNECT_HEADERS: CURLoption = CURLOPTTYPE_LONG + 265
+"""Whether to hide the proxy's `CONNECT` response headers from the header callback and output."""
+comptime CURLOPT_REQUEST_TARGET: CURLoption = CURLOPTTYPE_OBJECTPOINT + 266
+"""The request target to send instead of the path from the URL, such as `*` for `OPTIONS`."""
+comptime CURLOPT_SOCKS5_AUTH: CURLoption = CURLOPTTYPE_LONG + 267
+"""A bitmask of the authentication methods to allow with a SOCKS5 proxy."""
+comptime CURLOPT_SSH_COMPRESSION: CURLoption = CURLOPTTYPE_LONG + 268
+"""Whether to ask for SSH compression."""
 comptime CURLOPT_PROXY_PINNEDPUBLICKEY: CURLoption = CURLOPTTYPE_OBJECTPOINT + 263
 """The public key, in PEM/DER format or as a hash, to pin the HTTPS proxy's key to."""
 comptime CURLOPT_MIMEPOST: CURLoption = CURLOPTTYPE_OBJECTPOINT + 269
 """A `curl_mime` structure holding the parts of a multipart (MIME) POST."""
 comptime CURLOPT_TIMEVALUE_LARGE: CURLoption = CURLOPTTYPE_OFF_T + 270
 """The time, as a 64-bit `curl_off_t` count of seconds since the epoch, for `CURLOPT_TIMECONDITION`."""
+comptime CURLOPT_HAPPY_EYEBALLS_TIMEOUT_MS: CURLoption = CURLOPTTYPE_LONG + 271
+"""The head start in milliseconds that IPv6 connection attempts get over IPv4."""
+comptime CURLOPT_RESOLVER_START_FUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 272
+"""The callback called before each name resolution starts."""
+comptime CURLOPT_RESOLVER_START_DATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 273
+"""Custom pointer passed to the resolver start callback as its last argument."""
+comptime CURLOPT_HAPROXYPROTOCOL: CURLoption = CURLOPTTYPE_LONG + 274
+"""Whether to send an HAProxy PROXY protocol v1 header at the start of the connection."""
+comptime CURLOPT_DNS_SHUFFLE_ADDRESSES: CURLoption = CURLOPTTYPE_LONG + 275
+"""Whether to shuffle the addresses a host name resolves to before trying them."""
 comptime CURLOPT_TLS13_CIPHERS: CURLoption = CURLOPTTYPE_OBJECTPOINT + 276
 """The list of TLS 1.3 cipher suites to use."""
 comptime CURLOPT_PROXY_TLS13_CIPHERS: CURLoption = CURLOPTTYPE_OBJECTPOINT + 277
 """The list of TLS 1.3 cipher suites to use for the connection to the HTTPS proxy."""
+comptime CURLOPT_DISALLOW_USERNAME_IN_URL: CURLoption = CURLOPTTYPE_LONG + 278
+"""Whether to reject URLs that contain a user name."""
 
 comptime CURLOPT_DOH_URL: CURLoption = CURLOPTTYPE_OBJECTPOINT + 279
 """The URL of the DNS-over-HTTPS server to use for name resolution."""
 comptime CURLOPT_UPLOAD_BUFFERSIZE: CURLoption = CURLOPTTYPE_LONG + 280
 """The preferred size in bytes of the upload buffer."""
+comptime CURLOPT_UPKEEP_INTERVAL_MS: CURLoption = CURLOPTTYPE_LONG + 281
+"""How often in milliseconds `curl_easy_upkeep` sends connection keep-alive messages."""
+comptime CURLOPT_CURLU: CURLoption = CURLOPTTYPE_OBJECTPOINT + 282
+"""A `CURLU` URL handle to use instead of `CURLOPT_URL`."""
+comptime CURLOPT_TRAILERFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 283
+"""The callback that supplies trailing headers for a chunked upload."""
+comptime CURLOPT_TRAILERDATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 284
+"""Custom pointer passed to the trailer callback as its last argument."""
 
 comptime CURLOPT_HTTP09_ALLOWED: CURLoption = CURLOPTTYPE_LONG + 285
 """Whether to allow HTTP/0.9 responses."""
+comptime CURLOPT_ALTSVC_CTRL: CURLoption = CURLOPTTYPE_LONG + 286
+"""A bitmask that controls how libcurl uses `Alt-Svc` headers."""
+comptime CURLOPT_ALTSVC: CURLoption = CURLOPTTYPE_OBJECTPOINT + 287
+"""The path of the file that caches `Alt-Svc` entries."""
 
 comptime CURLOPT_MAXAGE_CONN: CURLoption = CURLOPTTYPE_LONG + 288
 """The maximum age in seconds of cached connections eligible for reuse."""
+comptime CURLOPT_SASL_AUTHZID: CURLoption = CURLOPTTYPE_OBJECTPOINT + 289
+"""The SASL authorization identity to act as."""
+comptime CURLOPT_MAIL_RCPT_ALLOWFAILS: CURLoption = CURLOPTTYPE_LONG + 290
+"""Whether an SMTP transfer continues when some recipients are rejected."""
 
 comptime CURLOPT_SSLCERT_BLOB: CURLoption = CURLOPTTYPE_BLOB + 291
 """The SSL client certificate, provided as an in-memory blob."""
@@ -1058,6 +1134,20 @@ comptime CURLOPT_PROXY_ISSUERCERT: CURLoption = CURLOPTTYPE_OBJECTPOINT + 296
 """The path to a file holding the issuer certificate to verify against the HTTPS proxy certificate."""
 comptime CURLOPT_PROXY_ISSUERCERT_BLOB: CURLoption = CURLOPTTYPE_BLOB + 297
 """The issuer certificate to verify against the HTTPS proxy certificate, provided as an in-memory blob."""
+comptime CURLOPT_SSL_EC_CURVES: CURLoption = CURLOPTTYPE_OBJECTPOINT + 298
+"""The list of elliptic curves to offer in the TLS handshake."""
+comptime CURLOPT_HSTS_CTRL: CURLoption = CURLOPTTYPE_LONG + 299
+"""A bitmask that controls HSTS (HTTP Strict Transport Security) support."""
+comptime CURLOPT_HSTS: CURLoption = CURLOPTTYPE_OBJECTPOINT + 300
+"""The path of the file that caches HSTS entries."""
+comptime CURLOPT_HSTSREADFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 301
+"""The callback that loads HSTS entries into libcurl's cache."""
+comptime CURLOPT_HSTSREADDATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 302
+"""Custom pointer passed to the HSTS read callback as its last argument."""
+comptime CURLOPT_HSTSWRITEFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 303
+"""The callback that saves libcurl's HSTS cache entries."""
+comptime CURLOPT_HSTSWRITEDATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 304
+"""Custom pointer passed to the HSTS write callback as its last argument."""
 
 comptime CURLOPT_AWS_SIGV4: CURLoption = CURLOPTTYPE_OBJECTPOINT + 305
 """The AWS V4 signature configuration string to use for the request."""
@@ -1074,18 +1164,18 @@ comptime CURLOPT_PROXY_CAINFO_BLOB: CURLoption = CURLOPTTYPE_BLOB + 310
 """The CA certificate(s) used to verify the HTTPS proxy, provided as an in-memory blob."""
 comptime CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256: CURLoption = CURLOPTTYPE_OBJECTPOINT + 311
 """The SHA256 checksum of the remote SSH host's public key, used for verification."""
-comptime CURLOPT_PREREQ_FUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 312
-"""The callback function invoked after the connection is established but before the request is sent."""
-comptime CURLOPT_PREREQ_DATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 313
-"""Custom pointer passed to the pre-request callback as its last argument."""
-comptime CURLOPT_MAX_LIFETIME_CONN: CURLoption = CURLOPTTYPE_LONG + 314
-"""The maximum lifetime in seconds, from creation, of cached connections eligible for reuse."""
+comptime CURLOPT_PREREQFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 312
+"""The callback called after a connection is made and before the request is sent."""
+comptime CURLOPT_PREREQDATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 313
+"""Custom pointer passed to the prereq callback as its first argument."""
+comptime CURLOPT_MAXLIFETIME_CONN: CURLoption = CURLOPTTYPE_LONG + 314
+"""The maximum age in seconds of a connection that may be reused."""
 comptime CURLOPT_MIME_OPTIONS: CURLoption = CURLOPTTYPE_LONG + 315
 """A bitmask of options that control MIME/post-field formatting behavior."""
-comptime CURLOPT_SSH_HOST_KEY_FUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 316
-"""The callback function invoked to verify the remote SSH host's key."""
-comptime CURLOPT_SSH_HOST_KEY_DATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 317
-"""Custom pointer passed to the SSH host key callback as its last argument."""
+comptime CURLOPT_SSH_HOSTKEYFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 316
+"""The callback that checks the SSH server's host key."""
+comptime CURLOPT_SSH_HOSTKEYDATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 317
+"""Custom pointer passed to the SSH host key callback as its first argument."""
 comptime CURLOPT_PROTOCOLS_STR: CURLoption = CURLOPTTYPE_OBJECTPOINT + 318
 """A comma-separated list of protocol names libcurl is allowed to use for the transfer."""
 comptime CURLOPT_REDIR_PROTOCOLS_STR: CURLoption = CURLOPTTYPE_OBJECTPOINT + 319
@@ -1108,6 +1198,14 @@ comptime CURLOPT_UPLOAD_FLAGS: CURLoption = CURLOPTTYPE_LONG + 327
 """A bitmask of flags controlling upload behavior."""
 comptime CURLOPT_SSL_SIGNATURE_ALGORITHMS: CURLoption = CURLOPTTYPE_OBJECTPOINT + 328
 """The TLS signature algorithms to advertise during the handshake."""
+comptime CURLOPT_HTTPSIG_ALGORITHM: CURLoption = CURLOPTTYPE_VALUES + 329
+"""The algorithm used to sign HTTP messages."""
+comptime CURLOPT_HTTPSIG_KEY: CURLoption = CURLOPTTYPE_OBJECTPOINT + 330
+"""The key used to sign HTTP messages."""
+comptime CURLOPT_HTTPSIG_KEYID: CURLoption = CURLOPTTYPE_OBJECTPOINT + 331
+"""The identifier of the key used to sign HTTP messages."""
+comptime CURLOPT_HTTPSIG_HEADERS: CURLoption = CURLOPTTYPE_OBJECTPOINT + 332
+"""The headers and other message components to include in HTTP message signatures."""
 
 comptime CURL_IPRESOLVE_WHATEVER: c_int = 0
 """IP resolution: let the library choose."""
@@ -1167,6 +1265,10 @@ comptime CURL_SSLVERSION_TLSv1_3: c_long = 7
 
 comptime CURLOPT_READDATA: CURLoption = CURLOPT_INFILE
 """Alias for CURLOPT_INFILE."""
+comptime CURLOPT_FTP_RESPONSE_TIMEOUT: CURLoption = CURLOPT_SERVER_RESPONSE_TIMEOUT
+"""Alias for CURLOPT_SERVER_RESPONSE_TIMEOUT."""
+comptime CURLOPT_PROGRESSDATA: CURLoption = CURLOPT_XFERINFODATA
+"""Alias for CURLOPT_XFERINFODATA."""
 comptime CURLOPT_WRITEDATA: CURLoption = CURLOPT_FILE
 """Alias for CURLOPT_FILE."""
 comptime CURLOPT_HEADERDATA: CURLoption = CURLOPT_WRITEHEADER
