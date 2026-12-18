@@ -3,6 +3,7 @@
 from mojo_curl._easy import InnerEasy
 from mojo_curl.auth import Auth, GssapiDelegation, HttpSigAlgorithm, SshAuth
 from mojo_curl.curl.types import (
+    CURL_ERROR_SIZE,
     CURLOPTTYPE_FUNCTIONPOINT,
     CURLOPTTYPE_OFF_T,
     MutExternalPointer,
@@ -46,7 +47,7 @@ from mojo_curl.ssl import SSLVersion, UseSSL
 from mojo_curl.ssl_options import SSLOption
 from mojo_curl.url import Url
 from std.collections.string.string import CStringSpan
-from std.ffi import ErrNo, c_long, c_ulong
+from std.ffi import ErrNo, c_char, c_long, c_ulong
 from std.pathlib import Path
 
 
@@ -197,6 +198,12 @@ struct Easy(Movable):
     """The share passed to `share`. libcurl uses it until the handle is closed, so the handle keeps it alive."""
     var _url: Optional[Url]
     """The URL passed to `curlu`. libcurl reads it during every transfer, so the handle owns it."""
+    var _error_buffer: List[c_char]
+    """The buffer libcurl writes its detailed error messages into (`CURLOPT_ERRORBUFFER`).
+
+    libcurl keeps pointing at it, so the handle owns it. A list's storage stays at the
+    same address when the handle moves.
+    """
 
     def __init__(out self) raises EasyInitError:
         """Initialize an Easy handle for performing HTTP requests.
@@ -209,6 +216,8 @@ struct Easy(Movable):
         self._mime = Mime()
         self._share = None
         self._url = None
+        self._error_buffer = List[c_char](length=Int(CURL_ERROR_SIZE), fill=0)
+        self._use_error_buffer()
 
     def __deinit__(deinit self):
         """Destructor to ensure resources are cleaned up."""
@@ -216,12 +225,29 @@ struct Easy(Movable):
 
     def close(deinit self):
         """Explicitly clean up the easy handle, and the lists it owns."""
-        # Free the handle first: libcurl may use the lists, the share and the URL until it is gone.
+        # Free the handle first: libcurl may use the lists, the share, the URL and the error
+        # buffer until it is gone.
         self.inner^.close()
         self._lists^.free()
         self._mime^.free()
         _ = self._share^
         _ = self._url^
+        _ = self._error_buffer^
+
+    def _use_error_buffer(mut self):
+        """Point libcurl at this handle's error buffer."""
+        var buffer = self._error_buffer.unsafe_ptr().unsafe_bitcast[NoneType]()
+        # This option only stores the pointer, so it cannot fail.
+        _ = self.inner.set_option(Option.ERROR_BUFFER, Optional(buffer))
+
+    def _clear_error_detail(mut self):
+        """Empty the error buffer, so a failure that writes no message does not show an earlier one."""
+        # Zero the bytes but keep the length: libcurl keeps writing into this storage.
+        Span(self._error_buffer).fill(0)
+
+    def _error_detail(self) -> String:
+        """Return libcurl's detailed message for the last failure, or an empty string if it wrote none."""
+        return String(CStringSpan(unsafe_from_ptr=self._error_buffer.unsafe_ptr()))
 
     def _set_list[
         origin: MutOrigin, //, option: Option
@@ -462,9 +488,10 @@ struct Easy(Movable):
             CurlError: If the transfer fails. Its `detail` holds libcurl's detailed message,
                 such as which host could not be resolved.
         """
+        self._clear_error_detail()
         var result = self.inner.perform()
         if result != Result.OK:
-            raise CurlError(result, self.inner.error_detail())
+            raise CurlError(result, self._error_detail())
 
     def upkeep(mut self) raises CurlError:
         """Send keep-alive messages on this handle's idle connections, if any are due.
@@ -478,9 +505,10 @@ struct Easy(Movable):
         Raises:
             CurlError: If sending a keep-alive message fails.
         """
+        self._clear_error_detail()
         var result = self.inner.upkeep()
         if result != Result.OK:
-            raise CurlError(result, self.inner.error_detail())
+            raise CurlError(result, self._error_detail())
 
     def reset(mut self):
         """Reset all options of this handle to their default value.
@@ -489,6 +517,9 @@ struct Easy(Movable):
         and the body given to `mime_post`. A share given to `share` stays in use.
         """
         self.inner.reset()
+        # `curl_easy_reset` forgets the error buffer too.
+        self._clear_error_detail()
+        self._use_error_buffer()
         self._lists^.free()
         self._lists = _OwnedLists()
         self._mime^.free()

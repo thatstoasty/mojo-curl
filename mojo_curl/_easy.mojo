@@ -14,15 +14,7 @@ from mojo_curl.curl.functions import (
     curl_free,
     curl_mime_init,
 )
-from mojo_curl.curl.types import (
-    CURL_BLOB_COPY,
-    CURL_ERROR_SIZE,
-    CURLHE_OK,
-    MutExternalPointer,
-    curl_blob,
-    curl_header,
-    curl_mime,
-)
+from mojo_curl.curl.types import CURL_BLOB_COPY, CURLHE_OK, MutExternalPointer, curl_blob, curl_header, curl_mime
 from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, InfoUnavailableError, OutOfMemoryError
 from mojo_curl.header import HeaderOrigin
 from mojo_curl.info import Info
@@ -42,37 +34,14 @@ struct InnerEasy(
 
     var easy: CURL
     """Internal external pointer to the libcurl easy handle."""
-    var _error_buffer: List[c_char]
-    """The buffer libcurl writes its detailed error messages into (`CURLOPT_ERRORBUFFER`).
-
-    The list's storage stays at the same address when the handle moves, so libcurl can keep
-    pointing at it.
-    """
 
     def __init__(out self) raises EasyInitError:
         guard case .some(easy) = curl_easy_init() else:
             raise EasyInitError()
         self.easy = easy
-        self._error_buffer = List[c_char](length=Int(CURL_ERROR_SIZE), fill=0)
-        self._use_error_buffer()
 
     def close(deinit self):
-        # Free the handle before the buffer it writes into.
         curl_easy_cleanup(self.easy)
-        _ = self._error_buffer^
-
-    def _use_error_buffer(mut self):
-        # This option only stores the pointer, so it cannot fail.
-        var buffer = self._error_buffer.unsafe_ptr().unsafe_bitcast[NoneType]().unsafe_origin_cast[MutUntrackedOrigin]()
-        _ = curl_easy_setopt(self.unsafe_ptr(), Option.ERROR_BUFFER.value, Optional(buffer))
-
-    def error_detail(self) -> String:
-        """Returns libcurl's detailed message for the last failure, or an empty string if it wrote none."""
-        return String(CStringSpan(unsafe_from_ptr=self._error_buffer.unsafe_ptr()))
-
-    def _clear_error_detail(mut self):
-        # Zero the bytes but keep the length: libcurl keeps writing into this storage.
-        Span(self._error_buffer).fill(0)
 
     def unsafe_ptr[
         origin: Origin, address_space: AddressSpace, //
@@ -175,17 +144,12 @@ struct InnerEasy(
         return list^
 
     def perform(mut self) -> Result:
-        self._clear_error_detail()
         return curl_easy_perform(self.unsafe_ptr())
 
     def reset(mut self):
         curl_easy_reset(self.unsafe_ptr())
-        # `curl_easy_reset` forgets the error buffer too.
-        self._clear_error_detail()
-        self._use_error_buffer()
 
     def upkeep(mut self) -> Result:
-        self._clear_error_detail()
         return curl_easy_upkeep(self.unsafe_ptr())
 
     def describe_error(self, code: Result) -> CStringSpan[ImmUntrackedOrigin]:
