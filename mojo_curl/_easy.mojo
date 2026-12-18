@@ -71,7 +71,8 @@ struct InnerEasy(
         return String(CStringSpan(unsafe_from_ptr=self._error_buffer.unsafe_ptr()))
 
     def _clear_error_detail(mut self):
-        self._error_buffer[0] = 0
+        # Zero the bytes but keep the length: libcurl keeps writing into this storage.
+        Span(self._error_buffer).fill(0)
 
     def unsafe_ptr[
         origin: Origin, address_space: AddressSpace, //
