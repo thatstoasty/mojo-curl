@@ -149,8 +149,8 @@ struct curl_handle(Movable):
     """`curl_mime_addpart`."""
     var _curl_mime_name: _DLCallable[CURLcode, ImmUntrackedOrigin]
     """`curl_mime_name`."""
-    var _curl_mime_filename: _DLCallable[CURLcode, ImmUntrackedOrigin]
-    """`curl_mime_filename`."""
+    var _curl_mime_file_name: _DLCallable[CURLcode, ImmUntrackedOrigin]
+    """`curl_mime_file_name`."""
     var _curl_mime_type: _DLCallable[CURLcode, ImmUntrackedOrigin]
     """`curl_mime_type`."""
     var _curl_mime_encoder: _DLCallable[CURLcode, ImmUntrackedOrigin]
@@ -201,7 +201,7 @@ struct curl_handle(Movable):
                 self.lib, "curl_mime_addpart"
             )
             self._curl_mime_name = _resolve[CURLcode](self.lib, "curl_mime_name")
-            self._curl_mime_filename = _resolve[CURLcode](self.lib, "curl_mime_filename")
+            self._curl_mime_file_name = _resolve[CURLcode](self.lib, "curl_mime_filename")
             self._curl_mime_type = _resolve[CURLcode](self.lib, "curl_mime_type")
             self._curl_mime_encoder = _resolve[CURLcode](self.lib, "curl_mime_encoder")
             self._curl_mime_data = _resolve[CURLcode](self.lib, "curl_mime_data")

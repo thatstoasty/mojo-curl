@@ -58,61 +58,6 @@ comptime time_t = Int64
 """Type alias for time type used in curl, typically representing seconds since the Unix epoch."""
 
 
-struct curl_httppost:
-    """Struct used in curl_formadd to build up a linked list of HTTP POST data."""
-
-    var next: Optional[MutExternalPointer[curl_httppost]]
-    """Next entry in the list."""
-    var name: MutExternalPointer[c_char]
-    """Pointer to allocated name."""
-    var namelength: c_long
-    """Length of name length."""
-    var contents: MutExternalPointer[c_char]
-    """Pointer to allocated data contents."""
-    var contents_length: c_long
-    """Length of contents field, see also CURL_HTTPPOST_LARGE."""
-    var buffer: MutExternalPointer[c_char]
-    """Pointer to allocated buffer contents."""
-    var bufferlength: c_long
-    """Length of buffer field."""
-    var content_type: MutExternalPointer[c_char]
-    """Content-Type."""
-    var content_header: MutExternalPointer[curl_slist]
-    """List of extra headers for this form."""
-    var more: Optional[MutExternalPointer[curl_httppost]]
-    """If one field name has more than one file, this link should link to following files."""
-    var flags: c_long
-    """As defined below."""
-    var show_file_name: MutExternalPointer[c_char]
-    """The filename to show. If not set, the actual filename will be used (if this is a file part)."""
-    var user_ptr: MutExternalPointer[NoneType]
-    """Custom user pointer used for CURL_HTTPPOST_CALLBACK posts."""
-    var contentlen: curl_off_t
-    """Alternative length of contents field. Used if CURL_HTTPPOST_LARGE is set. Added in 7.46.0."""
-
-
-comptime CURL_HTTPPOST_FILENAME: c_long = (1 << 0)
-"""Specified content is a filename."""
-comptime CURL_HTTPPOST_READFILE: c_long = (1 << 1)
-"""Specified content is a filename."""
-comptime CURL_HTTPPOST_PTRNAME: c_long = (1 << 2)
-"""Name is only stored pointer do not free in formfree."""
-comptime CURL_HTTPPOST_PTRCONTENTS: c_long = (1 << 3)
-"""Contents is only stored pointer do not free in formfree."""
-comptime CURL_HTTPPOST_BUFFER: c_long = (1 << 4)
-"""Upload file from buffer."""
-comptime CURL_HTTPPOST_PTRBUFFER: c_long = (1 << 5)
-"""Upload file from pointer contents."""
-comptime CURL_HTTPPOST_CALLBACK: c_long = (1 << 6)
-"""Upload file contents by using the regular read callback to get the data and
-   pass the given pointer as custom pointer."""
-comptime CURL_HTTPPOST_LARGE: c_long = (1 << 7)
-"""Use size in 'contentlen', added in 7.46.0."""
-
-comptime curl_progress_callback = def(ImmExternalPointer[NoneType], Float64, Float64, Float64, Float64) abi(
-    "C"
-) thin -> c_int
-"""This is the prototype for the progress callback function used by curl. It was deprecated in favor of `TransferInfoCallbackFn` but is still supported for backward compatibility."""
 comptime curl_xferinfo_callback = def(ImmExternalPointer[NoneType], curl_off_t, curl_off_t, curl_off_t, curl_off_t) abi(
     "C"
 ) thin -> c_int
@@ -151,9 +96,9 @@ comptime CURLFILETYPE_UNKNOWN: curlfiletype = 8
 """File type is unknown."""
 
 comptime CURLFINFOFLAG_KNOWN_FILENAME: c_uint = 1 << 0
-"""The filename field is known."""
+"""The file name field is known."""
 comptime CURLFINFOFLAG_KNOWN_FILETYPE: c_uint = 1 << 1
-"""The filetype field is known."""
+"""The file type field is known."""
 comptime CURLFINFOFLAG_KNOWN_TIME: c_uint = 1 << 2
 """The time field is known."""
 comptime CURLFINFOFLAG_KNOWN_PERM: c_uint = 1 << 3
@@ -178,13 +123,13 @@ struct _fileinfo_strings:
     var group: MutExternalPointer[c_char]
     """Group name of the file owner."""
     var target: MutExternalPointer[c_char]
-    """Pointer to the target filename of a symlink, if this file is a symlink."""
+    """Pointer to the target file name of a symlink, if this file is a symlink."""
 
 
 struct curl_fileinfo:
     """Information about a single file, used when doing FTP wildcard matching."""
 
-    var filename: MutExternalPointer[c_char]
+    var file_name: MutExternalPointer[c_char]
     """Name of the file, null-terminated string."""
     var filetype: curlfiletype
     """Type of the file, as defined by curlfiletype enum."""
@@ -334,24 +279,6 @@ comptime CURL_SOCKOPT_ALREADY_CONNECTED: c_int = 2
 comptime curl_sockopt_callback = def(MutExternalPointer[NoneType], curl_socket_t, curlsocktype) abi("C") thin -> c_int
 """This callback will be called immediately after a socket is created by libcurl, and allows the application to set custom options on the socket. The callback should return CURL_SOCKOPT_OK if the options were set successfully, CURL_SOCKOPT_ERROR if there was an error and the transfer should be aborted, or CURL_SOCKOPT_ALREADY_CONNECTED if the socket is already connected."""
 
-comptime curlioerr = c_int
-"""Enumeration of return codes for the `CURLOPT_IOCTLFUNCTION` callback."""
-comptime CURLIOE_OK: curlioerr = 0
-"""Indicates that the I/O operation was successful."""
-comptime CURLIOE_UNKNOWNCMD: curlioerr = 1
-"""Indicates that the command was unknown to the callback."""
-comptime CURLIOE_FAILRESTART: curlioerr = 2
-"""Indicates that the callback failed to restart the read."""
-
-comptime curliocmd = c_int
-"""Enumeration of commands for the `CURLOPT_IOCTLFUNCTION` callback."""
-comptime CURLIOCMD_NOP: curliocmd = 0
-"""No operation. This command is used when libcurl wants to check if the callback is still alive."""
-comptime CURLIOCMD_RESTARTREAD: curliocmd = 1
-"""Restart the read stream from the beginning. This command is used when libcurl needs to restart the read stream, for example when a retry is needed after a failed upload."""
-
-comptime curl_ioctl_callback = def(CURL, curliocmd, MutExternalPointer[NoneType]) abi("C") thin -> curlioerr
-"""This is the prototype for the ioctl callback function used by curl. It matches the `CURLOPT_IOCTLFUNCTION` prototype, where the `cmd` parameter is one of the `curliocmd` values and the return value should be one of the `curlioerr` values."""
 
 # The following typedef's are signatures of malloc, free, realloc, strdup and calloc respectively.
 # Function pointers of these types can be passed to the
@@ -582,10 +509,6 @@ comptime CURLE_HTTP2_STREAM: CURLcode = 92
 comptime CURLE_RECURSIVE_API_CALL: CURLcode = 93
 """Recursive API call."""
 
-comptime curl_conv_callback = def(MutExternalPointer[c_char], c_size_t, MutExternalPointer[NoneType]) abi(
-    "C"
-) thin -> c_int
-"""Callback function for character conversion."""
 comptime curl_ssl_ctx_callback = def(CURL, MutExternalPointer[NoneType], MutExternalPointer[NoneType]) abi(
     "C"
 ) thin -> CURLcode
@@ -681,12 +604,6 @@ comptime CURLUSESSL_CONTROL: curl_usessl = 2
 comptime CURLUSESSL_ALL: curl_usessl = 3
 """Require SSL for all connections."""
 
-comptime CURLPROTO_HTTP: c_int = 1 << 0
-"""HTTP protocol."""
-comptime CURLPROTO_HTTPS: c_int = 1 << 1
-"""HTTPS protocol."""
-comptime CURLPROTO_FILE: c_int = 1 << 10
-"""FILE protocol."""
 
 comptime CURLOPTTYPE_LONG: CURLoption = 0
 """Long integer option type."""
@@ -745,8 +662,6 @@ comptime CURLOPT_COOKIE: CURLoption = CURLOPTTYPE_OBJECTPOINT + 22
 """The contents of the `Cookie` HTTP header to send."""
 comptime CURLOPT_HTTPHEADER: CURLoption = CURLOPTTYPE_OBJECTPOINT + 23
 """A linked list of extra HTTP headers to send with the request."""
-comptime CURLOPT_HTTPPOST: CURLoption = CURLOPTTYPE_OBJECTPOINT + 24
-"""A linked list specifying a multipart/formdata HTTP POST."""
 comptime CURLOPT_SSLCERT: CURLoption = CURLOPTTYPE_OBJECTPOINT + 25
 """The path to the SSL client certificate file."""
 comptime CURLOPT_KEYPASSWD: CURLoption = CURLOPTTYPE_OBJECTPOINT + 26
@@ -798,10 +713,6 @@ comptime CURLOPT_FOLLOWLOCATION: CURLoption = CURLOPTTYPE_LONG + 52
 """Whether to follow HTTP 3xx redirects."""
 comptime CURLOPT_TRANSFERTEXT: CURLoption = CURLOPTTYPE_LONG + 53
 """Whether to use ASCII/text transfer mode for FTP transfers."""
-comptime CURLOPT_PUT: CURLoption = CURLOPTTYPE_LONG + 54
-"""Whether to perform an HTTP PUT request."""
-comptime CURLOPT_PROGRESSFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 56
-"""The deprecated callback function invoked to report transfer progress."""
 comptime CURLOPT_PROGRESSDATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 57
 """Custom pointer passed to the progress callback as its last argument."""
 comptime CURLOPT_AUTOREFERER: CURLoption = CURLOPTTYPE_LONG + 58
@@ -814,8 +725,6 @@ comptime CURLOPT_HTTPPROXYTUNNEL: CURLoption = CURLOPTTYPE_LONG + 61
 """Whether to tunnel all operations through the HTTP proxy."""
 comptime CURLOPT_INTERFACE: CURLoption = CURLOPTTYPE_OBJECTPOINT + 62
 """The outgoing network interface to use for the connection."""
-comptime CURLOPT_KRBLEVEL: CURLoption = CURLOPTTYPE_OBJECTPOINT + 63
-"""The Kerberos security level to use for FTP transfers."""
 comptime CURLOPT_SSL_VERIFYPEER: CURLoption = CURLOPTTYPE_LONG + 64
 """Whether to verify the peer's SSL certificate."""
 comptime CURLOPT_CAINFO: CURLoption = CURLOPTTYPE_OBJECTPOINT + 65
@@ -835,10 +744,6 @@ comptime CURLOPT_FRESH_CONNECT: CURLoption = CURLOPTTYPE_LONG + 74
 """Whether to force the use of a new connection rather than a cached one."""
 comptime CURLOPT_FORBID_REUSE: CURLoption = CURLOPTTYPE_LONG + 75
 """Whether to close the connection after use instead of caching it for reuse."""
-comptime CURLOPT_RANDOM_FILE: CURLoption = CURLOPTTYPE_OBJECTPOINT + 76
-"""The path to a file used to seed the random number generator for SSL."""
-comptime CURLOPT_EGDSOCKET: CURLoption = CURLOPTTYPE_OBJECTPOINT + 77
-"""The path to an EGD socket used to seed the random number generator for SSL."""
 comptime CURLOPT_CONNECTTIMEOUT: CURLoption = CURLOPTTYPE_LONG + 78
 """The maximum time in seconds allowed for the connection phase."""
 comptime CURLOPT_HEADERFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 79
@@ -865,8 +770,6 @@ comptime CURLOPT_SSLENGINE: CURLoption = CURLOPTTYPE_OBJECTPOINT + 89
 """The identifier of the SSL engine to use for cryptographic operations."""
 comptime CURLOPT_SSLENGINE_DEFAULT: CURLoption = CURLOPTTYPE_LONG + 90
 """Whether to make the SSL engine set with `CURLOPT_SSLENGINE` the default for crypto operations."""
-comptime CURLOPT_DNS_USE_GLOBAL_CACHE: CURLoption = CURLOPTTYPE_LONG + 91
-"""Deprecated option for the global DNS cache; has no effect."""
 comptime CURLOPT_DNS_CACHE_TIMEOUT: CURLoption = CURLOPTTYPE_LONG + 92
 """The lifetime in seconds of DNS cache entries."""
 comptime CURLOPT_PREQUOTE: CURLoption = CURLOPTTYPE_OBJECTPOINT + 93
@@ -929,10 +832,6 @@ comptime CURLOPT_TCP_NODELAY: CURLoption = CURLOPTTYPE_LONG + 121
 """Whether to disable the TCP Nagle algorithm on the connection."""
 comptime CURLOPT_FTPSSLAUTH: CURLoption = CURLOPTTYPE_LONG + 129
 """The order in which to try `SSL` and `TLS` for `AUTH TLS`/`AUTH SSL` with FTP."""
-comptime CURLOPT_IOCTLFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 130
-"""The deprecated callback function used to control the data stream during transfer."""
-comptime CURLOPT_IOCTLDATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 131
-"""Custom pointer passed to the ioctl callback as its last argument."""
 comptime CURLOPT_FTP_ACCOUNT: CURLoption = CURLOPTTYPE_OBJECTPOINT + 134
 """The account information string to send via the FTP `ACCT` command."""
 comptime CURLOPT_COOKIELIST: CURLoption = CURLOPTTYPE_OBJECTPOINT + 135
@@ -949,12 +848,6 @@ comptime CURLOPT_LOCALPORTRANGE: CURLoption = CURLOPTTYPE_LONG + 140
 """The number of attempted local ports to try, starting from `CURLOPT_LOCALPORT`."""
 comptime CURLOPT_CONNECT_ONLY: CURLoption = CURLOPTTYPE_LONG + 141
 """Whether to stop after the connection phase, without performing a transfer."""
-comptime CURLOPT_CONV_FROM_NETWORK_FUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 142
-"""The deprecated callback function used to convert data from network to host encoding."""
-comptime CURLOPT_CONV_TO_NETWORK_FUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 143
-"""The deprecated callback function used to convert data from host to network encoding."""
-comptime CURLOPT_CONV_FROM_UTF8_FUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 144
-"""The deprecated callback function used to convert data from UTF-8 to host encoding."""
 comptime CURLOPT_MAX_SEND_SPEED_LARGE: CURLoption = CURLOPTTYPE_OFF_T + 145
 """The maximum upload speed in bytes/second, as a large file offset."""
 comptime CURLOPT_MAX_RECV_SPEED_LARGE: CURLoption = CURLOPTTYPE_OFF_T + 146
@@ -1023,14 +916,8 @@ comptime CURLOPT_NOPROXY: CURLoption = CURLOPTTYPE_OBJECTPOINT + 177
 """A comma-separated list of hosts that should bypass the proxy."""
 comptime CURLOPT_TFTP_BLKSIZE: CURLoption = CURLOPTTYPE_LONG + 178
 """The block size to request for TFTP transfers."""
-comptime CURLOPT_SOCKS5_GSSAPI_SERVICE: CURLoption = CURLOPTTYPE_OBJECTPOINT + 179
-"""The SOCKS5 proxy's GSS-API service name (deprecated; use `CURLOPT_PROXY_SERVICE_NAME`)."""
 comptime CURLOPT_SOCKS5_GSSAPI_NEC: CURLoption = CURLOPTTYPE_LONG + 180
 """Whether to enable insecure NEC reference implementation behavior for SOCKS5 GSS-API."""
-comptime CURLOPT_PROTOCOLS: CURLoption = CURLOPTTYPE_LONG + 181
-"""Deprecated bitmask of protocols libcurl is allowed to use for the transfer."""
-comptime CURLOPT_REDIR_PROTOCOLS: CURLoption = CURLOPTTYPE_LONG + 182
-"""Deprecated bitmask of protocols libcurl is allowed to follow to via redirects."""
 comptime CURLOPT_SSH_KNOWNHOSTS: CURLoption = CURLOPTTYPE_OBJECTPOINT + 183
 """The path to a file containing known SSH host public key fingerprints."""
 comptime CURLOPT_SSH_KEYFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 184
@@ -1060,25 +947,19 @@ comptime CURLOPT_INTERLEAVEDATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 195
 comptime CURLOPT_INTERLEAVEFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 196
 """The callback function invoked to handle RTSP interleaved (RTP) data."""
 comptime CURLOPT_WILDCARDMATCH: CURLoption = CURLOPTTYPE_LONG + 197
-"""Whether to enable wildcard matching of remote filenames for FTP transfers."""
+"""Whether to enable wildcard matching of remote file names for FTP transfers."""
 comptime CURLOPT_CHUNK_BGN_FUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 198
 """The callback function invoked before transferring a chunk in wildcard FTP matching."""
 comptime CURLOPT_CHUNK_END_FUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 199
 """The callback function invoked after transferring a chunk in wildcard FTP matching."""
 comptime CURLOPT_FNMATCH_FUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 200
-"""The callback function invoked to perform custom wildcard filename matching."""
+"""The callback function invoked to perform custom wildcard file name matching."""
 comptime CURLOPT_CHUNK_DATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 201
 """Custom pointer passed to the chunk begin/end callbacks as their last argument."""
 comptime CURLOPT_FNMATCH_DATA: CURLoption = CURLOPTTYPE_OBJECTPOINT + 202
 """Custom pointer passed to the fnmatch callback as its last argument."""
 comptime CURLOPT_RESOLVE: CURLoption = CURLOPTTYPE_OBJECTPOINT + 203
 """A linked list of custom hostname-to-IP-address resolves to use instead of DNS."""
-comptime CURLOPT_TLSAUTH_USERNAME: CURLoption = CURLOPTTYPE_OBJECTPOINT + 204
-"""The username to use for TLS authentication."""
-comptime CURLOPT_TLSAUTH_PASSWORD: CURLoption = CURLOPTTYPE_OBJECTPOINT + 205
-"""The password to use for TLS authentication."""
-comptime CURLOPT_TLSAUTH_TYPE: CURLoption = CURLOPTTYPE_OBJECTPOINT + 206
-"""The TLS authentication method to use."""
 comptime CURLOPT_TRANSFER_ENCODING: CURLoption = CURLOPTTYPE_LONG + 207
 """Whether to ask the server to use `Transfer-Encoding` for the request."""
 comptime CURLOPT_CLOSESOCKETFUNCTION: CURLoption = CURLOPTTYPE_FUNCTIONPOINT + 208
@@ -1302,65 +1183,6 @@ comptime CURL_TIMECOND_IFUNMODSINCE: curl_TimeCond = 2
 comptime CURL_TIMECOND_LASTMOD: curl_TimeCond = 3
 """Last-Modified time condition."""
 
-comptime CURLformoption = c_int
-"""Enumeration of form options for curl_formadd."""
-comptime CURLFORM_NOTHING: CURLformoption = 0
-"""No form option (marks end of array)."""
-comptime CURLFORM_COPYNAME: CURLformoption = 1
-"""Copy form field name."""
-comptime CURLFORM_PTRNAME: CURLformoption = 2
-"""Pointer to form field name (not copied)."""
-comptime CURLFORM_NAMELENGTH: CURLformoption = 3
-"""Length of form field name."""
-comptime CURLFORM_COPYCONTENTS: CURLformoption = 4
-"""Copy form field contents."""
-comptime CURLFORM_PTRCONTENTS: CURLformoption = 5
-"""Pointer to form field contents (not copied)."""
-comptime CURLFORM_CONTENTSLENGTH: CURLformoption = 6
-"""Length of form field contents."""
-comptime CURLFORM_FILECONTENT: CURLformoption = 7
-"""File contents for form field."""
-comptime CURLFORM_ARRAY: CURLformoption = 8
-"""Form field array."""
-comptime CURLFORM_OBSOLETE: CURLformoption = 9
-"""Obsolete form option."""
-comptime CURLFORM_FILE: CURLformoption = 10
-"""File for form field."""
-comptime CURLFORM_BUFFER: CURLformoption = 11
-"""Buffer for form field."""
-comptime CURLFORM_BUFFERPTR: CURLformoption = 12
-"""Pointer to form field buffer."""
-comptime CURLFORM_BUFFERLENGTH: CURLformoption = 13
-"""Length of form field buffer."""
-comptime CURLFORM_CONTENTTYPE: CURLformoption = 14
-"""Content-Type for form field."""
-comptime CURLFORM_CONTENTHEADER: CURLformoption = 15
-"""Content headers for form field."""
-comptime CURLFORM_FILENAME: CURLformoption = 16
-"""Filename for form field."""
-comptime CURLFORM_END: CURLformoption = 17
-"""End of form options."""
-comptime CURLFORM_STREAM: CURLformoption = 19
-"""Stream for form field."""
-
-comptime CURLFORMcode = c_int
-"""Enumeration of form add result codes."""
-comptime CURL_FORMADD_OK: CURLFORMcode = 0
-"""Form add succeeded."""
-comptime CURL_FORMADD_MEMORY: CURLFORMcode = 1
-"""Form add failed due to memory allocation."""
-comptime CURL_FORMADD_OPTION_TWICE: CURLFORMcode = 2
-"""Form option specified twice."""
-comptime CURL_FORMADD_NULL: CURLFORMcode = 3
-"""Form field was NULL."""
-comptime CURL_FORMADD_UNKNOWN_OPTION: CURLFORMcode = 4
-"""Unknown form option."""
-comptime CURL_FORMADD_INCOMPLETE: CURLFORMcode = 5
-"""Incomplete form option."""
-comptime CURL_FORMADD_ILLEGAL_ARRAY: CURLFORMcode = 6
-"""Illegal form array."""
-comptime CURL_FORMADD_DISABLED: CURLFORMcode = 7
-"""Form add is disabled."""
 
 comptime CURL_REDIR_POST_301: c_ulong = 1
 """Redirect POST data on 301 response."""
@@ -1370,21 +1192,6 @@ comptime CURL_REDIR_POST_303: c_ulong = 4
 """Redirect POST data on 303 response."""
 comptime CURL_REDIR_POST_ALL: c_ulong = (CURL_REDIR_POST_301 | CURL_REDIR_POST_302 | CURL_REDIR_POST_303)
 """Redirect POST data on all redirect responses."""
-
-
-struct curl_forms:
-    """Structure for passing form data to curl_formadd function."""
-
-    var option: CURLformoption
-    """The form option."""
-    var value: ImmExternalPointer[c_char]
-    """The value for the form option."""
-
-
-comptime curl_formget_callback = def(MutExternalPointer[c_char], ImmExternalPointer[NoneType], c_size_t) abi(
-    "C"
-) thin -> c_int
-"""Callback function for curl_formget to receive form data as it is serialized."""
 
 
 comptime curl_mime = NoneType
@@ -1475,14 +1282,6 @@ comptime CURLINFO_CONNECT_TIME: CURLINFO = CURLINFO_DOUBLE + 5
 """The time in seconds it took to establish the connection."""
 comptime CURLINFO_PRETRANSFER_TIME: CURLINFO = CURLINFO_DOUBLE + 6
 """The time in seconds from the start until the file transfer is about to begin."""
-comptime CURLINFO_SIZE_UPLOAD: CURLINFO = CURLINFO_DOUBLE + 7
-"""Deprecated; the number of bytes uploaded."""
-comptime CURLINFO_SIZE_DOWNLOAD: CURLINFO = CURLINFO_DOUBLE + 8
-"""Deprecated; the number of bytes downloaded."""
-comptime CURLINFO_SPEED_DOWNLOAD: CURLINFO = CURLINFO_DOUBLE + 9
-"""Deprecated; the average download speed in bytes per second."""
-comptime CURLINFO_SPEED_UPLOAD: CURLINFO = CURLINFO_DOUBLE + 10
-"""Deprecated; the average upload speed in bytes per second."""
 comptime CURLINFO_HEADER_SIZE: CURLINFO = CURLINFO_LONG + 11
 """The total size in bytes of all headers received."""
 comptime CURLINFO_REQUEST_SIZE: CURLINFO = CURLINFO_LONG + 12
@@ -1491,10 +1290,6 @@ comptime CURLINFO_SSL_VERIFYRESULT: CURLINFO = CURLINFO_LONG + 13
 """The result of the SSL peer certificate verification."""
 comptime CURLINFO_FILETIME: CURLINFO = CURLINFO_LONG + 14
 """The remote time of the retrieved document, if known."""
-comptime CURLINFO_CONTENT_LENGTH_DOWNLOAD: CURLINFO = CURLINFO_DOUBLE + 15
-"""Deprecated; the content length of the download from the `Content-Length` header."""
-comptime CURLINFO_CONTENT_LENGTH_UPLOAD: CURLINFO = CURLINFO_DOUBLE + 16
-"""Deprecated; the specified size of the upload."""
 comptime CURLINFO_STARTTRANSFER_TIME: CURLINFO = CURLINFO_DOUBLE + 17
 """The time in seconds until the first byte is received."""
 comptime CURLINFO_CONTENT_TYPE: CURLINFO = CURLINFO_STRING + 18
@@ -1519,8 +1314,6 @@ comptime CURLINFO_SSL_ENGINES: CURLINFO = CURLINFO_SLIST + 27
 """A linked list of SSL crypto engines supported by libcurl."""
 comptime CURLINFO_COOKIELIST: CURLINFO = CURLINFO_SLIST + 28
 """A linked list of all cookies libcurl knows, including expired ones."""
-comptime CURLINFO_LASTSOCKET: CURLINFO = CURLINFO_LONG + 29
-"""Deprecated; the last socket used by this curl session."""
 comptime CURLINFO_FTP_ENTRY_PATH: CURLINFO = CURLINFO_STRING + 30
 """The initial path libcurl ended up in when logging into the remote FTP server."""
 comptime CURLINFO_REDIRECT_URL: CURLINFO = CURLINFO_STRING + 31
@@ -1547,8 +1340,6 @@ comptime CURLINFO_LOCAL_IP: CURLINFO = CURLINFO_STRING + 41
 """The local (source) IP address of the most recent connection."""
 comptime CURLINFO_LOCAL_PORT: CURLINFO = CURLINFO_LONG + 42
 """The local (source) port number of the most recent connection."""
-comptime CURLINFO_TLS_SESSION: CURLINFO = CURLINFO_SLIST + 43
-"""Deprecated TLS session info; use `CURLINFO_TLS_SSL_PTR` instead."""
 comptime CURLINFO_ACTIVESOCKET: CURLINFO = CURLINFO_SOCKET + 44
 """The active socket used by the curl session."""
 comptime CURLINFO_TLS_SSL_PTR: CURLINFO = CURLINFO_PTR + 45
@@ -1557,8 +1348,6 @@ comptime CURLINFO_HTTP_VERSION: CURLINFO = CURLINFO_LONG + 46
 """The HTTP version used in the connection."""
 comptime CURLINFO_PROXY_SSL_VERIFYRESULT: CURLINFO = CURLINFO_LONG + 47
 """The result of the HTTPS proxy certificate verification."""
-comptime CURLINFO_PROTOCOL: CURLINFO = CURLINFO_LONG + 48  # CURL_DEPRECATED(7.85.0, "Use CURLINFO_SCHEME")
-"""Deprecated; use `CURLINFO_SCHEME` instead. The protocol used in the connection."""
 comptime CURLINFO_SCHEME: CURLINFO = CURLINFO_STRING + 49
 """The URL scheme used for the most recent connection."""
 comptime CURLINFO_SIZE_UPLOAD_T: CURLINFO = CURLINFO_OFF_T + 7

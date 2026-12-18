@@ -436,7 +436,7 @@ struct Easy(Movable):
         """Indicates whether multiple files will be transferred based on the file
         name pattern.
 
-        The last part of a filename uses fnmatch-like pattern matching.
+        The last part of a file name uses fnmatch-like pattern matching.
 
         By default this option is `false` and corresponds to
         `CURLOPT_WILDCARDMATCH`.
@@ -1561,13 +1561,6 @@ struct Easy(Movable):
         """
         return self.set_option(Option.POST_REDIR, c_long(redirects))
 
-    # def put(mut self, *, enable: Bool = True) -> Result:
-    #     """Make an HTTP PUT request.
-
-    #     By default this option is `false` and corresponds to `CURLOPT_PUT`.
-    #     """
-    #     return self.inner.set_option(Option.PUT, Int(enable=enable))
-
     def post[origin: MutOrigin, //](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Make an HTTP POST request.
 
@@ -1880,7 +1873,7 @@ struct Easy(Movable):
 
         This will make libcurl write all internally known cookies to the file
         when this handle is dropped. If no cookies are known, no file will be
-        created. Pass None as the filename to instead have the cookies written to
+        created. Pass None as the file_name to instead have the cookies written to
         stdout. Using this option also enables cookies for this session, so if
         you for example follow a location it will make matching cookies get sent
         accordingly.
@@ -3322,42 +3315,6 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self.set_option(Option.PROXY_PINNED_PUBLIC_KEY, pubkey.as_c_string_span())
-
-    def random_file[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
-        """The file will be used to read from to seed the random engine for SSL and
-        more.
-
-        By default this option is not set and corresponds to
-        `CURLOPT_RANDOM_FILE`.
-
-        Args:
-            path: The path to the random file.
-
-        Returns:
-            A reference to this handle, for chaining.
-
-        Raises:
-            CurlError: If libcurl rejects the option.
-        """
-        return self.set_option(Option.RANDOM_FILE, path)
-
-    def egd_socket[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
-        """Indicates the path name to the Entropy Gathering Daemon socket. It will
-        be used to seed the random engine for SSL.
-
-        By default this option is not set and corresponds to
-        CURLOPT_EGDSOCKET.
-
-        Args:
-            path: The path to the EGD socket.
-
-        Returns:
-            A reference to this handle, for chaining.
-
-        Raises:
-            CurlError: If libcurl rejects the option.
-        """
-        return self.set_option(Option.EGD_SOCKET, path)
 
     def ssl_cipher_list[
         origin: MutOrigin, //

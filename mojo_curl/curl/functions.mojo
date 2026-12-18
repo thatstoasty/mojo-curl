@@ -523,17 +523,17 @@ def curl_mime_name(part: MutExternalPointer[curl_mimepart], name: ImmPointer[c_c
     return curl()._curl_mime_name(part, name)
 
 
-def curl_mime_filename(part: MutExternalPointer[curl_mimepart], filename: ImmPointer[c_char, _]) -> CURLcode:
+def curl_mime_file_name(part: MutExternalPointer[curl_mimepart], file_name: ImmPointer[c_char, _]) -> CURLcode:
     """Set a MIME part's remote file name. libcurl copies the string.
 
     Args:
         part: The part.
-        filename: The file name, or NULL to remove it.
+        file_name: The file name, or NULL to remove it.
 
     Returns:
         CURLcode result code.
     """
-    return curl()._curl_mime_filename(part, filename)
+    return curl()._curl_mime_file_name(part, file_name)
 
 
 def curl_mime_type(part: MutExternalPointer[curl_mimepart], mimetype: ImmPointer[c_char, _]) -> CURLcode:
@@ -578,17 +578,17 @@ def curl_mime_data(
     return curl()._curl_mime_data(part, data, datasize)
 
 
-def curl_mime_filedata(part: MutExternalPointer[curl_mimepart], filename: ImmPointer[c_char, _]) -> CURLcode:
+def curl_mime_filedata(part: MutExternalPointer[curl_mimepart], file_name: ImmPointer[c_char, _]) -> CURLcode:
     """Set a MIME part's body to a file's contents, read during the transfer.
 
     Args:
         part: The part.
-        filename: The path of the file. libcurl copies the string.
+        file_name: The path of the file. libcurl copies the string.
 
     Returns:
         CURLcode result code.
     """
-    return curl()._curl_mime_filedata(part, filename)
+    return curl()._curl_mime_filedata(part, file_name)
 
 
 def curl_mime_headers(

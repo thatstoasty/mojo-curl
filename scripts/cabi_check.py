@@ -63,22 +63,10 @@ class Struct:
 # Every struct in `mojo_curl/curl/` that mirrors a C struct's layout. Opaque handles
 # (`CURL`, `CURLM`, `CURLSH`) are not listed: mojo_curl only uses them behind pointers.
 STRUCTS = [
-    Struct(
-        "curl_httppost",
-        "struct curl_httppost",
-        renames={
-            "contents_length": "contentslength",
-            "content_type": "contenttype",
-            "content_header": "contentheader",
-            "show_file_name": "showfilename",
-            "user_ptr": "userp",
-        },
-    ),
     # C declares this inline in `curl_fileinfo` as `struct { ... } strings`, so it has no name.
     Struct("_fileinfo_strings", "__typeof__(((struct curl_fileinfo *)0)->strings)"),
-    Struct("curl_fileinfo", "struct curl_fileinfo"),
+    Struct("curl_fileinfo", "struct curl_fileinfo", renames={"file_name": "filename"}),
     Struct("curl_blob", "struct curl_blob", mojo_type="curl_blob[origin=MutAnyOrigin]"),
-    Struct("curl_forms", "struct curl_forms"),
     Struct("curl_slist", "struct curl_slist"),
     Struct("curl_cert_info", "struct curl_certinfo", renames={"cert_info": "certinfo"}),
     Struct("curl_tlssessioninfo", "struct curl_tlssessioninfo"),
@@ -109,8 +97,6 @@ TYPEDEFS = [
     ("CURLMoption", "CURLMoption"),
     ("CURLSHcode", "CURLSHcode"),
     ("CURLSHoption", "CURLSHoption"),
-    ("CURLFORMcode", "CURLFORMcode"),
-    ("CURLformoption", "CURLformoption"),
     ("CURLMSG", "CURLMSG"),
     ("curlfiletype", "curlfiletype"),
     ("curl_sslbackend", "curl_sslbackend"),

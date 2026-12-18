@@ -4,8 +4,8 @@ from mojo_curl.curl.functions import (
     curl_mime_addpart,
     curl_mime_data,
     curl_mime_encoder,
+    curl_mime_file_name,
     curl_mime_filedata,
-    curl_mime_filename,
     curl_mime_free,
     curl_mime_headers,
     curl_mime_name,
@@ -33,7 +33,7 @@ struct Mime(Movable):
         var easy = Easy()
         var mime = easy.new_mime()
         _ = mime.add_part().name("field").data("value")
-        _ = mime.add_part().name("upload").data("hello").filename("hello.txt").content_type("text/plain")
+        _ = mime.add_part().name("upload").data("hello").file_name("hello.txt").content_type("text/plain")
         _ = easy.url("https://httpbin.org/post").mime_post(mime^)
         easy.perform()
     ```
@@ -159,7 +159,7 @@ struct MimePart[origin: MutOrigin](ImplicitlyCopyable):
         """Set the part's contents to a file, which libcurl reads during the transfer.
 
         This also sets the part's remote file name to the file's base name; call
-        `filename` afterwards to send a different one.
+        `file_name` afterwards to send a different one.
 
         Args:
             path: The file to send. It must exist when this is called, and still
@@ -175,11 +175,11 @@ struct MimePart[origin: MutOrigin](ImplicitlyCopyable):
         Result(curl_mime_filedata(self.part, p.as_c_string_span().ptr())).raise_if_error()
         return self
 
-    def filename(self, var filename: String) raises CurlError -> Self:
+    def file_name(self, var file_name: String) raises CurlError -> Self:
         """Set the remote file name, as in `Content-Disposition: ...; filename="..."`.
 
         Args:
-            filename: The file name to send.
+            file_name: The file name to send.
 
         Returns:
             This part, for chaining.
@@ -187,7 +187,7 @@ struct MimePart[origin: MutOrigin](ImplicitlyCopyable):
         Raises:
             CurlError: If libcurl rejects the name.
         """
-        Result(curl_mime_filename(self.part, filename.as_c_string_span().ptr())).raise_if_error()
+        Result(curl_mime_file_name(self.part, file_name.as_c_string_span().ptr())).raise_if_error()
         return self
 
     def content_type(self, var content_type: String) raises CurlError -> Self:

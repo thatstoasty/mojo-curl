@@ -33,6 +33,35 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   Mojo warns when a call's result is unused, so a setter call on its own line
   needs `_ = ` in front to silence the warning.
 
+### Removed
+
+mojo-curl no longer exposes options, info codes or C declarations that libcurl
+marks as deprecated.
+
+- **Breaking:** `Easy.egd_socket` and `Easy.random_file`. libcurl ignores
+  `CURLOPT_EGDSOCKET` and `CURLOPT_RANDOM_FILE` since 7.84.0, so calls to them
+  can be deleted.
+- **Breaking:** the `Option` constants `PROGRESS_FUNCTION` (use
+  `XFERINFOFUNCTION`), `IOCTL_FUNCTION` and `IOCTL_DATA` (use `SEEK_FUNCTION`
+  and `SEEK_DATA`), `PROTOCOLS` and `REDIR_PROTOCOLS` (use `PROTOCOLS_STR` and
+  `REDIR_PROTOCOLS_STR`), `SOCKS5_GSSAPI_SERVICE` (use `PROXY_SERVICE_NAME`),
+  `DNS_USE_GLOBAL_CACHE`, `EGD_SOCKET`, `RANDOM_FILE`, `KRB_LEVEL`,
+  `TLS_AUTH_USERNAME`, `TLS_AUTH_PASSWORD`, `TLS_AUTH_TYPE` and the three
+  `CONV_*_FUNCTION` constants.
+- **Breaking:** the `Info` constants `SIZE_DOWNLOAD`, `SIZE_UPLOAD`,
+  `SPEED_DOWNLOAD`, `SPEED_UPLOAD`, `CONTENT_LENGTH_DOWNLOAD` and
+  `CONTENT_LENGTH_UPLOAD`. Use their `_T` versions with `get_info_off_t`, or
+  the `Easy` getters, which already read them.
+- **Breaking:** in `mojo_curl.curl.types`, the matching `CURLOPT_*` and
+  `CURLINFO_*` constants (plus `CURLOPT_HTTPPOST`, `CURLOPT_PUT`,
+  `CURLINFO_LASTSOCKET`, `CURLINFO_PROTOCOL` and `CURLINFO_TLS_SESSION`); the
+  form API (`curl_httppost`, `curl_forms`, `curl_formget_callback`,
+  `CURLformoption`, `CURLFORMcode`, and the `CURLFORM_*`, `CURL_FORMADD_*` and
+  `CURL_HTTPPOST_*` constants; use `Mime`); `curl_progress_callback`,
+  `curl_ioctl_callback`, `curliocmd`, `curlioerr` with their values, and
+  `curl_conv_callback`; and `CURLPROTO_HTTP`, `CURLPROTO_HTTPS` and
+  `CURLPROTO_FILE`.
+
 ## [0.5.0] - Unreleased
 
 This release removes the C shim library, replaces `Result` return codes with

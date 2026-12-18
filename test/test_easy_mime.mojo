@@ -36,7 +36,7 @@ def test_mime_post_sends_fields_and_files() raises -> None:
     var easy = Easy()
     var mime = easy.new_mime()
     _ = mime.add_part().name("greeting").data("hello")
-    _ = mime.add_part().name("upload").data("file contents").filename("note.txt").content_type("text/plain")
+    _ = mime.add_part().name("upload").data("file contents").file_name("note.txt").content_type("text/plain")
     _ = (
         easy.url(TEST_ENDPOINT + "/post")
         .mime_post(mime^)

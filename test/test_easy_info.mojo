@@ -87,8 +87,6 @@ def test_size_getters_read_integer_codes() raises -> None:
     easy.perform()
     assert_equal(easy.download_size(), 1024)
     assert_equal(easy.get_info_off_t(Info.SIZE_DOWNLOAD_T), 0)
-    # The deprecated double code reports the same length.
-    assert_equal(easy.get_info_float(Info.CONTENT_LENGTH_DOWNLOAD), 1024.0)
 
 
 def test_os_errno_reports_refused_connection() raises -> None:

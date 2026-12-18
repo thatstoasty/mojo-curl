@@ -223,7 +223,7 @@ def main() raises:
     var easy = Easy()
     var mime = easy.new_mime()
     _ = mime.add_part().name("name").data("Ada")
-    _ = mime.add_part().name("notes").data("hello").filename("notes.txt").content_type("text/plain")
+    _ = mime.add_part().name("notes").data("hello").file_name("notes.txt").content_type("text/plain")
     # `file_data` instead reads a file from disk during the transfer.
     _ = easy.url("https://httpbin.org/post").mime_post(mime^)
     easy.perform()
