@@ -58,7 +58,7 @@ comptime time_t = Int64
 """Type alias for time type used in curl, typically representing seconds since the Unix epoch."""
 
 
-comptime curl_xferinfo_callback = def(ImmExternalPointer[NoneType], curl_off_t, curl_off_t, curl_off_t, curl_off_t) abi(
+comptime curl_xferinfo_callback = def(MutExternalPointer[NoneType], curl_off_t, curl_off_t, curl_off_t, curl_off_t) abi(
     "C"
 ) thin -> c_int
 """This is the XFERINFOFUNCTION callback prototype. It was introduced
@@ -2110,9 +2110,9 @@ comptime CURLPIPE_MULTIPLEX: c_long = 2
 comptime CURL_ERROR_SIZE: UInt = 256
 """Size of error message buffer."""
 
-comptime curl_opensocket_callback = def(CURL, curlsocktype, MutExternalPointer[curl_sockaddr]) abi(
-    "C"
-) thin -> curl_socket_t
+comptime curl_opensocket_callback = def(
+    MutExternalPointer[NoneType], curlsocktype, MutExternalPointer[curl_sockaddr]
+) abi("C") thin -> curl_socket_t
 """Callback function for opening sockets."""
 comptime curlsocktype = c_int
 """Enumeration of socket types used in `CURLOPT_OPENSOCKETFUNCTION` callback."""

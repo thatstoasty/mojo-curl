@@ -6,9 +6,23 @@ from mojo_curl.curl.types import (
     CURLOPTTYPE_FUNCTIONPOINT,
     CURLOPTTYPE_OFF_T,
     MutExternalPointer,
+    curl_chunk_bgn_callback,
+    curl_chunk_end_callback,
+    curl_closesocket_callback,
     curl_debug_callback,
+    curl_fnmatch_callback,
+    curl_hstsread_callback,
+    curl_hstswrite_callback,
+    curl_opensocket_callback,
+    curl_prereq_callback,
     curl_read_callback,
+    curl_resolver_start_callback,
+    curl_seek_callback,
+    curl_sockopt_callback,
+    curl_ssl_ctx_callback,
+    curl_trailer_callback,
     curl_write_callback,
+    curl_xferinfo_callback,
 )
 from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, OutOfMemoryError
 from mojo_curl.header import HeaderOrigin
@@ -537,6 +551,48 @@ struct Easy(Movable):
         """
         return self.set_option(Option.NO_PROGRESS, _c_long_bool(not progress))
 
+    def progress_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_xferinfo_callback) raises CurlError -> ref[origin] Self:
+        """Set the progress callback.
+
+        libcurl calls it about once a second during a transfer, and more often while data moves, with the total and current byte counts for the download and the upload, in that order. A total is 0 when it is not known yet. Return 0 to continue, or any other value to abort the transfer with `Result.ABORTED_BY_CALLBACK`.
+
+        libcurl only calls it when `progress` is on (`CURLOPT_NOPROGRESS` is off).
+
+        By default this option is not set and corresponds to `CURLOPT_XFERINFOFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_xferinfo_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.XFER_INFO_FUNCTION](callback)
+
+    def progress_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `progress_function` callback as its first argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_XFERINFODATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.XFER_INFO_DATA, data)
+
     def signal[origin: MutOrigin, //](ref[origin] self, *, signal: Bool = True) raises CurlError -> ref[origin] Self:
         """Inform libcurl whether or not it should install signal handlers or
         attempt to use signals to perform library functions.
@@ -589,6 +645,106 @@ struct Easy(Movable):
     # Error options
 
     # TODO: error buffer and stderr
+
+    def chunk_begin_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_chunk_bgn_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback called before each file of a wildcard transfer (see `wildcard_match`).
+
+        It gets a `curl_fileinfo` describing the file and the number of files left. Return `CURL_CHUNK_BGN_FUNC_OK` to download it, `CURL_CHUNK_BGN_FUNC_SKIP` to skip it, or `CURL_CHUNK_BGN_FUNC_FAIL` to abort the transfer.
+
+        By default this option is not set and corresponds to `CURLOPT_CHUNK_BGN_FUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_chunk_bgn_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.CHUNK_BGN_FUNCTION](callback)
+
+    def chunk_end_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_chunk_end_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback called after each file of a wildcard transfer (see `wildcard_match`).
+
+        Return `CURL_CHUNK_END_FUNC_OK`, or `CURL_CHUNK_END_FUNC_FAIL` to abort the transfer.
+
+        By default this option is not set and corresponds to `CURLOPT_CHUNK_END_FUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_chunk_end_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.CHUNK_END_FUNCTION](callback)
+
+    def chunk_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `chunk_begin_function` and `chunk_end_function` callback as its last argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_CHUNK_DATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.CHUNK_DATA, data)
+
+    def fnmatch_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_fnmatch_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback that matches file names against the pattern in a wildcard transfer (see `wildcard_match`).
+
+        It gets the pattern and a file name, and returns `CURL_FNMATCHFUNC_MATCH`, `CURL_FNMATCHFUNC_NOMATCH` or `CURL_FNMATCHFUNC_FAIL`. Without it, libcurl uses its own matching.
+
+        By default this option is not set and corresponds to `CURLOPT_FNMATCH_FUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_fnmatch_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.FN_MATCH_FUNCTION](callback)
+
+    def fnmatch_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `fnmatch_function` callback as its first argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_FNMATCH_DATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FN_MATCH_DATA, data)
 
     def fail_on_error[
         origin: MutOrigin, //
@@ -5200,6 +5356,48 @@ struct Easy(Movable):
         """
         return self.set_option(Option.READ_DATA, data)
 
+    def seek_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_seek_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback that moves the upload source to another position.
+
+        libcurl calls it to rewind an upload made with `read_function`, such as when following a redirect or retrying after an authentication challenge. It gets the offset and the origin (`SEEK_SET`, `SEEK_CUR` or `SEEK_END`, though libcurl only uses `SEEK_SET`), and returns `CURL_SEEKFUNC_OK`, `CURL_SEEKFUNC_FAIL` to fail the transfer, or `CURL_SEEKFUNC_CANTSEEK` to let libcurl skip ahead by reading instead.
+
+        Without it, a transfer that needs to rewind an upload fails with `Result.SEND_FAIL_REWIND`.
+
+        By default this option is not set and corresponds to `CURLOPT_SEEKFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_seek_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.SEEK_FUNCTION](callback)
+
+    def seek_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `seek_function` callback as its first argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_SEEKDATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SEEK_DATA, data)
+
     def header_function[
         origin: MutOrigin, //
     ](ref[origin] self, callback: curl_write_callback) raises CurlError -> ref[origin] Self:
@@ -5297,6 +5495,366 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self.set_option(Option.DEBUG_DATA, data)
+
+    def sockopt_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_sockopt_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback called after libcurl creates a socket and before it connects.
+
+        Use it to set socket options. It gets the socket and its purpose (`CURLSOCKTYPE_IPCXN` for a connection), and returns `CURL_SOCKOPT_OK`, `CURL_SOCKOPT_ERROR` to abort the transfer, or `CURL_SOCKOPT_ALREADY_CONNECTED` if it connected the socket itself.
+
+        By default this option is not set and corresponds to `CURLOPT_SOCKOPTFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_sockopt_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.SOCKOPT_FUNCTION](callback)
+
+    def sockopt_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `sockopt_function` callback as its first argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_SOCKOPTDATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SOCKOPT_DATA, data)
+
+    def open_socket_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_opensocket_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback that creates sockets instead of libcurl.
+
+        It gets the purpose and a `curl_sockaddr` describing the address family, type, protocol and address, and returns the new socket, or `CURL_SOCKET_BAD` to fail the connection. Pair it with `close_socket_function`.
+
+        By default this option is not set and corresponds to `CURLOPT_OPENSOCKETFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_opensocket_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.OPEN_SOCKET_FUNCTION](callback)
+
+    def open_socket_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `open_socket_function` callback as its first argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_OPENSOCKETDATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.OPEN_SOCKET_DATA, data)
+
+    def close_socket_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_closesocket_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback that closes sockets instead of libcurl.
+
+        It gets the socket to close, and returns 0, or 1 on failure.
+
+        By default this option is not set and corresponds to `CURLOPT_CLOSESOCKETFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_closesocket_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.CLOSE_SOCKET_FUNCTION](callback)
+
+    def close_socket_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `close_socket_function` callback as its first argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_CLOSESOCKETDATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.CLOSE_SOCKET_DATA, data)
+
+    def ssl_ctx_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_ssl_ctx_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback that can change the TLS library's context before a TLS connection is made.
+
+        It gets the easy handle and a pointer to the backend's own context, such as an OpenSSL `SSL_CTX`, so what it can do depends on the TLS backend; only OpenSSL, wolfSSL and mbedTLS call it. Return `Result.OK` to go on, or an error code to fail the connection.
+
+        By default this option is not set and corresponds to `CURLOPT_SSL_CTX_FUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_ssl_ctx_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.SSL_CTX_FUNCTION](callback)
+
+    def ssl_ctx_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `ssl_ctx_function` callback as its third argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_SSL_CTX_DATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSL_CTX_DATA, data)
+
+    def prereq_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_prereq_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback called after a connection is made and before the request is sent.
+
+        It gets the server's and the local IP address and port. Return `CURL_PREREQFUNC_OK` to send the request, or `CURL_PREREQFUNC_ABORT` to abort the transfer with `Result.ABORTED_BY_CALLBACK`.
+
+        By default this option is not set and corresponds to `CURLOPT_PREREQFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_prereq_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.PREREQ_FUNCTION](callback)
+
+    def prereq_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `prereq_function` callback as its first argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_PREREQDATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.PREREQ_DATA, data)
+
+    def resolver_start_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_resolver_start_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback called before each name resolution starts.
+
+        It gets a pointer to the resolver's own state, which depends on the resolver backend. Return 0 to go on, or any other value to abort the transfer.
+
+        By default this option is not set and corresponds to `CURLOPT_RESOLVER_START_FUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_resolver_start_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.RESOLVER_START_FUNCTION](callback)
+
+    def resolver_start_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `resolver_start_function` callback as its third argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_RESOLVER_START_DATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.RESOLVER_START_DATA, data)
+
+    def trailer_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_trailer_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback that supplies trailing headers for a chunked upload.
+
+        libcurl calls it once, after the last chunk of an upload sent with `Transfer-Encoding: chunked`. It gets a pointer to an empty `curl_slist` pointer: append headers with `curl_slist_append`, and libcurl frees the list. Return `CURL_TRAILERFUNC_OK`, or `CURL_TRAILERFUNC_ABORT` to abort the transfer.
+
+        By default this option is not set and corresponds to `CURLOPT_TRAILERFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_trailer_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.TRAILER_FUNCTION](callback)
+
+    def trailer_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `trailer_function` callback as its second argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_TRAILERDATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.TRAILER_DATA, data)
+
+    def hsts_read_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_hstsread_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback that loads HSTS entries into libcurl's cache.
+
+        libcurl calls it repeatedly when the transfer starts. Each call fills in one `curl_hstsentry` and returns `CURLSTS_OK`, or returns `CURLSTS_DONE` when there are no more, or `CURLSTS_FAIL`. HSTS must be on, see `hsts_ctrl`.
+
+        By default this option is not set and corresponds to `CURLOPT_HSTSREADFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_hstsread_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.HSTS_READ_FUNCTION](callback)
+
+    def hsts_read_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `hsts_read_function` callback as its third argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_HSTSREADDATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HSTS_READ_DATA, data)
+
+    def hsts_write_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_hstswrite_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback that saves libcurl's HSTS cache.
+
+        libcurl calls it once for each cached entry when the handle is closed, with a `curl_index` giving the entry's position and the total. Return `CURLSTS_OK` to go on, or `CURLSTS_DONE` or `CURLSTS_FAIL` to stop.
+
+        By default this option is not set and corresponds to `CURLOPT_HSTSWRITEFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_hstswrite_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.HSTS_WRITE_FUNCTION](callback)
+
+    def hsts_write_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `hsts_write_function` callback as its fourth argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_HSTSWRITEDATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HSTS_WRITE_DATA, data)
 
     def header(
         mut self, var name: String, index: Int = 0, origin: HeaderOrigin = HeaderOrigin.HEADER

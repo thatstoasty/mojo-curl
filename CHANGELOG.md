@@ -69,9 +69,19 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `http_200_aliases`, `quote`, `pre_quote`, `post_quote`, `mail_rcpt` and
   `telnet_options`. Like `http_headers`, each takes a `CurlList`, which the
   handle owns and frees when it is closed, reset or given another list.
+- `Easy` setters for callbacks, each with a setter for the pointer libcurl
+  passes it: `progress_function`, `seek_function`, `sockopt_function`,
+  `open_socket_function`, `close_socket_function`, `ssl_ctx_function`,
+  `prereq_function`, `resolver_start_function`, `trailer_function`,
+  `hsts_read_function`, `hsts_write_function`, `fnmatch_function`, and
+  `chunk_begin_function` and `chunk_end_function`, which share `chunk_data`.
 
 ### Changed
 
+- **Breaking:** `curl_xferinfo_callback` takes its first argument as
+  `MutExternalPointer[NoneType]`, matching C's `void *clientp`, so a progress
+  callback can write through it. Callbacks declared with
+  `ImmExternalPointer[NoneType]` need that parameter changed.
 - **Breaking:** `Easy.http_auth` and `Easy.proxy_auth` take `Auth` instead of
   `Int`. Replace `easy.http_auth(Int(CURLAUTH_BASIC | CURLAUTH_DIGEST))` with
   `easy.http_auth(Auth.BASIC | Auth.DIGEST)`.
