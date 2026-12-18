@@ -72,6 +72,7 @@ STRUCTS = [
     Struct("curl_slist", "struct curl_slist"),
     Struct("curl_cert_info", "struct curl_certinfo", renames={"cert_info": "certinfo"}),
     Struct("curl_tlssessioninfo", "struct curl_tlssessioninfo"),
+    Struct("curl_certinfo", "struct curl_certinfo"),
     Struct(
         "curl_version_info_data",
         "struct curl_version_info_data",

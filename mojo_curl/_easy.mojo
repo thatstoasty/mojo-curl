@@ -136,6 +136,15 @@ struct InnerEasy(
 
         return data
 
+    def get_info_socket(mut self, info: Info) raises CurlError -> c_int:
+        # libcurl writes a `curl_socket_t`, an `int`, not a `long`.
+        var data: c_int = -1
+        var result = curl_easy_getinfo(self.unsafe_ptr(), info.value, Pointer(to=data))
+        if result != 0:
+            raise CurlError(result)
+
+        return data
+
     def get_info_float(mut self, info: Info) raises CurlError -> Float64:
         var data: Float64 = 0
         var result = curl_easy_getinfo(self.unsafe_ptr(), info.value, Pointer(to=data))

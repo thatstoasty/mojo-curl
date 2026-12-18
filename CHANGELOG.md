@@ -113,6 +113,27 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `curl_url_dup`, `curl_url_get`, `curl_url_set` and `curl_url_strerror`, and the
   `CURLU`, `CURLUcode`, `CURLUPart`, `CURLUE_*`, `CURLUPART_*`, `CURLU_*`,
   `CURL_LOCK_DATA_PSL` and `CURL_LOCK_DATA_HSTS` declarations.
+- `Easy` getters for the remaining transfer information:
+  - Request and response: `effective_method`, `negotiated_http_version`,
+    `used_referer`, `retry_after`, `num_connects`, `used_proxy`, `proxy_error`,
+    `conn_id`, `xfer_id` and `bytes_delivered`.
+  - Auth: `http_auth_available`, `http_auth_used`, `proxy_auth_available` and
+    `proxy_auth_used`, which return `Auth`.
+  - TLS: `ssl_verify_result`, `proxy_ssl_verify_result`, `ssl_engines`,
+    `ca_info_default`, `ca_path_default`, `certificate_info` (the chain
+    collected with `cert_info`) and `unsafe_tls_session_info`.
+  - Timings in microseconds, as `Int64`: `total_time_us`, `name_lookup_time_us`,
+    `connect_time_us`, `app_connect_time_us`, `pre_transfer_time_us`,
+    `post_transfer_time_us`, `start_transfer_time_us`, `redirect_time_us` and
+    `queue_time_us`; and `early_data_sent`. The existing seconds getters are
+    unchanged.
+  - `active_socket`, and for other protocols `ftp_entry_path`,
+    `received_rtsp_session_id`, `next_rtsp_client_cseq`, `next_rtsp_server_cseq`
+    and `received_rtsp_cseq`.
+- `ProxyError`, the reason a SOCKS proxy handshake failed, and
+  `HTTPVersion.from_code`.
+- In `mojo_curl.curl.types`, `curl_certinfo`, `CURLproxycode` and the `CURLPX_*`
+  constants. `curl_tlssessioninfo` can now be constructed and copied.
 
 ### Changed
 

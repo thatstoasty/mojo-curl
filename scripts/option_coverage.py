@@ -10,7 +10,8 @@ an `Easy` method names it, other than the generic `set_option`,
 
 It reports:
 - how many non-deprecated options and info codes are covered;
-- how many options are left out on purpose (`NOT_WRAPPED`), and with
+- how many options and info codes are left out on purpose (`NOT_WRAPPED`,
+  `NOT_WRAPPED_INFOS`), and with
   `--missing`, why;
 - with `--missing`, the ones that are not covered, grouped by option type;
 - options and info codes with no `Option` or `Info` constant at all;
@@ -64,6 +65,11 @@ NOT_WRAPPED = {
     "CURLOPT_ERRORBUFFER": "every handle sets it; its text is in `CurlError.detail`",
     "CURLOPT_STDERR": "`debug_function` receives the same output",
     "CURLOPT_PRIVATE": "only useful with the multi interface, which mojo-curl does not wrap yet",
+}
+# Info codes `Easy` deliberately has no method for, and why.
+NOT_WRAPPED_INFOS = {
+    "CURLINFO_FILETIME": "`file_time` reads CURLINFO_FILETIME_T",
+    "CURLINFO_PRIVATE": "only useful with the multi interface, like CURLOPT_PRIVATE",
 }
 
 
@@ -169,7 +175,12 @@ def main() -> int:
     missing_options = {
         k: v for k, v in sorted(current_options.items()) if k not in covered_options and k not in not_wrapped
     }
-    missing_infos = {k: v for k, v in sorted(current_infos.items()) if k not in covered_infos}
+    not_wrapped_infos = {
+        k: v for k, v in sorted(NOT_WRAPPED_INFOS.items()) if k in current_infos and k not in covered_infos
+    }
+    missing_infos = {
+        k: v for k, v in sorted(current_infos.items()) if k not in covered_infos and k not in not_wrapped_infos
+    }
 
     declared_c = set(re.findall(r"^comptime ((?:CURLOPT|CURLINFO)_\w+)\b", (PACKAGE / "curl" / "types.mojo").read_text(), re.M))
     deprecated = {k for k, v in {**options, **infos}.items() if v["deprecated"]}
@@ -191,7 +202,10 @@ def main() -> int:
         f"  options:    {len(current_options) - len(missing_options) - len(not_wrapped)}/{len(current_options)}"
         f" have an Easy method, {len(not_wrapped)} left out on purpose"
     )
-    print(f"  info codes: {len(current_infos) - len(missing_infos)}/{len(current_infos)} have an Easy method")
+    print(
+        f"  info codes: {len(current_infos) - len(missing_infos) - len(not_wrapped_infos)}/{len(current_infos)}"
+        f" have an Easy method, {len(not_wrapped_infos)} left out on purpose"
+    )
     print(f"  deprecated in curl.h, not counted: {len(options) - len(current_options)} options, "
           f"{len(infos) - len(current_infos)} info codes")
 
@@ -206,6 +220,9 @@ def main() -> int:
             print(f"\nOptions with no method, CURLOPTTYPE_{type_name} ({len(names)}):")
             for name in names:
                 print(f"  {name}")
+        print(f"\nInfo codes left out on purpose ({len(not_wrapped_infos)}):")
+        for name, why in not_wrapped_infos.items():
+            print(f"  {name}: {why}")
         print(f"\nInfo codes with no method ({len(missing_infos)}):")
         for name, v in missing_infos.items():
             print(f"  {name} ({v['type']})")
@@ -236,6 +253,7 @@ def main() -> int:
                     "libcurl": version.group(1) if version else None,
                     "missing_options": missing_options,
                     "not_wrapped_options": not_wrapped,
+                    "not_wrapped_infos": not_wrapped_infos,
                     "missing_infos": missing_infos,
                     "covered_options": {k: sorted(v) for k, v in sorted(covered_options.items())},
                     "covered_infos": {k: sorted(v) for k, v in sorted(covered_infos.items())},

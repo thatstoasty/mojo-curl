@@ -6,6 +6,7 @@ from mojo_curl.curl.types import (
     CURLOPTTYPE_FUNCTIONPOINT,
     CURLOPTTYPE_OFF_T,
     MutExternalPointer,
+    curl_certinfo,
     curl_chunk_bgn_callback,
     curl_chunk_end_callback,
     curl_closesocket_callback,
@@ -18,10 +19,12 @@ from mojo_curl.curl.types import (
     curl_read_callback,
     curl_resolver_start_callback,
     curl_seek_callback,
+    curl_socket_t,
     curl_sockopt_callback,
     curl_sshhostkeycallback,
     curl_sshkeycallback,
     curl_ssl_ctx_callback,
+    curl_tlssessioninfo,
     curl_trailer_callback,
     curl_write_callback,
     curl_xferinfo_callback,
@@ -34,7 +37,7 @@ from mojo_curl.info import Info
 from mojo_curl.list import CurlList
 from mojo_curl.mail import UploadFlag
 from mojo_curl.mime import Mime, MimeOption
-from mojo_curl.network import IpResolve, Netrc, ProxyType
+from mojo_curl.network import IpResolve, Netrc, ProxyError, ProxyType
 from mojo_curl.option import Option
 from mojo_curl.result import Result
 from mojo_curl.rtsp import RtspRequest
@@ -43,7 +46,7 @@ from mojo_curl.ssl import SSLVersion, UseSSL
 from mojo_curl.ssl_options import SSLOption
 from mojo_curl.url import Url
 from std.collections.string.string import CStringSpan
-from std.ffi import ErrNo, c_long
+from std.ffi import ErrNo, c_long, c_ulong
 from std.pathlib import Path
 
 
@@ -5240,6 +5243,545 @@ struct Easy(Movable):
             CurlError: If libcurl fails to read it.
         """
         return self.get_info_off_t(Info.SPEED_UPLOAD_T)
+
+    def effective_method(mut self) raises InfoError -> String:
+        """Get the request method of the last request, such as `GET` or `POST`.
+
+        After redirects it is the method of the final request, which may differ from the one set.
+
+        This corresponds to `CURLINFO_EFFECTIVE_METHOD`.
+
+        Returns:
+            The method.
+
+        Raises:
+            InfoError: If libcurl fails to read it. If libcurl has no value for it, such as before a transfer.
+        """
+        return self.get_info(Info.EFFECTIVE_METHOD)
+
+    def negotiated_http_version(mut self) raises CurlError -> HTTPVersion:
+        """Get the HTTP version used for the last connection.
+
+        Only `none`, `v1_0`, `v1_1`, `v2_0` and `v3` are returned: `v2_0` means HTTP/2, however it was negotiated.
+
+        This corresponds to `CURLINFO_HTTP_VERSION`.
+
+        Returns:
+            The version, or `HTTPVersion.none` if the transfer did not use HTTP.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return HTTPVersion.from_code(self.get_info_long(Info.HTTP_VERSION)).or_else(HTTPVersion.none)
+
+    def used_referer(mut self) raises InfoError -> String:
+        """Get the `Referer` header sent in the last request, set with `referer` or by `auto_referer`.
+
+        This corresponds to `CURLINFO_REFERER`.
+
+        Returns:
+            The referrer.
+
+        Raises:
+            InfoError: If libcurl fails to read it. If no `Referer` header was sent.
+        """
+        return self.get_info(Info.REFERER)
+
+    def retry_after(mut self) raises CurlError -> Int64:
+        """Get how long the server asked the client to wait before retrying, from its `Retry-After` header.
+
+        A date in the header is converted to the number of seconds from now.
+
+        This corresponds to `CURLINFO_RETRY_AFTER`.
+
+        Returns:
+            The number of seconds, or 0 if the response had no valid `Retry-After` header.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.RETRY_AFTER)
+
+    def num_connects(mut self) raises CurlError -> c_long:
+        """Get how many new connections the last transfer made, to follow redirects for example.
+
+        Connections reused from the cache are not counted.
+
+        This corresponds to `CURLINFO_NUM_CONNECTS`.
+
+        Returns:
+            The number of new connections.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_long(Info.NUM_CONNECTS)
+
+    def used_proxy(mut self) raises CurlError -> Bool:
+        """Get whether the last transfer went through a proxy.
+
+        This tells, for example, whether `no_proxy` made libcurl skip the configured proxy.
+
+        This corresponds to `CURLINFO_USED_PROXY`.
+
+        Returns:
+            True if a proxy was used.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_long(Info.USED_PROXY) != 0
+
+    def proxy_error(mut self) raises CurlError -> Optional[ProxyError]:
+        """Get the detailed reason a SOCKS proxy handshake failed.
+
+        Use it after a transfer fails with `Result.PROXY`.
+
+        This corresponds to `CURLINFO_PROXY_ERROR`.
+
+        Returns:
+            The reason, `ProxyError.ok` if there was no proxy error, or `None` for a code this version of mojo_curl does not know.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return ProxyError.from_code(self.get_info_long(Info.PROXY_ERROR))
+
+    def conn_id(mut self) raises CurlError -> Int64:
+        """Get the ID of the connection the last transfer used.
+
+        Transfers that reuse a connection report the same ID.
+
+        This corresponds to `CURLINFO_CONN_ID`.
+
+        Returns:
+            The connection ID, or -1 if there is none.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.CONN_ID)
+
+    def xfer_id(mut self) raises CurlError -> Int64:
+        """Get the ID libcurl gave this transfer, unique within the process.
+
+        This corresponds to `CURLINFO_XFER_ID`.
+
+        Returns:
+            The transfer ID, or -1 if there is none.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.XFER_ID)
+
+    def bytes_delivered(mut self) raises CurlError -> Int64:
+        """Get the number of body bytes passed to the write callback.
+
+        Unlike `bytes_downloaded`, this counts the bytes after decompression (see `accept_encoding`).
+
+        This corresponds to `CURLINFO_SIZE_DELIVERED`.
+
+        Returns:
+            The number of bytes.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.SIZE_DELIVERED)
+
+    def http_auth_available(mut self) raises CurlError -> Auth:
+        """Get the authentication methods the server offered in its last response.
+
+        This corresponds to `CURLINFO_HTTPAUTH_AVAIL`.
+
+        Returns:
+            The methods.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return Auth(c_ulong(self.get_info_long(Info.HTTP_AUTH_AVAIL)))
+
+    def http_auth_used(mut self) raises CurlError -> Auth:
+        """Get the authentication method used for the last request to the server.
+
+        This corresponds to `CURLINFO_HTTPAUTH_USED`.
+
+        Returns:
+            The method, or `Auth.NONE`.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return Auth(c_ulong(self.get_info_long(Info.HTTP_AUTH_USED)))
+
+    def proxy_auth_available(mut self) raises CurlError -> Auth:
+        """Get the authentication methods the proxy offered in its last response.
+
+        This corresponds to `CURLINFO_PROXYAUTH_AVAIL`.
+
+        Returns:
+            The methods.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return Auth(c_ulong(self.get_info_long(Info.PROXY_AUTH_AVAIL)))
+
+    def proxy_auth_used(mut self) raises CurlError -> Auth:
+        """Get the authentication method used for the last request to the proxy.
+
+        This corresponds to `CURLINFO_PROXYAUTH_USED`.
+
+        Returns:
+            The method, or `Auth.NONE`.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return Auth(c_ulong(self.get_info_long(Info.PROXY_AUTH_USED)))
+
+    def ssl_verify_result(mut self) raises CurlError -> c_long:
+        """Get the result of verifying the server's certificate.
+
+        The value comes from the TLS backend; for OpenSSL, 0 means success.
+
+        This corresponds to `CURLINFO_SSL_VERIFYRESULT`.
+
+        Returns:
+            The backend's verification result.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_long(Info.SSL_VERIFY_RESULT)
+
+    def proxy_ssl_verify_result(mut self) raises CurlError -> c_long:
+        """Get the result of verifying an HTTPS proxy's certificate.
+
+        The value comes from the TLS backend; for OpenSSL, 0 means success.
+
+        This corresponds to `CURLINFO_PROXY_SSL_VERIFYRESULT`.
+
+        Returns:
+            The backend's verification result.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_long(Info.PROXY_SSL_VERIFY_RESULT)
+
+    def ssl_engines(mut self) raises CurlError -> CurlList:
+        """Get the OpenSSL crypto engines available, for `ssl_engine`.
+
+        Other TLS backends return an empty list.
+
+        This corresponds to `CURLINFO_SSL_ENGINES`.
+
+        Returns:
+            The engine names. The caller owns the list.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_curl_slist(Info.SSL_ENGINES)
+
+    def ca_info_default(mut self) raises InfoError -> String:
+        """Get the CA certificate bundle libcurl uses when `ca_info` is not set.
+
+        This corresponds to `CURLINFO_CAINFO`.
+
+        Returns:
+            The path.
+
+        Raises:
+            InfoError: If libcurl fails to read it. If libcurl was built without a default bundle.
+        """
+        return self.get_info(Info.CA_INFO)
+
+    def ca_path_default(mut self) raises InfoError -> String:
+        """Get the CA certificate directory libcurl uses when `ca_path` is not set.
+
+        This corresponds to `CURLINFO_CAPATH`.
+
+        Returns:
+            The path.
+
+        Raises:
+            InfoError: If libcurl fails to read it. If libcurl was built without a default directory.
+        """
+        return self.get_info(Info.CA_PATH)
+
+    def certificate_info(mut self) raises InfoError -> List[List[String]]:
+        """Get the server's certificate chain, collected when `cert_info` is enabled before the transfer.
+
+        Each certificate is a list of `name:content` lines, such as `Subject:CN=example.com`. Only the OpenSSL, GnuTLS, Schannel, Secure Transport and wolfSSL backends collect it.
+
+        This corresponds to `CURLINFO_CERTINFO`.
+
+        Returns:
+            One list of lines for each certificate, starting with the server's own.
+
+        Raises:
+            InfoError: If libcurl fails to read it, or has no value for it.
+        """
+        var ptr = self.get_info_ptr(Info.CERTINFO)
+        var chain = List[List[String]]()
+        var certinfo = ptr.unsafe_bitcast[curl_certinfo]()
+        for i in range(Int(certinfo[].num_of_certs)):
+            var lines = List[String]()
+            var node = Optional(certinfo[].certinfo.unsafe_offset(i)[])
+            while case .some(entry) = node:
+                lines.append(String(unsafe_from_utf8_ptr=entry[].data))
+                node = entry[].next
+            chain.append(lines^)
+        return chain^
+
+    def unsafe_tls_session_info(mut self) raises InfoError -> curl_tlssessioninfo:
+        """Get the TLS backend and its session object for the handle's connection, such as an OpenSSL `SSL *`.
+
+        The pointer is the backend's own and is only valid while libcurl keeps the connection, so it is unsafe: use it only from a callback during a transfer, or right after one, and do not free it.
+
+        This corresponds to `CURLINFO_TLS_SSL_PTR`.
+
+        Returns:
+            The backend (`CURLSSLBACKEND_*`) and its session pointer.
+
+        Raises:
+            InfoError: If libcurl fails to read it, or has no value for it.
+        """
+        var ptr = self.get_info_ptr(Info.TLS_SSL_PTR)
+        var session = ptr.unsafe_bitcast[curl_tlssessioninfo]()
+        return curl_tlssessioninfo(session[].backend, session[].internals)
+
+    def total_time_us(mut self) raises CurlError -> Int64:
+        """Get the total time of the last transfer, in microseconds.
+
+        `total_time` returns the same time in seconds, as a `Float64`.
+
+        This corresponds to `CURLINFO_TOTAL_TIME_T`.
+
+        Returns:
+            The time in microseconds.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.TOTAL_TIME_T)
+
+    def name_lookup_time_us(mut self) raises CurlError -> Int64:
+        """Get the time from the start until the name lookup finished, in microseconds.
+
+        `name_lookup_time` returns the same time in seconds, as a `Float64`.
+
+        This corresponds to `CURLINFO_NAMELOOKUP_TIME_T`.
+
+        Returns:
+            The time in microseconds.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.NAMELOOKUP_TIME_T)
+
+    def connect_time_us(mut self) raises CurlError -> Int64:
+        """Get the time from the start until the connection to the server or proxy was made, in microseconds.
+
+        `connect_time` returns the same time in seconds, as a `Float64`.
+
+        This corresponds to `CURLINFO_CONNECT_TIME_T`.
+
+        Returns:
+            The time in microseconds.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.CONNECT_TIME_T)
+
+    def app_connect_time_us(mut self) raises CurlError -> Int64:
+        """Get the time from the start until the TLS or other protocol handshake finished, in microseconds.
+
+        `app_connect_time` returns the same time in seconds, as a `Float64`.
+
+        This corresponds to `CURLINFO_APPCONNECT_TIME_T`.
+
+        Returns:
+            The time in microseconds.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.APP_CONNECT_TIME_T)
+
+    def pre_transfer_time_us(mut self) raises CurlError -> Int64:
+        """Get the time from the start until the transfer was about to begin, in microseconds.
+
+        `pre_transfer_time` returns the same time in seconds, as a `Float64`.
+
+        This corresponds to `CURLINFO_PRETRANSFER_TIME_T`.
+
+        Returns:
+            The time in microseconds.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.PRETRANSFER_TIME_T)
+
+    def post_transfer_time_us(mut self) raises CurlError -> Int64:
+        """Get the time from the start until the last byte of the request was sent, in microseconds.
+
+        This corresponds to `CURLINFO_POSTTRANSFER_TIME_T`.
+
+        Returns:
+            The time in microseconds.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.POST_TRANSFER_TIME_T)
+
+    def start_transfer_time_us(mut self) raises CurlError -> Int64:
+        """Get the time from the start until the first byte of the response was received, in microseconds.
+
+        `start_transfer_time` returns the same time in seconds, as a `Float64`.
+
+        This corresponds to `CURLINFO_STARTTRANSFER_TIME_T`.
+
+        Returns:
+            The time in microseconds.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.STARTTRANSFER_TIME_T)
+
+    def redirect_time_us(mut self) raises CurlError -> Int64:
+        """Get the time all redirect steps took before the final transfer began, in microseconds.
+
+        `redirect_time` returns the same time in seconds, as a `Float64`.
+
+        This corresponds to `CURLINFO_REDIRECT_TIME_T`.
+
+        Returns:
+            The time in microseconds.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.REDIRECT_TIME_T)
+
+    def queue_time_us(mut self) raises CurlError -> Int64:
+        """Get the time the transfer waited in a queue before it started, which only happens with the multi interface, in microseconds.
+
+        This corresponds to `CURLINFO_QUEUE_TIME_T`.
+
+        Returns:
+            The time in microseconds.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.QUEUE_TIME_T)
+
+    def early_data_sent(mut self) raises CurlError -> Int64:
+        """Get the number of bytes sent as TLS 1.3 early data, before the handshake finished.
+
+        libcurl only sends early data when `ssl_options` includes `SSLOption.EARLY_DATA`.
+
+        This corresponds to `CURLINFO_EARLYDATA_SENT_T`.
+
+        Returns:
+            The number of bytes; a negative number means the server rejected them.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.EARLY_DATA_SENT_T)
+
+    def active_socket(mut self) raises CurlError -> curl_socket_t:
+        """Get the socket of the handle's connection, for example to use with `send` and `recv` after `connect_only`.
+
+        This corresponds to `CURLINFO_ACTIVESOCKET`.
+
+        Returns:
+            The socket, or `CURL_SOCKET_BAD` (-1) if there is none.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.inner.get_info_socket(Info.ACTIVE_SOCKET)
+
+    def ftp_entry_path(mut self) raises InfoError -> String:
+        """Get the directory the FTP server put the client in after logging in.
+
+        For SFTP it is the home directory.
+
+        This corresponds to `CURLINFO_FTP_ENTRY_PATH`.
+
+        Returns:
+            The path.
+
+        Raises:
+            InfoError: If libcurl fails to read it. If libcurl has not logged in, or the server did not say.
+        """
+        return self.get_info(Info.FTP_ENTRY_PATH)
+
+    def received_rtsp_session_id(mut self) raises InfoError -> String:
+        """Get the RTSP session ID the server sent, which libcurl sends back in later requests.
+
+        This corresponds to `CURLINFO_RTSP_SESSION_ID`.
+
+        Returns:
+            The session ID.
+
+        Raises:
+            InfoError: If libcurl fails to read it. If the server has not sent one.
+        """
+        return self.get_info(Info.RTSP_SESSION_ID)
+
+    def next_rtsp_client_cseq(mut self) raises CurlError -> c_long:
+        """Get the `CSeq` number libcurl will send in its next RTSP request.
+
+        This corresponds to `CURLINFO_RTSP_CLIENT_CSEQ`.
+
+        Returns:
+            The sequence number.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_long(Info.RTSP_CLIENT_CSEQ)
+
+    def next_rtsp_server_cseq(mut self) raises CurlError -> c_long:
+        """Get the `CSeq` number libcurl expects in the next request from the RTSP server.
+
+        This corresponds to `CURLINFO_RTSP_SERVER_CSEQ`.
+
+        Returns:
+            The sequence number.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_long(Info.RTSP_SERVER_CSEQ)
+
+    def received_rtsp_cseq(mut self) raises CurlError -> c_long:
+        """Get the `CSeq` number of the last RTSP response.
+
+        libcurl checks it matches the request, and fails with `Result.RTSP_CSEQ_ERROR` if not.
+
+        This corresponds to `CURLINFO_RTSP_CSEQ_RECV`.
+
+        Returns:
+            The sequence number.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_long(Info.RTSP_CSEQ_RECV)
 
     def pipe_wait[origin: MutOrigin, //](ref[origin] self, *, wait: Bool = True) raises CurlError -> ref[origin] Self:
         """Wait for pipelining/multiplexing.

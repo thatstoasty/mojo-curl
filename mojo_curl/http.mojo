@@ -55,6 +55,30 @@ enum HTTPVersion(Equatable, ImplicitlyCopyable, Writable):
     case v3_only
     """Use HTTP/3 only, failing if the server does not support it."""
 
+    @staticmethod
+    def from_code(code: c_long) -> Optional[Self]:
+        """Converts a `CURL_HTTP_VERSION_*` value, such as the one `CURLINFO_HTTP_VERSION` returns.
+
+        Args:
+            code: The value.
+
+        Returns:
+            The matching case, or `None` for a value this version of mojo_curl does not know.
+        """
+        for version in [
+            Self.none,
+            Self.v1_0,
+            Self.v1_1,
+            Self.v2_0,
+            Self.v2_tls,
+            Self.v2_prior_knowledge,
+            Self.v3,
+            Self.v3_only,
+        ]:
+            if version.code() == code:
+                return version
+        return None
+
     def code(self) -> c_long:
         """Returns the raw `CURL_HTTP_VERSION_*` value.
 

@@ -1579,7 +1579,8 @@ comptime CURLSSLBACKEND_DARWINSSL: curl_sslbackend = 9
 """Darwin SSL backend."""
 
 
-struct curl_tlssessioninfo:
+@fieldwise_init
+struct curl_tlssessioninfo(Copyable):
     """Structure to hold TLS session information for a connection."""
 
     var backend: curl_sslbackend
@@ -1792,6 +1793,77 @@ comptime CURL_LOCK_DATA_PSL: curl_lock_data = 6
 """Public suffix list data lock."""
 comptime CURL_LOCK_DATA_HSTS: curl_lock_data = 7
 """HSTS cache data lock."""
+
+comptime CURLproxycode = c_int
+"""Enumeration of the details of a proxy failure, from `CURLINFO_PROXY_ERROR`."""
+comptime CURLPX_OK: CURLproxycode = 0
+"""No proxy error."""
+comptime CURLPX_BAD_ADDRESS_TYPE: CURLproxycode = 1
+"""The SOCKS proxy sent an address type libcurl does not know."""
+comptime CURLPX_BAD_VERSION: CURLproxycode = 2
+"""The SOCKS proxy replied with the wrong protocol version."""
+comptime CURLPX_CLOSED: CURLproxycode = 3
+"""The proxy closed the connection."""
+comptime CURLPX_GSSAPI: CURLproxycode = 4
+"""GSS-API authentication with the SOCKS proxy failed."""
+comptime CURLPX_GSSAPI_PERMSG: CURLproxycode = 5
+"""GSS-API per-message protection with the SOCKS proxy failed."""
+comptime CURLPX_GSSAPI_PROTECTION: CURLproxycode = 6
+"""GSS-API protection level negotiation with the SOCKS proxy failed."""
+comptime CURLPX_IDENTD: CURLproxycode = 7
+"""The SOCKS4 proxy could not reach the client's identd."""
+comptime CURLPX_IDENTD_DIFFER: CURLproxycode = 8
+"""The SOCKS4 proxy's identd check returned a different user."""
+comptime CURLPX_LONG_HOSTNAME: CURLproxycode = 9
+"""The host name is too long for the SOCKS protocol."""
+comptime CURLPX_LONG_PASSWD: CURLproxycode = 10
+"""The password is too long for the SOCKS protocol."""
+comptime CURLPX_LONG_USER: CURLproxycode = 11
+"""The user name is too long for the SOCKS protocol."""
+comptime CURLPX_NO_AUTH: CURLproxycode = 12
+"""The SOCKS proxy accepts none of the offered authentication methods."""
+comptime CURLPX_RECV_ADDRESS: CURLproxycode = 13
+"""Receiving the address from the SOCKS proxy failed."""
+comptime CURLPX_RECV_AUTH: CURLproxycode = 14
+"""Receiving the authentication reply from the SOCKS proxy failed."""
+comptime CURLPX_RECV_CONNECT: CURLproxycode = 15
+"""Receiving the connect reply from the SOCKS proxy failed."""
+comptime CURLPX_RECV_REQACK: CURLproxycode = 16
+"""Receiving the request acknowledgement from the SOCKS proxy failed."""
+comptime CURLPX_REPLY_ADDRESS_TYPE_NOT_SUPPORTED: CURLproxycode = 17
+"""The SOCKS5 proxy does not support the address type."""
+comptime CURLPX_REPLY_COMMAND_NOT_SUPPORTED: CURLproxycode = 18
+"""The SOCKS5 proxy does not support the command."""
+comptime CURLPX_REPLY_CONNECTION_REFUSED: CURLproxycode = 19
+"""The SOCKS5 proxy reports the target refused the connection."""
+comptime CURLPX_REPLY_GENERAL_SERVER_FAILURE: CURLproxycode = 20
+"""The SOCKS5 proxy reports a general server failure."""
+comptime CURLPX_REPLY_HOST_UNREACHABLE: CURLproxycode = 21
+"""The SOCKS5 proxy reports the host is unreachable."""
+comptime CURLPX_REPLY_NETWORK_UNREACHABLE: CURLproxycode = 22
+"""The SOCKS5 proxy reports the network is unreachable."""
+comptime CURLPX_REPLY_NOT_ALLOWED: CURLproxycode = 23
+"""The SOCKS5 proxy's rules do not allow the connection."""
+comptime CURLPX_REPLY_TTL_EXPIRED: CURLproxycode = 24
+"""The SOCKS5 proxy reports the TTL expired."""
+comptime CURLPX_REPLY_UNASSIGNED: CURLproxycode = 25
+"""The SOCKS5 proxy replied with an unassigned error code."""
+comptime CURLPX_REQUEST_FAILED: CURLproxycode = 26
+"""The SOCKS4 proxy rejected or failed the request."""
+comptime CURLPX_RESOLVE_HOST: CURLproxycode = 27
+"""The host name could not be resolved for the SOCKS proxy."""
+comptime CURLPX_SEND_AUTH: CURLproxycode = 28
+"""Sending authentication to the SOCKS proxy failed."""
+comptime CURLPX_SEND_CONNECT: CURLproxycode = 29
+"""Sending the connect request to the SOCKS proxy failed."""
+comptime CURLPX_SEND_REQUEST: CURLproxycode = 30
+"""Sending the request to the SOCKS proxy failed."""
+comptime CURLPX_UNKNOWN_FAIL: CURLproxycode = 31
+"""The SOCKS proxy failed for an unknown reason."""
+comptime CURLPX_UNKNOWN_MODE: CURLproxycode = 32
+"""The proxy mode is unknown."""
+comptime CURLPX_USER_REJECTED: CURLproxycode = 33
+"""The SOCKS proxy rejected the user name or password."""
 
 comptime curl_lock_access = c_int
 """Enumeration of lock access types."""
@@ -2301,3 +2373,12 @@ struct curl_header:
     """Origin of the header."""
     var anchor: MutExternalPointer[NoneType]
     """Pointer to the anchor."""
+
+
+struct curl_certinfo:
+    """The certificate chain from `CURLINFO_CERTINFO`."""
+
+    var num_of_certs: c_int
+    """The number of certificates."""
+    var certinfo: MutExternalPointer[MutExternalPointer[curl_slist]]
+    """For each certificate, a list of `name:content` lines, such as `Subject:...`."""

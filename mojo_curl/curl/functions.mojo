@@ -218,6 +218,20 @@ def curl_easy_getinfo(easy: MutPointer[NoneType, _], info: CURLINFO, parameter: 
     return _call_variadic(curl()._curl_easy_getinfo, easy, info, parameter)
 
 
+def curl_easy_getinfo(easy: MutPointer[NoneType, _], info: CURLINFO, parameter: MutPointer[c_int, _]) -> CURLcode:
+    """Get socket info (`CURLINFO_SOCKET`) from a curl easy handle by calling libcurl directly.
+
+    Args:
+        easy: The curl easy handle.
+        info: The info to get.
+        parameter: Pointer to store the retrieved `curl_socket_t`.
+
+    Returns:
+        CURLcode result code.
+    """
+    return _call_variadic(curl()._curl_easy_getinfo, easy, info, parameter)
+
+
 def curl_easy_getinfo(easy: MutPointer[NoneType, _], info: CURLINFO, parameter: MutPointer[c_double, _]) -> CURLcode:
     """Get float info from a curl easy handle by calling libcurl directly.
 
