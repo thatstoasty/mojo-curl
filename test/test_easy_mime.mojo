@@ -31,6 +31,20 @@ def _perform(mut easy: Easy) raises:
         retries += 1
 
 
+def _assert_field(text: String, name: String, value: String) raises:
+    """Assert that httpbin's response reports the form field or file `name` with `value`.
+
+    httpbin.org returns the value as a string, and go-httpbin as an array of one string.
+    """
+    var key = String('"', name, '":')
+    var quoted = String('"', value, '"')
+    var after_key = text.split(key)
+    for i in range(1, len(after_key)):
+        if after_key[i].lstrip(" \n[").startswith(quoted):
+            return
+    raise Error(t"expected {key} {quoted} in {text}")
+
+
 def test_mime_post_sends_fields_and_files() raises -> None:
     var body = List[UInt8]()
     var easy = Easy()
@@ -46,8 +60,8 @@ def test_mime_post_sends_fields_and_files() raises -> None:
     _perform(easy)
     assert_equal(easy.response_code(), 200)
     var text = String(unsafe_from_utf8=body)
-    assert_true('"greeting": "hello"' in text, text)
-    assert_true('"upload": "file contents"' in text, text)
+    _assert_field(text, "greeting", "hello")
+    _assert_field(text, "upload", "file contents")
     assert_true("multipart/form-data" in text, text)
 
 
@@ -65,7 +79,7 @@ def test_mime_part_bytes_and_headers() raises -> None:
     )
     _perform(easy)
     assert_equal(easy.response_code(), 200)
-    assert_true('"raw": "abc"' in String(unsafe_from_utf8=body))
+    _assert_field(String(unsafe_from_utf8=body), "raw", "abc")
 
 
 def test_mime_file_data_reads_file() raises -> None:
@@ -87,7 +101,7 @@ def test_mime_file_data_reads_file() raises -> None:
     assert_equal(easy.response_code(), 200)
     var text = String(unsafe_from_utf8=body)
     # A part with a file name is reported under "files".
-    assert_true('"doc": "from a file"' in text, text)
+    _assert_field(text, "doc", "from a file")
 
 
 def test_mime_file_data_missing_file_raises() raises -> None:
@@ -132,7 +146,7 @@ def test_mime_base64_encoder_encodes_data() raises -> None:
     assert_equal(easy.response_code(), 200)
     var text = String(unsafe_from_utf8=body)
     # httpbin does not decode the transfer encoding, so it echoes the base64 text.
-    assert_true('"greeting": "aGVsbG8="' in text, text)
+    _assert_field(text, "greeting", "aGVsbG8=")
 
 
 def test_mime_encoding_writes_header_name() raises -> None:
