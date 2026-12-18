@@ -69,7 +69,7 @@ def test_starttransfer_time_is_nonnegative() raises -> None:
 def test_appconnect_time_positive_for_tls() raises -> None:
     # TLS handshake time must be > 0 for any HTTPS connection
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
+    easy.url("https://httpbin.org/get")
     easy.perform()
     assert_true(easy.appconnect_time() > 0.0)
 

@@ -113,11 +113,13 @@ def test_primary_ip_is_set() raises -> None:
     assert_true(ip.byte_length() > 0)
 
 
-def test_primary_port_is_443() raises -> None:
+def test_primary_port() raises -> None:
     var easy = Easy()
     easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
-    assert_equal(easy.primary_port(), 443)
+
+    comptime port = 443 if TEST_ENDPOINT == "https://httpbin.org" else 8080
+    assert_equal(Int(easy.primary_port()), port)
 
 
 def main() raises -> None:

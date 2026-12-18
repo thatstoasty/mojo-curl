@@ -28,8 +28,9 @@ def test_response_headers_has_content_type() raises -> None:
     easy.url(TEST_ENDPOINT + "/json")
     easy.perform()
     var hdrs = easy.headers()
-    assert_true("content-type" in hdrs)
-    assert_true("json" in hdrs["content-type"])
+    var lower_headers = {pair.key.lower() : pair.value for pair in hdrs.items()}
+    assert_true("content-type" in lower_headers, "content-type header not in headers")
+    assert_true("json" in lower_headers["content-type"], "content-type header was not json")
 
 
 def test_show_header_returns_ok() raises -> None:
@@ -62,8 +63,9 @@ def test_headers_after_redirect_are_from_final_response() raises -> None:
     easy.follow_location()
     easy.perform()
     var hdrs = easy.headers()
-    assert_false("location" in hdrs)
-    assert_true("json" in hdrs["content-type"])
+    var lower_headers = {pair.key.lower() : pair.value for pair in hdrs.items()}
+    assert_false("location" in lower_headers)
+    assert_true("json" in lower_headers["content-type"])
 
 
 def test_redirect_count_after_follow() raises -> None:

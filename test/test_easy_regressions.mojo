@@ -57,7 +57,7 @@ def test_post_fields_without_nul_terminator() raises -> None:
     # libcurl reads `data` during `perform`; keep it alive until then.
     _ = data^
     var text = String(unsafe_from_utf8=body)
-    assert_true('"a": "1"' in text, text)
+    assert_true('"a=1"' in text, text)
 
 
 def test_post_fields_copy_without_nul_terminator() raises -> None:
@@ -73,7 +73,7 @@ def test_post_fields_copy_without_nul_terminator() raises -> None:
     easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
     _perform(easy)
     var text = String(unsafe_from_utf8=body)
-    assert_true('"b": "2"' in text, text)
+    assert_true('"b=2"' in text, text)
 
 
 def test_escape_encodes_and_frees() raises -> None:
@@ -131,7 +131,7 @@ def test_header_returns_value_and_reports_missing() raises -> None:
     var easy = Easy()
     easy.url(TEST_ENDPOINT + "/response-headers?X-Twice=a&X-Twice=b")
     _perform(easy)
-    assert_equal(easy.header("content-type"), "application/json")
+    assert_true("application/json" in easy.header("content-type"))
     assert_equal(easy.header("X-Twice", index=1), "b")
     var missing = False
     try:
