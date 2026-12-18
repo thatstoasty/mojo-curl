@@ -38,8 +38,10 @@ from mojo_curl.network import IpResolve, Netrc, ProxyType
 from mojo_curl.option import Option
 from mojo_curl.result import Result
 from mojo_curl.rtsp import RtspRequest
+from mojo_curl.share import Share
 from mojo_curl.ssl import SSLVersion, UseSSL
 from mojo_curl.ssl_options import SSLOption
+from mojo_curl.url import Url
 from std.collections.string.string import CStringSpan
 from std.ffi import ErrNo, c_long
 from std.pathlib import Path
@@ -188,6 +190,10 @@ struct Easy(Movable):
     """The lists passed to list options. libcurl reads them during every transfer, so the handle owns them."""
     var _mime: Mime
     """The body passed to `mime_post`. libcurl reads it during every transfer, so the handle owns it."""
+    var _share: Optional[Share]
+    """The share passed to `share`. libcurl uses it until the handle is closed, so the handle keeps it alive."""
+    var _url: Optional[Url]
+    """The URL passed to `curlu`. libcurl reads it during every transfer, so the handle owns it."""
 
     def __init__(out self) raises EasyInitError:
         """Initialize an Easy handle for performing HTTP requests.
@@ -198,6 +204,8 @@ struct Easy(Movable):
         self.inner = InnerEasy()
         self._lists = _OwnedLists()
         self._mime = Mime()
+        self._share = None
+        self._url = None
 
     def __deinit__(deinit self):
         """Destructor to ensure resources are cleaned up."""
@@ -205,10 +213,12 @@ struct Easy(Movable):
 
     def close(deinit self):
         """Explicitly clean up the easy handle, and the lists it owns."""
-        # Free the handle first: libcurl may use the lists until it is gone.
+        # Free the handle first: libcurl may use the lists, the share and the URL until it is gone.
         self.inner^.close()
         self._lists^.free()
         self._mime^.free()
+        _ = self._share^
+        _ = self._url^
 
     def _set_list[
         origin: MutOrigin, //, option: Option
@@ -446,9 +456,12 @@ struct Easy(Movable):
         """Perform a blocking file transfer.
 
         Raises:
-            CurlError: If the transfer fails.
+            CurlError: If the transfer fails. Its `detail` holds libcurl's detailed message,
+                such as which host could not be resolved.
         """
-        self.inner.perform().raise_if_error()
+        var result = self.inner.perform()
+        if result != Result.OK:
+            raise CurlError(result, self.inner.error_detail())
 
     def upkeep(mut self) raises CurlError:
         """Send keep-alive messages on this handle's idle connections, if any are due.
@@ -462,19 +475,22 @@ struct Easy(Movable):
         Raises:
             CurlError: If sending a keep-alive message fails.
         """
-        self.inner.upkeep().raise_if_error()
+        var result = self.inner.upkeep()
+        if result != Result.OK:
+            raise CurlError(result, self.inner.error_detail())
 
     def reset(mut self):
         """Reset all options of this handle to their default value.
 
         This also frees the lists given to list options such as `http_headers`,
-        and the body given to `mime_post`.
+        and the body given to `mime_post`. A share given to `share` stays in use.
         """
         self.inner.reset()
         self._lists^.free()
         self._lists = _OwnedLists()
         self._mime^.free()
         self._mime = Mime()
+        self._url = None
 
     def describe_error(self, code: Result) -> String:
         """Return string describing error code.
@@ -492,9 +508,8 @@ struct Easy(Movable):
         """Configures this handle to have verbose output to help debug protocol
         information.
 
-        By default output goes to stderr, but the `stderr` function on this type
-        can configure that. You can also use the `debug_function` method to get
-        all protocol data sent and received.
+        The output goes to stderr. To receive it instead, along with all protocol
+        data sent and received, set `debug_function`.
 
         By default, this option is `false`.
 
@@ -646,11 +661,6 @@ struct Easy(Movable):
         """
         return self.set_option(Option.WILDCARD_MATCH, _c_long_bool(enable))
 
-    # =========================================================================
-    # Error options
-
-    # TODO: error buffer and stderr
-
     def chunk_begin_function[
         origin: MutOrigin, //
     ](ref[origin] self, callback: curl_chunk_bgn_callback) raises CurlError -> ref[origin] Self:
@@ -800,6 +810,51 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self.set_option(Option.URL, url.as_c_string_span())
+
+    def curlu[origin: MutOrigin, //](ref[origin] self, var url: Url) raises CurlError -> ref[origin] Self:
+        """Set the URL to transfer from a parsed `Url`, instead of a string.
+
+        When both are set, this takes precedence over `url()`. The handle keeps `url`, so
+        changing it means calling this again.
+
+        This corresponds to `CURLOPT_CURLU`.
+
+        Args:
+            url: The URL to transfer.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        var ptr = url.unsafe_ptr()
+        _ = self.set_option(Option.CURLU, Optional(ptr))
+        # libcurl now points at `url`, so the previous one can be freed.
+        self._url = url^
+        return self
+
+    def share[origin: MutOrigin, //](ref[origin] self, share: Share) raises CurlError -> ref[origin] Self:
+        """Share data such as cookies, the DNS cache or TLS sessions with other handles that use `share`.
+
+        The handle keeps a reference to `share` until it is closed, or given another share.
+
+        This corresponds to `CURLOPT_SHARE`.
+
+        Args:
+            share: The share to use. Choose what it shares with `Share.share()` first.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        var ptr = share.unsafe_ptr()
+        _ = self.set_option(Option.SHARE, Optional(ptr))
+        # libcurl now points at `share`, so the previous one can be released.
+        self._share = share.copy()
+        return self
 
     def port[origin: MutOrigin, //](ref[origin] self, port: Int) raises CurlError -> ref[origin] Self:
         """Configures the port number to connect to, instead of the one specified

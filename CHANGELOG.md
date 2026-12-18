@@ -97,6 +97,22 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
     `httpsig_key_id` and `httpsig_headers`.
 - `FtpCreateDirs` and `HttpSigAlgorithm` enums, and in `mojo_curl.curl.types`
   the `CURLFTP_CREATE_DIR*` and `CURLHTTPSIG_*` constants they use.
+- `CurlError.detail`, libcurl's detailed message for a failed transfer, such as
+  which host could not be resolved. Every `Easy` handle now gives libcurl an
+  error buffer (`CURLOPT_ERRORBUFFER`), and `perform` and `upkeep` put its text
+  in the error they raise, which also appears when the error is printed.
+- `Share`, with `ShareData` and `ShareError`, to share cookies, the DNS cache,
+  TLS sessions, connections, the public suffix list or the HSTS cache between
+  handles, and `Easy.share` to use one. Copies of a `Share` refer to the same
+  libcurl share handle, and each handle using it keeps it alive.
+- `Url`, with `UrlPart`, `UrlFlag` and `UrlError`, over libcurl's URL API: parse
+  a URL, get, set and clear its parts, and resolve relative URLs. `Easy.curlu`
+  transfers a `Url` instead of the string given to `Easy.url`.
+- In `mojo_curl.curl`, bindings for `curl_share_init`, `curl_share_setopt`,
+  `curl_share_cleanup`, `curl_share_strerror`, `curl_url`, `curl_url_cleanup`,
+  `curl_url_dup`, `curl_url_get`, `curl_url_set` and `curl_url_strerror`, and the
+  `CURLU`, `CURLUcode`, `CURLUPart`, `CURLUE_*`, `CURLUPART_*`, `CURLU_*`,
+  `CURL_LOCK_DATA_PSL` and `CURL_LOCK_DATA_HSTS` declarations.
 
 ### Changed
 

@@ -10,7 +10,9 @@ an `Easy` method names it, other than the generic `set_option`,
 
 It reports:
 - how many non-deprecated options and info codes are covered;
-- with `--missing`, the ones that are not, grouped by option type;
+- how many options are left out on purpose (`NOT_WRAPPED`), and with
+  `--missing`, why;
+- with `--missing`, the ones that are not covered, grouped by option type;
 - options and info codes with no `Option` or `Info` constant at all;
 - deprecated options and info codes mojo-curl still declares, in
   `mojo_curl/curl/types.mojo`, `Option` or `Info`, which should not happen;
@@ -47,6 +49,21 @@ GENERIC_METHODS = {
     "get_info_float",
     "get_info_ptr",
     "get_info_curl_slist",
+}
+
+# Options `Easy` deliberately has no method for, and why. They are not counted as missing.
+NOT_WRAPPED = {
+    "CURLOPT_CONNECTTIMEOUT": "`connect_timeout` sets CURLOPT_CONNECTTIMEOUT_MS",
+    "CURLOPT_TIMEOUT": "`timeout` sets CURLOPT_TIMEOUT_MS",
+    "CURLOPT_INFILESIZE": "`read_file_size` sets CURLOPT_INFILESIZE_LARGE",
+    "CURLOPT_MAXFILESIZE": "`max_file_size` sets CURLOPT_MAXFILESIZE_LARGE",
+    "CURLOPT_RESUME_FROM": "`resume_from` sets CURLOPT_RESUME_FROM_LARGE",
+    "CURLOPT_TIMEVALUE": "`time_value` sets CURLOPT_TIMEVALUE_LARGE",
+    "CURLOPT_USERPWD": "`username` and `password` set the same thing",
+    "CURLOPT_PROXYUSERPWD": "`proxy_username` and `proxy_password` set the same thing",
+    "CURLOPT_ERRORBUFFER": "every handle sets it; its text is in `CurlError.detail`",
+    "CURLOPT_STDERR": "`debug_function` receives the same output",
+    "CURLOPT_PRIVATE": "only useful with the multi interface, which mojo-curl does not wrap yet",
 }
 
 
@@ -148,7 +165,10 @@ def main() -> int:
 
     current_options = {k: v for k, v in options.items() if not v["deprecated"]}
     current_infos = {k: v for k, v in infos.items() if not v["deprecated"]}
-    missing_options = {k: v for k, v in sorted(current_options.items()) if k not in covered_options}
+    not_wrapped = {k: v for k, v in sorted(NOT_WRAPPED.items()) if k in current_options and k not in covered_options}
+    missing_options = {
+        k: v for k, v in sorted(current_options.items()) if k not in covered_options and k not in not_wrapped
+    }
     missing_infos = {k: v for k, v in sorted(current_infos.items()) if k not in covered_infos}
 
     declared_c = set(re.findall(r"^comptime ((?:CURLOPT|CURLINFO)_\w+)\b", (PACKAGE / "curl" / "types.mojo").read_text(), re.M))
@@ -167,12 +187,18 @@ def main() -> int:
 
     version = re.search(r'#define LIBCURL_VERSION "([^"]+)"', (header_path.parent / "curlver.h").read_text())
     print(f"libcurl {version.group(1) if version else '?'} headers: {header_path}")
-    print(f"  options:    {len(current_options) - len(missing_options)}/{len(current_options)} have an Easy method")
+    print(
+        f"  options:    {len(current_options) - len(missing_options) - len(not_wrapped)}/{len(current_options)}"
+        f" have an Easy method, {len(not_wrapped)} left out on purpose"
+    )
     print(f"  info codes: {len(current_infos) - len(missing_infos)}/{len(current_infos)} have an Easy method")
     print(f"  deprecated in curl.h, not counted: {len(options) - len(current_options)} options, "
           f"{len(infos) - len(current_infos)} info codes")
 
     if args.missing:
+        print(f"\nOptions left out on purpose ({len(not_wrapped)}):")
+        for name, why in not_wrapped.items():
+            print(f"  {name}: {why}")
         by_type: dict[str, list[str]] = {}
         for name, v in missing_options.items():
             by_type.setdefault(v["type"], []).append(name)
@@ -209,6 +235,7 @@ def main() -> int:
                 {
                     "libcurl": version.group(1) if version else None,
                     "missing_options": missing_options,
+                    "not_wrapped_options": not_wrapped,
                     "missing_infos": missing_infos,
                     "covered_options": {k: sorted(v) for k, v in sorted(covered_options.items())},
                     "covered_infos": {k: sorted(v) for k, v in sorted(covered_infos.items())},

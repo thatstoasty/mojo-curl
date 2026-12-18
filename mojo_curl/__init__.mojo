@@ -14,5 +14,7 @@ from mojo_curl.network import IpResolve, Netrc, ProxyType
 from mojo_curl.option import Option
 from mojo_curl.result import Result
 from mojo_curl.rtsp import RtspRequest
+from mojo_curl.share import Share, ShareData, ShareError
 from mojo_curl.ssl import SSLVersion, UseSSL
 from mojo_curl.ssl_options import SSLOption
+from mojo_curl.url import Url, UrlError, UrlFlag, UrlPart

@@ -1788,6 +1788,10 @@ comptime CURL_LOCK_DATA_SSL_SESSION: curl_lock_data = 4
 """SSL session data lock."""
 comptime CURL_LOCK_DATA_CONNECT: curl_lock_data = 5
 """Connection data lock."""
+comptime CURL_LOCK_DATA_PSL: curl_lock_data = 6
+"""Public suffix list data lock."""
+comptime CURL_LOCK_DATA_HSTS: curl_lock_data = 7
+"""HSTS cache data lock."""
 
 comptime curl_lock_access = c_int
 """Enumeration of lock access types."""
@@ -1837,6 +1841,136 @@ comptime CURLSHOPT_UNLOCKFUNC: CURLSHoption = 4
 """Unlock function callback."""
 comptime CURLSHOPT_USERDATA: CURLSHoption = 5
 """User data for share callbacks."""
+
+comptime CURLU = MutExternalPointer[NoneType]
+"""Opaque pointer type for URL handles."""
+
+comptime CURLUcode = c_int
+"""Enumeration of URL API result codes."""
+comptime CURLUE_OK: CURLUcode = 0
+"""The URL call succeeded."""
+comptime CURLUE_BAD_HANDLE: CURLUcode = 1
+"""URL API error 1; see `curl_url_strerror`."""
+comptime CURLUE_BAD_PARTPOINTER: CURLUcode = 2
+"""URL API error 2; see `curl_url_strerror`."""
+comptime CURLUE_MALFORMED_INPUT: CURLUcode = 3
+"""URL API error 3; see `curl_url_strerror`."""
+comptime CURLUE_BAD_PORT_NUMBER: CURLUcode = 4
+"""URL API error 4; see `curl_url_strerror`."""
+comptime CURLUE_UNSUPPORTED_SCHEME: CURLUcode = 5
+"""URL API error 5; see `curl_url_strerror`."""
+comptime CURLUE_URLDECODE: CURLUcode = 6
+"""URL API error 6; see `curl_url_strerror`."""
+comptime CURLUE_OUT_OF_MEMORY: CURLUcode = 7
+"""URL API error 7; see `curl_url_strerror`."""
+comptime CURLUE_USER_NOT_ALLOWED: CURLUcode = 8
+"""URL API error 8; see `curl_url_strerror`."""
+comptime CURLUE_UNKNOWN_PART: CURLUcode = 9
+"""URL API error 9; see `curl_url_strerror`."""
+comptime CURLUE_NO_SCHEME: CURLUcode = 10
+"""URL API error 10; see `curl_url_strerror`."""
+comptime CURLUE_NO_USER: CURLUcode = 11
+"""URL API error 11; see `curl_url_strerror`."""
+comptime CURLUE_NO_PASSWORD: CURLUcode = 12
+"""URL API error 12; see `curl_url_strerror`."""
+comptime CURLUE_NO_OPTIONS: CURLUcode = 13
+"""URL API error 13; see `curl_url_strerror`."""
+comptime CURLUE_NO_HOST: CURLUcode = 14
+"""URL API error 14; see `curl_url_strerror`."""
+comptime CURLUE_NO_PORT: CURLUcode = 15
+"""URL API error 15; see `curl_url_strerror`."""
+comptime CURLUE_NO_QUERY: CURLUcode = 16
+"""URL API error 16; see `curl_url_strerror`."""
+comptime CURLUE_NO_FRAGMENT: CURLUcode = 17
+"""URL API error 17; see `curl_url_strerror`."""
+comptime CURLUE_NO_ZONEID: CURLUcode = 18
+"""URL API error 18; see `curl_url_strerror`."""
+comptime CURLUE_BAD_FILE_URL: CURLUcode = 19
+"""URL API error 19; see `curl_url_strerror`."""
+comptime CURLUE_BAD_FRAGMENT: CURLUcode = 20
+"""URL API error 20; see `curl_url_strerror`."""
+comptime CURLUE_BAD_HOSTNAME: CURLUcode = 21
+"""URL API error 21; see `curl_url_strerror`."""
+comptime CURLUE_BAD_IPV6: CURLUcode = 22
+"""URL API error 22; see `curl_url_strerror`."""
+comptime CURLUE_BAD_LOGIN: CURLUcode = 23
+"""URL API error 23; see `curl_url_strerror`."""
+comptime CURLUE_BAD_PASSWORD: CURLUcode = 24
+"""URL API error 24; see `curl_url_strerror`."""
+comptime CURLUE_BAD_PATH: CURLUcode = 25
+"""URL API error 25; see `curl_url_strerror`."""
+comptime CURLUE_BAD_QUERY: CURLUcode = 26
+"""URL API error 26; see `curl_url_strerror`."""
+comptime CURLUE_BAD_SCHEME: CURLUcode = 27
+"""URL API error 27; see `curl_url_strerror`."""
+comptime CURLUE_BAD_SLASHES: CURLUcode = 28
+"""URL API error 28; see `curl_url_strerror`."""
+comptime CURLUE_BAD_USER: CURLUcode = 29
+"""URL API error 29; see `curl_url_strerror`."""
+comptime CURLUE_LACKS_IDN: CURLUcode = 30
+"""URL API error 30; see `curl_url_strerror`."""
+comptime CURLUE_TOO_LARGE: CURLUcode = 31
+"""URL API error 31; see `curl_url_strerror`."""
+comptime CURLUE_BACKSLASH: CURLUcode = 32
+"""URL API error 32; see `curl_url_strerror`."""
+
+comptime CURLUPart = c_int
+"""Enumeration of the parts of a URL."""
+comptime CURLUPART_URL: CURLUPart = 0
+"""The whole URL."""
+comptime CURLUPART_SCHEME: CURLUPart = 1
+"""The scheme, such as `https`."""
+comptime CURLUPART_USER: CURLUPart = 2
+"""The user name."""
+comptime CURLUPART_PASSWORD: CURLUPart = 3
+"""The password."""
+comptime CURLUPART_OPTIONS: CURLUPart = 4
+"""The login options, after `;` in the user part."""
+comptime CURLUPART_HOST: CURLUPart = 5
+"""The host name or address."""
+comptime CURLUPART_PORT: CURLUPart = 6
+"""The port number."""
+comptime CURLUPART_PATH: CURLUPart = 7
+"""The path."""
+comptime CURLUPART_QUERY: CURLUPart = 8
+"""The query, without the `?`."""
+comptime CURLUPART_FRAGMENT: CURLUPart = 9
+"""The fragment, without the `#`."""
+comptime CURLUPART_ZONEID: CURLUPart = 10
+"""The zone ID of an IPv6 address."""
+
+comptime CURLU_DEFAULT_PORT: c_uint = 1 << 0
+"""Return the scheme's default port when the URL has none."""
+comptime CURLU_NO_DEFAULT_PORT: c_uint = 1 << 1
+"""Act as if no port was set when it is the scheme's default."""
+comptime CURLU_DEFAULT_SCHEME: c_uint = 1 << 2
+"""Return `https` when the URL has no scheme."""
+comptime CURLU_NON_SUPPORT_SCHEME: c_uint = 1 << 3
+"""Allow schemes libcurl does not support."""
+comptime CURLU_PATH_AS_IS: c_uint = 1 << 4
+"""Leave `.` and `..` segments in the path."""
+comptime CURLU_DISALLOW_USER: c_uint = 1 << 5
+"""Reject URLs with a user name or password."""
+comptime CURLU_URLDECODE: c_uint = 1 << 6
+"""URL-decode the part on get."""
+comptime CURLU_URLENCODE: c_uint = 1 << 7
+"""URL-encode the part on set."""
+comptime CURLU_APPENDQUERY: c_uint = 1 << 8
+"""Append the set query to the existing one, with `&`, instead of replacing it."""
+comptime CURLU_GUESS_SCHEME: c_uint = 1 << 9
+"""Guess the scheme from the host name when the URL has none, as the curl tool does."""
+comptime CURLU_NO_AUTHORITY: c_uint = 1 << 10
+"""Allow an empty authority for unknown schemes."""
+comptime CURLU_ALLOW_SPACE: c_uint = 1 << 11
+"""Allow spaces in the URL."""
+comptime CURLU_PUNYCODE: c_uint = 1 << 12
+"""Return the host name in punycode."""
+comptime CURLU_PUNY2IDN: c_uint = 1 << 13
+"""Convert a punycode host name to IDN."""
+comptime CURLU_GET_EMPTY: c_uint = 1 << 14
+"""Return empty queries and fragments instead of failing."""
+comptime CURLU_NO_GUESS_SCHEME: c_uint = 1 << 15
+"""Fail to get the scheme if it was guessed."""
 
 comptime CURLVERSION_FIRST: CURLversion = 0
 """First version of version info structure."""

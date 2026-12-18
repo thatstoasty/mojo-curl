@@ -8,15 +8,29 @@ from mojo_curl.result import Result
 from std.collections.string.string import CStringSpan
 
 
-@fieldwise_init
 struct CurlError(Copyable, Writable):
     """A libcurl call failed with a `CURLcode`."""
 
     var code: Result
     """The `CURLcode` libcurl returned."""
+    var detail: String
+    """The detailed message libcurl wrote for this failure, such as which host could not be resolved.
+
+    Empty when libcurl gave none: only failed transfers (`Easy.perform`) and `Easy.upkeep` have one.
+    """
+
+    def __init__(out self, code: Result, var detail: String = ""):
+        """Creates an error for a failed libcurl call.
+
+        Args:
+            code: The `CURLcode` libcurl returned.
+            detail: The detailed message libcurl wrote, if any.
+        """
+        self.code = code
+        self.detail = detail^
 
     def write_to(self, mut writer: Some[Writer]):
-        """Writes the code and libcurl's description of it.
+        """Writes the code and libcurl's description of it, then the detailed message if there is one.
 
         Args:
             writer: The writer to write to.
@@ -24,6 +38,8 @@ struct CurlError(Copyable, Writable):
         writer.write(
             "CurlError(", self.code.value, "): ", CStringSpan(unsafe_from_ptr=curl_easy_strerror(self.code.value))
         )
+        if self.detail:
+            writer.write(": ", self.detail)
 
 
 @fieldwise_init

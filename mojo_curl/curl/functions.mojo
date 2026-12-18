@@ -4,9 +4,15 @@ from mojo_curl.curl.api import curl
 from mojo_curl.curl.types import (
     CURL,
     CURLINFO,
+    CURLSH,
+    CURLU,
     CURLcode,
     CURLHcode,
     CURLoption,
+    CURLSHcode,
+    CURLSHoption,
+    CURLUcode,
+    CURLUPart,
     ImmExternalPointer,
     MutExternalPointer,
     curl_header,
@@ -600,3 +606,160 @@ def curl_mime_headers(
         CURLcode result code.
     """
     return curl()._curl_mime_headers(part, headers, take_ownership)
+
+
+# Share functions
+def curl_share_init() -> Optional[CURLSH]:
+    """Create a share handle.
+
+    Returns:
+        The share handle, or `None` if libcurl ran out of memory.
+    """
+    return curl()._curl_share_init()
+
+
+def curl_share_setopt(share: CURLSH, option: CURLSHoption, parameter: c_long) -> CURLSHcode:
+    """Set an integer option, such as `CURLSHOPT_SHARE`, on a share handle.
+
+    Args:
+        share: The share handle.
+        option: The option to set.
+        parameter: The option's value, such as a `CURL_LOCK_DATA_*` value.
+
+    Returns:
+        CURLSHcode result code.
+    """
+    return _call_variadic(curl()._curl_share_setopt, share, option, parameter)
+
+
+def curl_share_setopt(
+    share: CURLSH, option: CURLSHoption, parameter: Optional[MutExternalPointer[NoneType]]
+) -> CURLSHcode:
+    """Set a pointer option, such as `CURLSHOPT_USERDATA`, on a share handle.
+
+    Args:
+        share: The share handle.
+        option: The option to set.
+        parameter: The option's value.
+
+    Returns:
+        CURLSHcode result code.
+    """
+    return _call_variadic(curl()._curl_share_setopt, share, option, parameter)
+
+
+def curl_share_setopt_callback[F: RegisterPassable](share: CURLSH, option: CURLSHoption, callback: F) -> CURLSHcode:
+    """Set a callback option, `CURLSHOPT_LOCKFUNC` or `CURLSHOPT_UNLOCKFUNC`, on a share handle.
+
+    Parameters:
+        F: The callback's function type. It must be a C function pointer, so it must be the size of a pointer.
+
+    Args:
+        share: The share handle.
+        option: The option to set.
+        callback: The callback function.
+
+    Returns:
+        CURLSHcode result code.
+    """
+    comptime assert size_of[F]() == size_of[MutExternalPointer[NoneType]](), "a callback must be a C function pointer"
+    return _call_variadic(curl()._curl_share_setopt, share, option, callback)
+
+
+def curl_share_cleanup(share: CURLSH) -> CURLSHcode:
+    """Free a share handle.
+
+    Args:
+        share: The share handle.
+
+    Returns:
+        CURLSHcode result code: `CURLSHE_IN_USE` if an easy handle still uses it.
+    """
+    return curl()._curl_share_cleanup(share)
+
+
+def curl_share_strerror(code: CURLSHcode) -> ImmExternalPointer[c_char]:
+    """Get a description of a share result code.
+
+    Args:
+        code: The CURLSHcode.
+
+    Returns:
+        The description, owned by libcurl.
+    """
+    return curl()._curl_share_strerror(code)
+
+
+# URL functions
+def curl_url() -> Optional[CURLU]:
+    """Create an empty URL handle.
+
+    Returns:
+        The URL handle, or `None` if libcurl ran out of memory.
+    """
+    return curl()._curl_url()
+
+
+def curl_url_cleanup(url: CURLU):
+    """Free a URL handle.
+
+    Args:
+        url: The URL handle.
+    """
+    curl()._curl_url_cleanup(url)
+
+
+def curl_url_dup(url: CURLU) -> Optional[CURLU]:
+    """Copy a URL handle.
+
+    Args:
+        url: The URL handle to copy.
+
+    Returns:
+        The copy, or `None` if libcurl ran out of memory.
+    """
+    return curl()._curl_url_dup(url)
+
+
+def curl_url_get(
+    url: CURLU, what: CURLUPart, part: MutPointer[Optional[MutExternalPointer[c_char]], _], flags: c_uint
+) -> CURLUcode:
+    """Get a part of a URL.
+
+    Args:
+        url: The URL handle.
+        what: The part to get.
+        part: Where to store the part. libcurl allocates it; free it with `curl_free`.
+        flags: `CURLU_*` flags.
+
+    Returns:
+        CURLUcode result code.
+    """
+    return curl()._curl_url_get(url, what, part, flags)
+
+
+def curl_url_set(url: CURLU, what: CURLUPart, part: Optional[ImmPointer[c_char, _]], flags: c_uint) -> CURLUcode:
+    """Set a part of a URL, or clear it with `None`.
+
+    Args:
+        url: The URL handle.
+        what: The part to set.
+        part: The new value; libcurl copies it.
+        flags: `CURLU_*` flags.
+
+    Returns:
+        CURLUcode result code.
+    """
+    return curl()._curl_url_set(url, what, part, flags)
+
+
+def curl_url_strerror(code: CURLUcode) -> ImmExternalPointer[c_char]:
+    """Get a description of a URL result code.
+
+    Args:
+        code: The CURLUcode.
+
+    Returns:
+        The description, owned by libcurl.
+    """
+    return curl()._curl_url_strerror(code)

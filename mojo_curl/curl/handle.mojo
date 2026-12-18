@@ -3,8 +3,12 @@
 from mojo_curl.curl.error import LibraryLoadError, LibraryOpenError, LibraryPathNotSetError, SymbolNotFoundError
 from mojo_curl.curl.types import (
     CURL,
+    CURLSH,
+    CURLU,
     CURLcode,
     CURLHcode,
+    CURLSHcode,
+    CURLUcode,
     ImmExternalPointer,
     MutExternalPointer,
     curl_header,
@@ -161,6 +165,26 @@ struct curl_handle(Movable):
     """`curl_mime_filedata`."""
     var _curl_mime_headers: _DLCallable[CURLcode, ImmUntrackedOrigin]
     """`curl_mime_headers`."""
+    var _curl_share_init: _DLCallable[Optional[CURLSH], ImmUntrackedOrigin]
+    """`curl_share_init`."""
+    var _curl_share_setopt: _DLCallable[CURLSHcode, ImmUntrackedOrigin]
+    """`curl_share_setopt`."""
+    var _curl_share_cleanup: _DLCallable[CURLSHcode, ImmUntrackedOrigin]
+    """`curl_share_cleanup`."""
+    var _curl_share_strerror: _DLCallable[ImmExternalPointer[c_char], ImmUntrackedOrigin]
+    """`curl_share_strerror`."""
+    var _curl_url: _DLCallable[Optional[CURLU], ImmUntrackedOrigin]
+    """`curl_url`."""
+    var _curl_url_cleanup: _DLCallable[NoneType, ImmUntrackedOrigin]
+    """`curl_url_cleanup`."""
+    var _curl_url_dup: _DLCallable[Optional[CURLU], ImmUntrackedOrigin]
+    """`curl_url_dup`."""
+    var _curl_url_get: _DLCallable[CURLUcode, ImmUntrackedOrigin]
+    """`curl_url_get`."""
+    var _curl_url_set: _DLCallable[CURLUcode, ImmUntrackedOrigin]
+    """`curl_url_set`."""
+    var _curl_url_strerror: _DLCallable[ImmExternalPointer[c_char], ImmUntrackedOrigin]
+    """`curl_url_strerror`."""
 
     def __init__(out self):
         """Load libcurl and look up every function this binding calls.
@@ -207,5 +231,15 @@ struct curl_handle(Movable):
             self._curl_mime_data = _resolve[CURLcode](self.lib, "curl_mime_data")
             self._curl_mime_filedata = _resolve[CURLcode](self.lib, "curl_mime_filedata")
             self._curl_mime_headers = _resolve[CURLcode](self.lib, "curl_mime_headers")
+            self._curl_share_init = _resolve[Optional[CURLSH]](self.lib, "curl_share_init")
+            self._curl_share_setopt = _resolve[CURLSHcode](self.lib, "curl_share_setopt")
+            self._curl_share_cleanup = _resolve[CURLSHcode](self.lib, "curl_share_cleanup")
+            self._curl_share_strerror = _resolve[ImmExternalPointer[c_char]](self.lib, "curl_share_strerror")
+            self._curl_url = _resolve[Optional[CURLU]](self.lib, "curl_url")
+            self._curl_url_cleanup = _resolve[NoneType](self.lib, "curl_url_cleanup")
+            self._curl_url_dup = _resolve[Optional[CURLU]](self.lib, "curl_url_dup")
+            self._curl_url_get = _resolve[CURLUcode](self.lib, "curl_url_get")
+            self._curl_url_set = _resolve[CURLUcode](self.lib, "curl_url_set")
+            self._curl_url_strerror = _resolve[ImmExternalPointer[c_char]](self.lib, "curl_url_strerror")
         except e:
             os.abort(t"Error loading libcurl: {e}")
