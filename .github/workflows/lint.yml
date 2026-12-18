@@ -19,15 +19,8 @@ concurrency:
 
 jobs:
   test:
-    name: Tests (${{ matrix.target }})
-    strategy:
-      matrix:
-        include:
-          - { target: linux-64, os: ubuntu-latest }
-          - { target: linux-aarch64, os: ubuntu-24.04-arm }
-      fail-fast: false
-
-    runs-on: ${{ matrix.os }}
+    name: Lint
+    runs-on: "ubuntu-latest"
     timeout-minutes: 15
 
     defaults:
@@ -47,7 +40,7 @@ jobs:
       - name: Verify Mojo formatting
         run: |
           pixi run format
-          git diff --exit-code -- slight
+          git diff --exit-code -- mojo_curl
 
       - name: Check documentation diagnostics
         run: pixi run lint_docs

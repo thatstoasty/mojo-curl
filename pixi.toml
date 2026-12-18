@@ -3,7 +3,7 @@ description = "Mojo libcurl bindings"
 authors = ["Mikhail Tavarez <miktavarez@gmail.com>"]
 channels = [
     "conda-forge",
-    "https://conda.modular.com/max-nightly",
+    "https://conda.modular.com/max",
 ]
 platforms = ["osx-arm64", "linux-64", "linux-aarch64"]
 license = "MIT"
@@ -14,8 +14,10 @@ repository = "https://github.com/thatstoasty/mojo-curl"
 preview = ["pixi-build"]
 
 [tasks]
-tests = "sh -c 'rc=0; for f in test/test_*.mojo; do mojo -D ASSERT=all -I . \"$f\" || rc=1; done; exit $rc'"
+tests = "mkdir -p build && mojo build -I test scripts/run_tests.mojo -o build/run_tests && ./build/run_tests"
 examples = "sh -c 'find examples -name \"*.mojo\" -exec mojo -D ASSERT=all -I . {} \\;'"
+
+# Built rather than `mojo run`, which makes each `mojo build` it starts several times slower.
 test_readme_examples = "sh -c 'mkdir -p build && mojo build scripts/test_readme_examples.mojo -o build/test_readme_examples && ./build/test_readme_examples'"
 cabi_check = "python3 scripts/cabi_check.py"
 all_tests = [{ task = "tests" }, { task = "test_readme_examples" }, { task = "cabi_check" }]
@@ -36,18 +38,18 @@ version = "0.5.0"
 backend = { name = "pixi-build-mojo", version = "0.*" }
 
 [dependencies]
-mojo = ">=1.2.0,<1.3.0"
+mojo = ">=1.3.0,<1.4.0"
 libcurl = ">=8.17.0,<9.0.0"
 
 [package.build-dependencies]
-mojo-compiler = ">=1.2.0,<1.3.0"
+mojo-compiler = ">=1.3.0,<1.4.0"
 
 [package.host-dependencies]
-mojo-compiler = ">=1.2.0,<1.3.0"
+mojo-compiler = ">=1.3.0,<1.4.0"
 libcurl = ">=8.17.0,<9.0.0"
 
 [package.run-dependencies]
-mojo-compiler = ">=1.2.0,<1.3.0"
+mojo-compiler = ">=1.3.0,<1.4.0"
 libcurl = ">=8.17.0,<9.0.0"
 
 [feature.lint.dependencies]

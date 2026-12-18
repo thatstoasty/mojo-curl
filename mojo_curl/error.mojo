@@ -46,7 +46,7 @@ struct InfoUnavailableError(Copyable, Writable):
         writer.write("InfoUnavailableError: libcurl has no value for CURLINFO ", self.info.value)
 
 
-__union InfoError(Copyable, Writable):
+union InfoError(Copyable, Writable):
     """Why transfer information could not be read."""
 
     case curl(CurlError)

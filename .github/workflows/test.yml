@@ -6,11 +6,9 @@ on:
     paths:
       - mojo_curl/**
       - test/**
-      - examples/**
       - pixi.lock
       - pixi.toml
       - scripts/cabi_check.py
-      - scripts/test_readme_examples.mojo
 
 permissions:
   contents: read
@@ -30,7 +28,17 @@ jobs:
       fail-fast: false
 
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
+
+    services:
+      httpbin:
+        image: ghcr.io/mccutchen/go-httpbin
+        ports:
+          - 8080:8080
+
+    env:
+      # Points the tests at the go-httpbin service above; without it they use https://httpbin.org.
+      TEST_ENDPOINT: http://localhost:8080
 
     defaults:
       run:
@@ -50,7 +58,4 @@ jobs:
         run: pixi run cabi_check
 
       - name: Run tests
-        run: pixi run tests
-
-      - name: Compile README examples
-        run: pixi run test_readme_examples
+        run: pixi run tests -D ASSERT=all -D "TEST_ENDPOINT=$TEST_ENDPOINT"

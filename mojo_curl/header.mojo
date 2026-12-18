@@ -41,7 +41,7 @@ struct HeaderOrigin(TrivialRegisterPassable):
         self.value = c_uint(value)
 
 
-__enum CurlHeaderResult(Equatable, ImplicitlyCopyable, Writable):
+enum CurlHeaderResult(Equatable, ImplicitlyCopyable, Writable):
     """Result codes of `curl_easy_header` (`CURLHcode`)."""
 
     case ok

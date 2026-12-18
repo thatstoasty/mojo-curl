@@ -1,23 +1,24 @@
+from harness import TEST_ENDPOINT, run_suite
 from std.sys import CompilationTarget
 from std.testing import TestSuite, assert_equal, assert_true
 
 from mojo_curl import Easy, Info, Result
 
 
-# All tests perform a GET to https://httpbin.org/get and then query info
+# All tests perform a GET to {TEST_ENDPOINT}/get and then query info
 # getters. Timing values are cumulative from the start of the transfer.
 
 
 def test_request_size_is_positive() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_true(easy.request_size() > 0)
 
 
 def test_local_ip_is_set() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     var ip = easy.local_ip()
     assert_true(ip.byte_length() > 0)
@@ -25,42 +26,42 @@ def test_local_ip_is_set() raises -> None:
 
 def test_local_port_is_positive() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_true(easy.local_port() > 0)
 
 
 def test_total_time_is_positive() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_true(easy.total_time() > 0.0)
 
 
 def test_namelookup_time_is_nonnegative() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_true(easy.namelookup_time() >= 0.0)
 
 
 def test_connect_time_is_nonnegative() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_true(easy.connect_time() >= 0.0)
 
 
 def test_pretransfer_time_is_nonnegative() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_true(easy.pretransfer_time() >= 0.0)
 
 
 def test_starttransfer_time_is_nonnegative() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_true(easy.starttransfer_time() >= 0.0)
 
@@ -68,21 +69,21 @@ def test_starttransfer_time_is_nonnegative() raises -> None:
 def test_appconnect_time_positive_for_tls() raises -> None:
     # TLS handshake time must be > 0 for any HTTPS connection
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_true(easy.appconnect_time() > 0.0)
 
 
 def test_speed_download_is_nonnegative() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_true(easy.speed_download() >= 0)
 
 
 def test_size_getters_read_integer_codes() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/bytes/1024")
+    easy.url(TEST_ENDPOINT + "/bytes/1024")
     easy.nobody()  # HEAD: headers only, so Content-Length is known without a body.
     easy.perform()
     assert_equal(easy.download_size(), 1024)
@@ -106,4 +107,4 @@ def test_os_errno_reports_refused_connection() raises -> None:
 
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

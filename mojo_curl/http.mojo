@@ -17,7 +17,7 @@ from mojo_curl.curl.types import (
 from std.ffi import c_long
 
 
-__enum HTTPVersion(Equatable, ImplicitlyCopyable, Writable):
+enum HTTPVersion(Equatable, ImplicitlyCopyable, Writable):
     """HTTP versions for `Easy.http_version()` (`CURLOPT_HTTP_VERSION`)."""
 
     case none
@@ -93,7 +93,7 @@ __enum HTTPVersion(Equatable, ImplicitlyCopyable, Writable):
                 writer.write("CURL_HTTP_VERSION_3ONLY")
 
 
-__enum TimeCondition(Equatable, ImplicitlyCopyable, Writable):
+enum TimeCondition(Equatable, ImplicitlyCopyable, Writable):
     """Conditions for `Easy.time_condition()` (`CURLOPT_TIMECONDITION`)."""
 
     case none

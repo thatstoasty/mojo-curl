@@ -54,7 +54,7 @@ struct SymbolNotFoundError(Copyable, Writable):
         writer.write(self.name, " is not exported by the loaded libcurl; it may be older than mojo_curl supports.")
 
 
-__union LibraryLoadError(Copyable, Writable):
+union LibraryLoadError(Copyable, Writable):
     """Why the libcurl library could not be loaded."""
 
     case path_not_set(LibraryPathNotSetError)

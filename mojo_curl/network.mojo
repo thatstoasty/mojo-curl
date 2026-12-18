@@ -20,7 +20,7 @@ from mojo_curl.curl.types import (
 from std.ffi import c_long
 
 
-__enum IpResolve(Equatable, ImplicitlyCopyable, Writable):
+enum IpResolve(Equatable, ImplicitlyCopyable, Writable):
     """IP versions for `Easy.ip_resolve()` (`CURLOPT_IPRESOLVE`)."""
 
     case any
@@ -61,7 +61,7 @@ __enum IpResolve(Equatable, ImplicitlyCopyable, Writable):
                 writer.write("CURL_IPRESOLVE_V6")
 
 
-__enum ProxyType(Equatable, ImplicitlyCopyable, Writable):
+enum ProxyType(Equatable, ImplicitlyCopyable, Writable):
     """Proxy protocols for `Easy.proxy_type()` (`CURLOPT_PROXYTYPE`)."""
 
     case http
@@ -144,7 +144,7 @@ __enum ProxyType(Equatable, ImplicitlyCopyable, Writable):
                 writer.write("CURLPROXY_HTTPS3")
 
 
-__enum Netrc(Equatable, ImplicitlyCopyable, Writable):
+enum Netrc(Equatable, ImplicitlyCopyable, Writable):
     """`.netrc` handling for `Easy.netrc()` (`CURLOPT_NETRC`)."""
 
     case ignored

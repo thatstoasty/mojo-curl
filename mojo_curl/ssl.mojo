@@ -13,7 +13,7 @@ from mojo_curl.curl.types import (
 from std.ffi import c_long
 
 
-__enum SSLVersion(Equatable, ImplicitlyCopyable, Writable):
+enum SSLVersion(Equatable, ImplicitlyCopyable, Writable):
     """TLS/SSL versions for `Easy.ssl_version()` and `Easy.ssl_min_max_version()` (`CURLOPT_SSLVERSION`)."""
 
     case default

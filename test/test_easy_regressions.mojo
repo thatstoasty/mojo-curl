@@ -1,3 +1,4 @@
+from harness import TEST_ENDPOINT, run_suite
 from mojo_curl.curl.types import MutExternalPointer
 from std import os
 from std.ffi import c_char, c_size_t
@@ -48,7 +49,7 @@ def test_post_fields_without_nul_terminator() raises -> None:
     data.reserve(64)
     var body = List[UInt8]()
     var easy = Easy()
-    easy.url("https://httpbin.org/post")
+    easy.url(TEST_ENDPOINT + "/post")
     easy.unsafe_post_fields(data)
     easy.write_function(_buffer_callback)
     easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
@@ -63,7 +64,7 @@ def test_post_fields_copy_without_nul_terminator() raises -> None:
     """`post_fields_copy` must copy exactly the span, so the data may be freed before `perform`."""
     var body = List[UInt8]()
     var easy = Easy()
-    easy.url("https://httpbin.org/post")
+    easy.url(TEST_ENDPOINT + "/post")
     var data: List[UInt8] = [UInt8(ord("b")), UInt8(ord("=")), UInt8(ord("2"))]
     data.reserve(64)
     easy.post_fields_copy(data)
@@ -85,7 +86,7 @@ def test_escape_encodes_and_frees() raises -> None:
 
 def test_redirect_url_unavailable_is_info_error() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     try:
         _ = easy.redirect_url()
@@ -105,7 +106,7 @@ def test_resolve_empty_list_clears_mappings() raises -> None:
         list.append("httpbin.org:443:127.0.0.1")
     except e:
         list^.free()
-        raise e^
+        raise e
     easy.resolve(list^)
     # An empty list removes the mapping, so the real address is used again.
     easy.resolve(CurlList())
@@ -128,7 +129,7 @@ def test_perform_raises_curl_error() raises -> None:
 
 def test_header_returns_value_and_reports_missing() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/response-headers?X-Twice=a&X-Twice=b")
+    easy.url(TEST_ENDPOINT + "/response-headers?X-Twice=a&X-Twice=b")
     _perform(easy)
     assert_equal(easy.header("content-type"), "application/json")
     assert_equal(easy.header("X-Twice", index=1), "b")
@@ -149,7 +150,7 @@ def test_header_returns_value_and_reports_missing() raises -> None:
 def test_easy_owns_list_options() raises -> None:
     """The lists libcurl keeps using are owned by the handle, so callers cannot free them early."""
     var easy = Easy()
-    easy.url("https://httpbin.org/headers")
+    easy.url(TEST_ENDPOINT + "/headers")
     var body = List[UInt8]()
     easy.write_function(_buffer_callback)
     easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
@@ -169,7 +170,7 @@ def test_easy_owns_list_options() raises -> None:
     # `reset` clears the options and frees the owned lists.
     easy.reset()
     body.clear()
-    easy.url("https://httpbin.org/headers")
+    easy.url(TEST_ENDPOINT + "/headers")
     easy.write_function(_buffer_callback)
     easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
     _perform(easy)
@@ -204,4 +205,4 @@ def test_ssl_min_max_version_accepts_enums() raises -> None:
 
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())
