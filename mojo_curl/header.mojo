@@ -128,18 +128,19 @@ enum CurlHeaderResult(Equatable, ImplicitlyCopyable, Writable):
         """
         if code == CURLHE_OK:
             return Self.ok
-        if code == CURLHE_BADINDEX:
+        elif code == CURLHE_BADINDEX:
             return Self.bad_index
-        if code == CURLHE_MISSING:
+        elif code == CURLHE_MISSING:
             return Self.missing
-        if code == CURLHE_NOHEADERS:
+        elif code == CURLHE_NOHEADERS:
             return Self.no_headers
-        if code == CURLHE_NOREQUEST:
+        elif code == CURLHE_NOREQUEST:
             return Self.no_request
-        if code == CURLHE_OUT_OF_MEMORY:
+        elif code == CURLHE_OUT_OF_MEMORY:
             return Self.out_of_memory
-        if code == CURLHE_BAD_ARGUMENT:
+        elif code == CURLHE_BAD_ARGUMENT:
             return Self.bad_argument
-        if code == CURLHE_NOT_BUILT_IN:
+        elif code == CURLHE_NOT_BUILT_IN:
             return Self.not_built_in
-        return None
+        else:
+            return None

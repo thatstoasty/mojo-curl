@@ -255,23 +255,23 @@ plain integers:
 | --- | --- | --- |
 | `HTTPVersion` | `http_version` | `none`, `v1_0`, `v1_1`, `v2_0`, `v2_tls`, `v2_prior_knowledge`, `v3`, `v3_only` |
 | `SSLVersion` | `ssl_version`, `proxy_ssl_version`, `ssl_min_max_version`, `proxy_ssl_min_max_version` | `default`, `tlsv1`, `sslv2`, `sslv3`, `tlsv1_0`, `tlsv1_1`, `tlsv1_2`, `tlsv1_3` |
-| `IpResolve` | `ip_resolve` | `any`, `v4`, `v6` |
+| `IPResolve` | `ip_resolve` | `any`, `v4`, `v6` |
 | `ProxyType` | `proxy_type` | `http`, `http_1_0`, `https`, `https2`, `https3`, `socks4`, `socks4a`, `socks5`, `socks5_hostname` |
-| `Netrc` | `netrc` | `ignored`, `optional`, `required` |
+| `NetRC` | `netrc` | `ignored`, `optional`, `required` |
 | `TimeCondition` | `time_condition` | `none`, `if_modified_since`, `if_unmodified_since`, `last_modified` |
 
 Each enum's `code()` returns the raw libcurl value, and printing one shows the
 libcurl constant name (for example `CURL_HTTP_VERSION_2TLS`).
 
 ```mojo
-from mojo_curl import Easy, HTTPVersion, IpResolve, SSLVersion
+from mojo_curl import Easy, HTTPVersion, IPResolve, SSLVersion
 
 def main() raises:
     var easy = Easy()
     _ = (
         easy.url("https://httpbin.org/get")
         .http_version(HTTPVersion.v2_tls)
-        .ip_resolve(IpResolve.v4)
+        .ip_resolve(IPResolve.v4)
         # Require TLS 1.2 or 1.3.
         .ssl_min_max_version(SSLVersion.tlsv1_2, SSLVersion.tlsv1_3)
     )

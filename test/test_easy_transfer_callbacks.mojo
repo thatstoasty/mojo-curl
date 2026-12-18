@@ -28,7 +28,7 @@ from std.collections.string.string import CStringSpan
 from std.ffi import c_char, c_int, c_long, c_size_t, external_call
 from std.testing import TestSuite, assert_equal, assert_true
 
-from mojo_curl import Easy, HstsControl, HTTPVersion, Result
+from mojo_curl import Easy, HSTSControl, HTTPVersion, Result
 
 
 # ── helpers ───────────────────────────────────────────────────────────────────
@@ -347,7 +347,7 @@ def test_hsts_read_function_upgrades_to_https() raises -> None:
     _ = (
         easy.url("http://" + _host() + "/get")
         .write_function(_discard)
-        .hsts_ctrl(HstsControl.ENABLE)
+        .hsts_ctrl(HSTSControl.ENABLE)
         .hsts_read_function(_read_hsts)
         .hsts_read_data(Pointer(to=state).unsafe_bitcast[NoneType]())
     )
@@ -365,7 +365,7 @@ def test_hsts_write_function_saves_entry() raises -> None:
     _ = (
         easy.url(TEST_ENDPOINT + "/response-headers?Strict-Transport-Security=max-age%3D3600")
         .write_function(_discard)
-        .hsts_ctrl(HstsControl.ENABLE)
+        .hsts_ctrl(HSTSControl.ENABLE)
         .hsts_write_function(_write_hsts)
         .hsts_write_data(Pointer(to=state).unsafe_bitcast[NoneType]())
     )

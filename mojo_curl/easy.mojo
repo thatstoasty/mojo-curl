@@ -1,7 +1,7 @@
 """CURL easy interface for performing HTTP requests."""
 
 from mojo_curl._easy import InnerEasy
-from mojo_curl.auth import Auth, GssapiDelegation, HttpSigAlgorithm, SshAuth
+from mojo_curl.auth import Auth, GSSAPIDelegation, HTTPSigAlgorithm, SSHAuth
 from mojo_curl.curl.types import (
     CURL_ERROR_SIZE,
     CURLOPTTYPE_FUNCTIONPOINT,
@@ -31,21 +31,21 @@ from mojo_curl.curl.types import (
     curl_xferinfo_callback,
 )
 from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, OutOfMemoryError
-from mojo_curl.ftp import FtpCreateDirs, FtpFileMethod, FtpSslAuth, FtpSslCcc
+from mojo_curl.ftp import FTPSSLCCC, FTPCreateDirs, FTPFileMethod, FTPSSLAuth
 from mojo_curl.header import HeaderOrigin
-from mojo_curl.http import AltSvcControl, HeaderOption, HstsControl, HTTPVersion, TimeCondition, WsOption
+from mojo_curl.http import AltSvcControl, HeaderOption, HSTSControl, HTTPVersion, TimeCondition, WSOption
 from mojo_curl.info import Info
 from mojo_curl.list import CurlList
 from mojo_curl.mail import UploadFlag
 from mojo_curl.mime import Mime, MimeOption
-from mojo_curl.network import IpResolve, Netrc, ProxyError, ProxyType
+from mojo_curl.network import IPResolve, NetRC, ProxyError, ProxyType
 from mojo_curl.option import Option
 from mojo_curl.result import Result
-from mojo_curl.rtsp import RtspRequest
+from mojo_curl.rtsp import RTSPRequest
 from mojo_curl.share import Share
 from mojo_curl.ssl import SSLVersion, UseSSL
 from mojo_curl.ssl_options import SSLOption
-from mojo_curl.url import Url
+from mojo_curl.url import URL
 from std.collections.string.string import CStringSpan
 from std.ffi import ErrNo, c_char, c_long, c_ulong
 from std.pathlib import Path
@@ -196,7 +196,7 @@ struct Easy(Movable):
     """The body passed to `mime_post`. libcurl reads it during every transfer, so the handle owns it."""
     var _share: Optional[Share]
     """The share passed to `share`. libcurl uses it until the handle is closed, so the handle keeps it alive."""
-    var _url: Optional[Url]
+    var _url: Optional[URL]
     """The URL passed to `curlu`. libcurl reads it during every transfer, so the handle owns it."""
     var _error_buffer: List[c_char]
     """The buffer libcurl writes its detailed error messages into (`CURLOPT_ERRORBUFFER`).
@@ -845,8 +845,8 @@ struct Easy(Movable):
         """
         return self.set_option(Option.URL, url.as_c_string_span())
 
-    def curlu[origin: MutOrigin, //](ref[origin] self, var url: Url) raises CurlError -> ref[origin] Self:
-        """Set the URL to transfer from a parsed `Url`, instead of a string.
+    def curlu[origin: MutOrigin, //](ref[origin] self, var url: URL) raises CurlError -> ref[origin] Self:
+        """Set the URL to transfer from a parsed `URL`, instead of a string.
 
         When both are set, this takes precedence over `url()`. The handle keeps `url`, so
         changing it means calling this again.
@@ -1285,7 +1285,7 @@ struct Easy(Movable):
     def hsts[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
         """Read and write the HSTS cache in this file.
 
-        libcurl loads it when the option is set and saves it when the handle is closed, unless `hsts_ctrl` includes `HstsControl.READ_ONLY_FILE`. Setting this also enables HSTS.
+        libcurl loads it when the option is set and saves it when the handle is closed, unless `hsts_ctrl` includes `HSTSControl.READ_ONLY_FILE`. Setting this also enables HSTS.
 
         By default this option is not set and corresponds to `CURLOPT_HSTS`.
 
@@ -1300,10 +1300,10 @@ struct Easy(Movable):
         """
         return self.set_option(Option.HSTS, path)
 
-    def hsts_ctrl[origin: MutOrigin, //](ref[origin] self, control: HstsControl) raises CurlError -> ref[origin] Self:
+    def hsts_ctrl[origin: MutOrigin, //](ref[origin] self, control: HSTSControl) raises CurlError -> ref[origin] Self:
         """Enable HSTS (HTTP Strict Transport Security).
 
-        With `HstsControl.ENABLE`, `http://` URLs for hosts that sent a `Strict-Transport-Security` header are switched to `https://`.
+        With `HSTSControl.ENABLE`, `http://` URLs for hosts that sent a `Strict-Transport-Security` header are switched to `https://`.
 
         By default HSTS is off and corresponds to `CURLOPT_HSTS_CTRL`.
 
@@ -2113,10 +2113,10 @@ struct Easy(Movable):
 
     def gssapi_delegation[
         origin: MutOrigin, //
-    ](ref[origin] self, delegation: GssapiDelegation) raises CurlError -> ref[origin] Self:
+    ](ref[origin] self, delegation: GSSAPIDelegation) raises CurlError -> ref[origin] Self:
         """Choose whether GSS-API authentication may delegate the user's credentials to the server.
 
-        By default this is `GssapiDelegation.none` and corresponds to `CURLOPT_GSSAPI_DELEGATION`.
+        By default this is `GSSAPIDelegation.none` and corresponds to `CURLOPT_GSSAPI_DELEGATION`.
 
         Args:
             delegation: Whether credentials may be delegated.
@@ -2224,10 +2224,10 @@ struct Easy(Movable):
         """
         return self.set_option(Option.PROXY_AUTH, c_long(auth.bits))
 
-    def netrc[origin: MutOrigin, //](ref[origin] self, netrc: Netrc) raises CurlError -> ref[origin] Self:
+    def netrc[origin: MutOrigin, //](ref[origin] self, netrc: NetRC) raises CurlError -> ref[origin] Self:
         """Enable .netrc parsing.
 
-        By default the .netrc file is ignored (`Netrc.ignored`). Corresponds to `CURLOPT_NETRC`.
+        By default the .netrc file is ignored (`NetRC.ignored`). Corresponds to `CURLOPT_NETRC`.
 
         Args:
             netrc: The netrc option value.
@@ -2246,7 +2246,7 @@ struct Easy(Movable):
     def netrc_file[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
         """Read user names and passwords from this file instead of `~/.netrc`.
 
-        The file is only read when `netrc` is set to `Netrc.optional` or `Netrc.required`.
+        The file is only read when `netrc` is set to `NetRC.optional` or `NetRC.required`.
 
         By default this option is not set and corresponds to `CURLOPT_NETRC_FILE`.
 
@@ -3415,14 +3415,14 @@ struct Easy(Movable):
         """
         return self.set_option(Option.CONNECT_TIMEOUT_MS, c_long(timeout_ms))
 
-    def ip_resolve[origin: MutOrigin, //](ref[origin] self, resolve: IpResolve) raises CurlError -> ref[origin] Self:
+    def ip_resolve[origin: MutOrigin, //](ref[origin] self, resolve: IPResolve) raises CurlError -> ref[origin] Self:
         """Specify which IP protocol version to use.
 
         Allows an application to select what kind of IP addresses to use when
         resolving host names. This is only interesting when using host names
         that resolve addresses using more than one version of IP.
 
-        By default this value is `IpResolve.any` and corresponds to `CURLOPT_IPRESOLVE`.
+        By default this value is `IPResolve.any` and corresponds to `CURLOPT_IPRESOLVE`.
 
         Args:
             resolve: The IP resolve preference value.
@@ -6652,10 +6652,10 @@ struct Easy(Movable):
 
     def ftp_create_missing_dirs[
         origin: MutOrigin, //
-    ](ref[origin] self, create: FtpCreateDirs) raises CurlError -> ref[origin] Self:
+    ](ref[origin] self, create: FTPCreateDirs) raises CurlError -> ref[origin] Self:
         """Create directories in the upload path that do not exist on the server. Works for FTP and SFTP.
 
-        By default this is `FtpCreateDirs.none` and corresponds to `CURLOPT_FTP_CREATE_MISSING_DIRS`.
+        By default this is `FTPCreateDirs.none` and corresponds to `CURLOPT_FTP_CREATE_MISSING_DIRS`.
 
         Args:
             create: Whether to create missing directories.
@@ -6670,10 +6670,10 @@ struct Easy(Movable):
 
     def ftp_file_method[
         origin: MutOrigin, //
-    ](ref[origin] self, method: FtpFileMethod) raises CurlError -> ref[origin] Self:
+    ](ref[origin] self, method: FTPFileMethod) raises CurlError -> ref[origin] Self:
         """Choose how libcurl changes to the directory of the file in the URL.
 
-        By default this is `FtpFileMethod.multi_cwd` and corresponds to `CURLOPT_FTP_FILEMETHOD`.
+        By default this is `FTPFileMethod.multi_cwd` and corresponds to `CURLOPT_FTP_FILEMETHOD`.
 
         Args:
             method: How to reach the file.
@@ -6706,12 +6706,12 @@ struct Easy(Movable):
         """
         return self.set_option(Option.FTP_SKIP_PASV_IP, _c_long_bool(enable))
 
-    def ftp_ssl_ccc[origin: MutOrigin, //](ref[origin] self, ccc: FtpSslCcc) raises CurlError -> ref[origin] Self:
+    def ftp_ssl_ccc[origin: MutOrigin, //](ref[origin] self, ccc: FTPSSLCCC) raises CurlError -> ref[origin] Self:
         """Drop TLS on the FTP control connection after authenticating (`CCC`).
 
         Firewalls that need to read the control connection, for example to open ports for active FTP, need this.
 
-        By default this is `FtpSslCcc.none` and corresponds to `CURLOPT_FTP_SSL_CCC`.
+        By default this is `FTPSSLCCC.none` and corresponds to `CURLOPT_FTP_SSL_CCC`.
 
         Args:
             ccc: Whether and how to send `CCC`.
@@ -6778,10 +6778,10 @@ struct Easy(Movable):
         """
         return self.set_option(Option.FTP_USE_PRET, _c_long_bool(enable))
 
-    def ftp_ssl_auth[origin: MutOrigin, //](ref[origin] self, auth: FtpSslAuth) raises CurlError -> ref[origin] Self:
+    def ftp_ssl_auth[origin: MutOrigin, //](ref[origin] self, auth: FTPSSLAuth) raises CurlError -> ref[origin] Self:
         """Choose whether to ask the server for TLS with `AUTH SSL` or `AUTH TLS` first, when `use_ssl` asks for TLS.
 
-        By default this is `FtpSslAuth.default` and corresponds to `CURLOPT_FTPSSLAUTH`.
+        By default this is `FTPSSLAuth.default` and corresponds to `CURLOPT_FTPSSLAUTH`.
 
         Args:
             auth: Which `AUTH` command to try first.
@@ -7000,10 +7000,10 @@ struct Easy(Movable):
         """
         return self.set_option(Option.XOAUTH2_BEARER, token.as_c_string_span())
 
-    def ssh_auth_types[origin: MutOrigin, //](ref[origin] self, types: SshAuth) raises CurlError -> ref[origin] Self:
+    def ssh_auth_types[origin: MutOrigin, //](ref[origin] self, types: SSHAuth) raises CurlError -> ref[origin] Self:
         """Set which SSH authentication methods to allow.
 
-        By default this is `SshAuth.ANY` and corresponds to `CURLOPT_SSH_AUTH_TYPES`.
+        By default this is `SSHAuth.ANY` and corresponds to `CURLOPT_SSH_AUTH_TYPES`.
 
         Args:
             types: The methods to allow.
@@ -7202,10 +7202,10 @@ struct Easy(Movable):
 
     def rtsp_request[
         origin: MutOrigin, //
-    ](ref[origin] self, request: RtspRequest) raises CurlError -> ref[origin] Self:
+    ](ref[origin] self, request: RTSPRequest) raises CurlError -> ref[origin] Self:
         """Set the RTSP request to send.
 
-        By default this is `RtspRequest.options` and corresponds to `CURLOPT_RTSP_REQUEST`.
+        By default this is `RTSPRequest.options` and corresponds to `CURLOPT_RTSP_REQUEST`.
 
         Args:
             request: The request to send.
@@ -7289,7 +7289,7 @@ struct Easy(Movable):
         return self.set_option(Option.RTSP_CLIENT_CSEQ, c_long(cseq))
 
     def rtsp_server_cseq[origin: MutOrigin, //](ref[origin] self, cseq: Int) raises CurlError -> ref[origin] Self:
-        """Set the `CSeq` number to expect in the next request from the server, for `RtspRequest.receive`.
+        """Set the `CSeq` number to expect in the next request from the server, for `RTSPRequest.receive`.
 
         By default this is 0 and corresponds to `CURLOPT_RTSP_SERVER_CSEQ`.
 
@@ -7380,7 +7380,7 @@ struct Easy(Movable):
         """
         return self.set_option(Option.TFTP_NO_OPTIONS, _c_long_bool(enable))
 
-    def ws_options[origin: MutOrigin, //](ref[origin] self, options: WsOption) raises CurlError -> ref[origin] Self:
+    def ws_options[origin: MutOrigin, //](ref[origin] self, options: WSOption) raises CurlError -> ref[origin] Self:
         """Set WebSocket options, for `ws://` and `wss://` URLs.
 
         By default no options are set and corresponds to `CURLOPT_WS_OPTIONS`.
@@ -7414,14 +7414,14 @@ struct Easy(Movable):
 
     def httpsig_algorithm[
         origin: MutOrigin, //
-    ](ref[origin] self, algorithm: HttpSigAlgorithm) raises CurlError -> ref[origin] Self:
+    ](ref[origin] self, algorithm: HTTPSigAlgorithm) raises CurlError -> ref[origin] Self:
         """Sign HTTP requests (RFC 9421 message signatures) with this algorithm.
 
         Set the key with `httpsig_key` and its ID with `httpsig_key_id`, and include `Auth.HTTPSIG` in `http_auth`.
 
         Only libcurl releases with HTTP message signature support know this option; older ones raise `Result.UNKNOWN_OPTION`.
 
-        By default this is `HttpSigAlgorithm.none` and corresponds to `CURLOPT_HTTPSIG_ALGORITHM`.
+        By default this is `HTTPSigAlgorithm.none` and corresponds to `CURLOPT_HTTPSIG_ALGORITHM`.
 
         Args:
             algorithm: The algorithm.

@@ -1,7 +1,7 @@
 from harness import TEST_ENDPOINT, run_suite
 from std.testing import TestSuite, assert_equal, assert_true
 
-from mojo_curl import Easy, IpResolve, Netrc
+from mojo_curl import Easy, IPResolve, NetRC
 
 
 # ── Behavior options ──────────────────────────────────────────────────────────
@@ -42,7 +42,7 @@ def test_ip_resolve_any_returns_ok() raises -> None:
     var easy = Easy()
     _ = easy.url(TEST_ENDPOINT + "/get")
     # CURL_IPRESOLVE_WHATEVER = 0
-    _ = easy.ip_resolve(IpResolve.any)
+    _ = easy.ip_resolve(IPResolve.any)
     easy.perform()
 
 
@@ -158,7 +158,7 @@ def test_netrc_returns_ok() raises -> None:
     var easy = Easy()
     _ = easy.url(TEST_ENDPOINT + "/get")
     # CURL_NETRC_OPTIONAL = 1
-    _ = easy.netrc(Netrc.optional)
+    _ = easy.netrc(NetRC.optional)
     easy.perform()
 
 

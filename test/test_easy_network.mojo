@@ -4,7 +4,7 @@ from std.pathlib import Path
 from std.tempfile import mkdtemp
 from std.testing import TestSuite, assert_equal, assert_true
 
-from mojo_curl import AltSvcControl, Auth, CurlError, Easy, GssapiDelegation, HeaderOption, HstsControl, Netrc, Result
+from mojo_curl import AltSvcControl, Auth, CurlError, Easy, GSSAPIDelegation, HeaderOption, HSTSControl, NetRC, Result
 
 
 # ── helpers ───────────────────────────────────────────────────────────────────
@@ -76,7 +76,7 @@ def test_netrc_file_supplies_credentials() raises -> None:
     var netrc = dir / "netrc"
     netrc.write_text("machine " + _host() + " login user password passwd\n")
     var easy = Easy()
-    _ = easy.url(TEST_ENDPOINT + "/basic-auth/user/passwd").netrc(Netrc.required).netrc_file(netrc)
+    _ = easy.url(TEST_ENDPOINT + "/basic-auth/user/passwd").netrc(NetRC.required).netrc_file(netrc)
     easy.perform()
     assert_equal(easy.response_code(), 200)
     remove(netrc)
@@ -92,7 +92,7 @@ def test_hsts_cache_file_is_written() raises -> None:
     var easy = Easy()
     _ = (
         easy.url(TEST_ENDPOINT + "/response-headers?Strict-Transport-Security=max-age%3D3600")
-        .hsts_ctrl(HstsControl.ENABLE)
+        .hsts_ctrl(HSTSControl.ENABLE)
         .hsts(cache)
     )
     easy.perform()
@@ -139,7 +139,7 @@ def test_general_options_allow_transfer() raises -> None:
         .socks5_gssapi_nec(enable=False)
         .ssl_enable_alpn()
         .ca_cache_timeout(3600)
-        .gssapi_delegation(GssapiDelegation.none)
+        .gssapi_delegation(GSSAPIDelegation.none)
         .alt_svc_ctrl(AltSvcControl.H1 | AltSvcControl.H2)
         .alt_svc(alt_svc)
     )

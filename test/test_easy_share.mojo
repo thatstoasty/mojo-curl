@@ -3,7 +3,7 @@ from mojo_curl.curl.types import CURLSHE_IN_USE, MutExternalPointer
 from std.ffi import c_char, c_size_t
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
-from mojo_curl import CurlError, Easy, Result, Share, ShareData, Url, UrlPart
+from mojo_curl import URL, CurlError, Easy, Result, Share, ShareData, URLPart
 
 
 def _collect(
@@ -75,8 +75,8 @@ def test_setter_error_has_no_detail() raises -> None:
 # ── curlu ─────────────────────────────────────────────────────────────────────
 
 def test_curlu_transfer() raises -> None:
-    var url = Url(TEST_ENDPOINT)
-    _ = url.set(UrlPart.path, "/get").set(UrlPart.query, "source=curlu")
+    var url = URL(TEST_ENDPOINT)
+    _ = url.set(URLPart.path, "/get").set(URLPart.query, "source=curlu")
     var easy = Easy()
     _ = easy.url(TEST_ENDPOINT + "/status/500").curlu(url^).write_function(_discard)
     easy.perform()
@@ -87,7 +87,7 @@ def test_curlu_transfer() raises -> None:
 
 def test_reset_forgets_curlu() raises -> None:
     var easy = Easy()
-    _ = easy.curlu(Url(TEST_ENDPOINT + "/status/500"))
+    _ = easy.curlu(URL(TEST_ENDPOINT + "/status/500"))
     easy.reset()
     _ = easy.url(TEST_ENDPOINT + "/get").write_function(_discard)
     easy.perform()

@@ -867,16 +867,6 @@ struct Option(TrivialRegisterPassable):
     """The identifier of the key used to sign HTTP messages."""
     comptime HTTPSIG_HEADERS: Self = CURLOPT_HTTPSIG_HEADERS
     """The headers and other message components to include in HTTP message signatures."""
-
-    @implicit
-    def __init__(out self, value: Int):
-        """Initialize an Option with an integer value.
-
-        Args:
-            value: The integer value corresponding to a CURLoption.
-        """
-        self.value = c_int(value)
-
     comptime HEADER_DATA: Self = CURLOPT_HEADERDATA
     """[CURLOPT_HEADERDATA] Pointer passed to the header callback."""
     comptime SSL_VERIFY_STATUS: Self = CURLOPT_SSL_VERIFYSTATUS
@@ -893,6 +883,15 @@ struct Option(TrivialRegisterPassable):
     """[CURLOPT_TLS13_CIPHERS] TLS 1.3 cipher suites to use."""
     comptime PROXY_TLS13_CIPHERS: Self = CURLOPT_PROXY_TLS13_CIPHERS
     """[CURLOPT_PROXY_TLS13_CIPHERS] TLS 1.3 cipher suites to use for the HTTPS proxy."""
+
+    @implicit
+    def __init__(out self, value: Int):
+        """Initialize an Option with an integer value.
+
+        Args:
+            value: The integer value corresponding to a CURLoption.
+        """
+        self.value = c_int(value)
 
     @implicit
     def __init__(out self, value: c_int):

@@ -20,7 +20,7 @@ from std.ffi import c_char, c_int, c_long, c_size_t
 from std.pathlib import Path
 
 
-struct Mime(Movable):
+struct Mime:
     """The parts of a multipart (MIME) body, such as an HTML form with a file upload.
 
     Create one with `Easy.new_mime`, add parts with `add_part`, then hand it to

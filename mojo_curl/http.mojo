@@ -288,7 +288,7 @@ struct AltSvcControl(Equatable, TrivialRegisterPassable, Writable):
 
 
 @fieldwise_init
-struct HstsControl(Equatable, TrivialRegisterPassable, Writable):
+struct HSTSControl(Equatable, TrivialRegisterPassable, Writable):
     """HSTS (HTTP Strict Transport Security) settings, for `Easy.hsts_ctrl()` (`CURLOPT_HSTS_CTRL`).
 
     Combine flags with `|`, and test for one with `in`.
@@ -359,7 +359,7 @@ struct HstsControl(Equatable, TrivialRegisterPassable, Writable):
 
 
 @fieldwise_init
-struct WsOption(Equatable, TrivialRegisterPassable, Writable):
+struct WSOption(Equatable, TrivialRegisterPassable, Writable):
     """WebSocket settings, for `Easy.ws_options()` (`CURLOPT_WS_OPTIONS`).
 
     Combine flags with `|`, and test for one with `in`.

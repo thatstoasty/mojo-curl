@@ -18,7 +18,7 @@ from mojo_curl.curl.types import (
 from std.ffi import c_long
 
 
-enum FtpSslAuth(Equatable, ImplicitlyCopyable, Writable):
+enum FTPSSLAuth(Equatable, ImplicitlyCopyable, Writable):
     """Which FTP `AUTH` command to try first, for `Easy.ftp_ssl_auth()` (`CURLOPT_FTPSSLAUTH`)."""
 
     case default
@@ -59,7 +59,7 @@ enum FtpSslAuth(Equatable, ImplicitlyCopyable, Writable):
                 writer.write("CURLFTPAUTH_TLS")
 
 
-enum FtpFileMethod(Equatable, ImplicitlyCopyable, Writable):
+enum FTPFileMethod(Equatable, ImplicitlyCopyable, Writable):
     """How libcurl reaches a file on an FTP server, for `Easy.ftp_file_method()` (`CURLOPT_FTP_FILEMETHOD`)."""
 
     case default
@@ -107,7 +107,7 @@ enum FtpFileMethod(Equatable, ImplicitlyCopyable, Writable):
                 writer.write("CURLFTPMETHOD_SINGLECWD")
 
 
-enum FtpSslCcc(Equatable, ImplicitlyCopyable, Writable):
+enum FTPSSLCCC(Equatable, ImplicitlyCopyable, Writable):
     """Whether to drop TLS on the FTP control connection after authenticating, for `Easy.ftp_ssl_ccc()` (`CURLOPT_FTP_SSL_CCC`).
     """
 
@@ -149,7 +149,7 @@ enum FtpSslCcc(Equatable, ImplicitlyCopyable, Writable):
                 writer.write("CURLFTPSSL_CCC_ACTIVE")
 
 
-enum FtpCreateDirs(Equatable, ImplicitlyCopyable, Writable):
+enum FTPCreateDirs(Equatable, ImplicitlyCopyable, Writable):
     """Whether to create missing directories on an FTP or SFTP upload, for `Easy.ftp_create_missing_dirs()` (`CURLOPT_FTP_CREATE_MISSING_DIRS`).
     """
 

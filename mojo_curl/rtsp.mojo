@@ -16,7 +16,7 @@ from mojo_curl.curl.types import (
 from std.ffi import c_long
 
 
-enum RtspRequest(Equatable, ImplicitlyCopyable, Writable):
+enum RTSPRequest(Equatable, ImplicitlyCopyable, Writable):
     """The RTSP request to send, for `Easy.rtsp_request()` (`CURLOPT_RTSP_REQUEST`)."""
 
     case options

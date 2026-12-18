@@ -15,21 +15,21 @@ from std.tempfile import mkdtemp
 from std.testing import TestSuite, assert_equal, assert_true
 
 from mojo_curl import (
+    FTPSSLCCC,
     Auth,
     CurlError,
     Easy,
-    FtpCreateDirs,
-    FtpFileMethod,
-    FtpSslAuth,
-    FtpSslCcc,
-    HttpSigAlgorithm,
+    FTPCreateDirs,
+    FTPFileMethod,
+    FTPSSLAuth,
+    HTTPSigAlgorithm,
     MimeOption,
     Result,
-    RtspRequest,
-    SshAuth,
+    RTSPRequest,
+    SSHAuth,
     UploadFlag,
     UseSSL,
-    WsOption,
+    WSOption,
 )
 
 
@@ -115,14 +115,14 @@ def test_ftp_options_accepted() raises -> None:
             .dir_list_only()
             .ftp_account("account")
             .ftp_alternative_to_user("SITE AUTH")
-            .ftp_create_missing_dirs(FtpCreateDirs.create_retry)
-            .ftp_file_method(FtpFileMethod.single_cwd)
+            .ftp_create_missing_dirs(FTPCreateDirs.create_retry)
+            .ftp_file_method(FTPFileMethod.single_cwd)
             .ftp_skip_pasv_ip()
-            .ftp_ssl_ccc(FtpSslCcc.passive)
+            .ftp_ssl_ccc(FTPSSLCCC.passive)
             .ftp_use_eprt(enable=False)
             .ftp_use_epsv(enable=False)
             .ftp_use_pret()
-            .ftp_ssl_auth(FtpSslAuth.tls)
+            .ftp_ssl_auth(FTPSSLAuth.tls)
             .use_ssl(UseSSL.attempt)
             .accept_timeout(5000)
             .new_directory_perms(0o700)
@@ -168,7 +168,7 @@ def test_ssh_options_accepted() raises -> None:
     var easy = Easy()
     try:
         _ = (
-            easy.ssh_auth_types(SshAuth.PUBLICKEY | SshAuth.PASSWORD)
+            easy.ssh_auth_types(SSHAuth.PUBLICKEY | SSHAuth.PASSWORD)
             .ssh_public_key_file(Path("/nonexistent/id.pub"))
             .ssh_private_key_file(Path("/nonexistent/id"))
             .ssh_known_hosts(Path("/nonexistent/known_hosts"))
@@ -189,7 +189,7 @@ def test_rtsp_options_accepted() raises -> None:
     var easy = Easy()
     try:
         _ = (
-            easy.rtsp_request(RtspRequest.describe)
+            easy.rtsp_request(RTSPRequest.describe)
             .rtsp_session_id("12345678")
             .rtsp_stream_uri("rtsp://example.com/stream")
             .rtsp_transport("RTP/AVP;unicast;client_port=4588-4589")
@@ -209,7 +209,7 @@ def test_tftp_ws_and_mime_options_accepted() raises -> None:
     except e:
         _accept_or_not_built_in(e)
     try:
-        _ = easy.ws_options(WsOption.NO_AUTO_PONG)
+        _ = easy.ws_options(WSOption.NO_AUTO_PONG)
     except e:
         _accept_or_not_built_in(e)
     _ = easy.mime_options(MimeOption.FORM_ESCAPE)
@@ -219,7 +219,7 @@ def test_httpsig_options_accepted() raises -> None:
     var easy = Easy()
     try:
         _ = (
-            easy.httpsig_algorithm(HttpSigAlgorithm.hmac_sha256)
+            easy.httpsig_algorithm(HTTPSigAlgorithm.hmac_sha256)
             .httpsig_key("secret")
             .httpsig_key_id("key-1")
             .httpsig_headers("@method @authority @path")

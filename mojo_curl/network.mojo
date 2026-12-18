@@ -54,7 +54,7 @@ from mojo_curl.curl.types import (
 from std.ffi import c_long
 
 
-enum IpResolve(Equatable, ImplicitlyCopyable, Writable):
+enum IPResolve(Equatable, ImplicitlyCopyable, Writable):
     """IP versions for `Easy.ip_resolve()` (`CURLOPT_IPRESOLVE`)."""
 
     case any
@@ -178,7 +178,7 @@ enum ProxyType(Equatable, ImplicitlyCopyable, Writable):
                 writer.write("CURLPROXY_HTTPS3")
 
 
-enum Netrc(Equatable, ImplicitlyCopyable, Writable):
+enum NetRC(Equatable, ImplicitlyCopyable, Writable):
     """`.netrc` handling for `Easy.netrc()` (`CURLOPT_NETRC`)."""
 
     case ignored

@@ -132,7 +132,7 @@ struct Auth(Equatable, TrivialRegisterPassable, Writable):
 
 
 @fieldwise_init
-struct SshAuth(Equatable, TrivialRegisterPassable, Writable):
+struct SSHAuth(Equatable, TrivialRegisterPassable, Writable):
     """SSH authentication methods, for `Easy.ssh_auth_types()` (`CURLOPT_SSH_AUTH_TYPES`).
 
     Combine flags with `|`, and test for one with `in`.
@@ -220,7 +220,7 @@ struct SshAuth(Equatable, TrivialRegisterPassable, Writable):
         flags.finish(writer, "CURLSSH_AUTH_NONE")
 
 
-enum GssapiDelegation(Equatable, ImplicitlyCopyable, Writable):
+enum GSSAPIDelegation(Equatable, ImplicitlyCopyable, Writable):
     """Whether GSS-API may delegate credentials to the server, for `Easy.gssapi_delegation()` (`CURLOPT_GSSAPI_DELEGATION`).
     """
 
@@ -262,7 +262,7 @@ enum GssapiDelegation(Equatable, ImplicitlyCopyable, Writable):
                 writer.write("CURLGSSAPI_DELEGATION_FLAG")
 
 
-enum HttpSigAlgorithm(Equatable, ImplicitlyCopyable, Writable):
+enum HTTPSigAlgorithm(Equatable, ImplicitlyCopyable, Writable):
     """The algorithm for HTTP message signatures, for `Easy.httpsig_algorithm()` (`CURLOPT_HTTPSIG_ALGORITHM`)."""
 
     case none

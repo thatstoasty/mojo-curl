@@ -36,11 +36,11 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `curl_hstsentry`, `curl_index` and `curl_khkey`; and the `CURLSTScode`,
   `curl_khtype`, `curl_khstat` and `curl_khmatch` values, plus
   `CURL_PREREQFUNC_OK` and `CURL_PREREQFUNC_ABORT`.
-- Enums for options that take one of a set of values: `UseSSL`, `FtpSslAuth`,
-  `FtpFileMethod`, `FtpSslCcc`, `RtspRequest`, `GssapiDelegation` and
+- Enums for options that take one of a set of values: `UseSSL`, `FTPSSLAuth`,
+  `FTPFileMethod`, `FTPSSLCCC`, `RTSPRequest`, `GSSAPIDelegation` and
   `HeaderOption`.
-- Bitflag types for options that take a set of flags: `Auth`, `SshAuth`,
-  `AltSvcControl`, `HstsControl`, `WsOption`, `MimeOption` and `UploadFlag`.
+- Bitflag types for options that take a set of flags: `Auth`, `SSHAuth`,
+  `AltSvcControl`, `HSTSControl`, `WSOption`, `MimeOption` and `UploadFlag`.
   Flags combine with `|` and `&`, `in` tests for one, and printing one writes
   the libcurl constant names. `SSLOption` gains the same operators, so its
   options can now be combined.
@@ -96,7 +96,7 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   - `ws_options` for WebSocket and `mime_options` for MIME bodies.
   - HTTP message signatures: `httpsig_algorithm`, `httpsig_key`,
     `httpsig_key_id` and `httpsig_headers`.
-- `FtpCreateDirs` and `HttpSigAlgorithm` enums, and in `mojo_curl.curl.types`
+- `FTPCreateDirs` and `HTTPSigAlgorithm` enums, and in `mojo_curl.curl.types`
   the `CURLFTP_CREATE_DIR*` and `CURLHTTPSIG_*` constants they use.
 - `CurlError.detail`, libcurl's detailed message for a failed transfer, such as
   which host could not be resolved. Every `Easy` handle now gives libcurl an
@@ -106,9 +106,9 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   TLS sessions, connections, the public suffix list or the HSTS cache between
   handles, and `Easy.share` to use one. Copies of a `Share` refer to the same
   libcurl share handle, and each handle using it keeps it alive.
-- `Url`, with `UrlPart`, `UrlFlag` and `UrlError`, over libcurl's URL API: parse
+- `URL`, with `URLPart`, `URLFlag` and `URLError`, over libcurl's URL API: parse
   a URL, get, set and clear its parts, and resolve relative URLs. `Easy.curlu`
-  transfers a `Url` instead of the string given to `Easy.url`.
+  transfers a `URL` instead of the string given to `Easy.url`.
 - In `mojo_curl.curl`, bindings for `curl_share_init`, `curl_share_setopt`,
   `curl_share_cleanup`, `curl_share_strerror`, `curl_url`, `curl_url_cleanup`,
   `curl_url_dup`, `curl_url_get`, `curl_url_set` and `curl_url_strerror`, and the
@@ -213,7 +213,7 @@ changes; see **Migrating from 0.4.x** below.
   (`easy.http_headers(headers^)`) and stop calling `free()` on them.
 - Rename `post_fields` to `unsafe_post_fields`, or switch to `post_fields_copy`.
 - Replace integer arguments with the new enums, for example
-  `easy.ip_resolve(IpResolve.v6)` instead of `easy.ip_resolve(2)`.
+  `easy.ip_resolve(IPResolve.v6)` instead of `easy.ip_resolve(2)`.
 - Lowercase the `HTTPVersion` cases (`HTTPVersion.V1_1` is now `HTTPVersion.v1_1`).
 - Remove calls to `Easy.cleanup()`; the handle is freed when it is destroyed.
 - Pass a path, or `None`, to `cookie_file` and `cookie_jar`.
@@ -232,8 +232,8 @@ changes; see **Migrating from 0.4.x** below.
     shown when libcurl cannot be loaded.
 - `Easy.header(name, index=0, origin=HeaderOrigin.HEADER)` returns a single
   response header (`curl_easy_header`).
-- Enums for options that take one of a fixed set of values: `IpResolve`,
-  `ProxyType`, `Netrc` and `TimeCondition`. Each has `code()` for the raw
+- Enums for options that take one of a fixed set of values: `IPResolve`,
+  `ProxyType`, `NetRC` and `TimeCondition`. Each has `code()` for the raw
   libcurl value, and printing one shows the libcurl constant name.
 - `HTTPVersion.v3_only`, and the `ProxyType` cases `https`, `https2` and `https3`.
 - `Easy.get_info_off_t()` for `curl_off_t` information.

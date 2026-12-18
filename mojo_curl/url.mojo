@@ -49,8 +49,8 @@ from std.collections.string.string import CStringSpan
 from std.ffi import c_char, c_int, c_long, c_uint
 
 
-enum UrlPart(Equatable, ImplicitlyCopyable, Writable):
-    """A part of a URL, for `Url.get()` and `Url.set()`."""
+enum URLPart(Equatable, ImplicitlyCopyable, Writable):
+    """A part of a URL, for `URL.get()` and `URL.set()`."""
 
     case url
     """The whole URL."""
@@ -147,8 +147,8 @@ enum UrlPart(Equatable, ImplicitlyCopyable, Writable):
 
 
 @fieldwise_init
-struct UrlFlag(Equatable, TrivialRegisterPassable, Writable):
-    """Flags that change how `Url` parses, gets and sets URLs.
+struct URLFlag(Equatable, TrivialRegisterPassable, Writable):
+    """Flags that change how `URL` parses, gets and sets URLs.
 
     Combine flags with `|`, and test for one with `in`.
     """
@@ -262,7 +262,7 @@ struct UrlFlag(Equatable, TrivialRegisterPassable, Writable):
 
 
 @fieldwise_init
-struct UrlError(Copyable, Writable):
+struct URLError(Copyable, Writable):
     """A URL API call failed with a `CURLUcode`."""
 
     var code: CURLUcode
@@ -274,18 +274,18 @@ struct UrlError(Copyable, Writable):
         Args:
             writer: The writer to write to.
         """
-        writer.write("UrlError(", self.code, "): ", CStringSpan(unsafe_from_ptr=curl_url_strerror(self.code)))
+        writer.write("URLError(", self.code, "): ", CStringSpan(unsafe_from_ptr=curl_url_strerror(self.code)))
 
 
-struct Url(Copyable, Writable):
+struct URL(Copyable, Writable):
     """A URL, parsed by libcurl, whose parts can be read and changed.
 
     ```mojo
-    from mojo_curl import Url, UrlPart
+    from mojo_curl import URL, URLPart
 
-    var url = Url("https://example.com/search?q=mojo")
-    print(url.get(UrlPart.host))  # example.com
-    _ = url.set(UrlPart.path, "/docs").clear(UrlPart.query)
+    var url = URL("https://example.com/search?q=mojo")
+    print(url.get(URLPart.host))  # example.com
+    _ = url.set(URLPart.path, "/docs").clear(URLPart.query)
     print(url)  # https://example.com/docs
     ```
 
@@ -297,28 +297,28 @@ struct Url(Copyable, Writable):
     var _handle: CURLU
     """The libcurl URL handle (`CURLU *`), owned by this value."""
 
-    def __init__(out self) raises UrlError:
+    def __init__(out self) raises URLError:
         """Creates an empty URL. Set at least the scheme and host before using it.
 
         Raises:
-            UrlError: `CURLUE_OUT_OF_MEMORY` if libcurl cannot allocate the handle.
+            URLError: `CURLUE_OUT_OF_MEMORY` if libcurl cannot allocate the handle.
         """
         guard case .some(handle) = curl_url() else:
-            raise UrlError(CURLUE_OUT_OF_MEMORY)
+            raise URLError(CURLUE_OUT_OF_MEMORY)
         self._handle = handle
 
-    def __init__(out self, var url: String, flags: UrlFlag = UrlFlag.NONE) raises UrlError:
+    def __init__(out self, var url: String, flags: URLFlag = URLFlag.NONE) raises URLError:
         """Parses a URL.
 
         Args:
             url: The URL. It must be absolute unless `flags` lets libcurl guess the scheme.
-            flags: How to parse it, such as `UrlFlag.GUESS_SCHEME` or `UrlFlag.NON_SUPPORT_SCHEME`.
+            flags: How to parse it, such as `URLFlag.GUESS_SCHEME` or `URLFlag.NON_SUPPORT_SCHEME`.
 
         Raises:
-            UrlError: If libcurl cannot parse it, such as `CURLUE_MALFORMED_INPUT`.
+            URLError: If libcurl cannot parse it, such as `CURLUE_MALFORMED_INPUT`.
         """
         self = Self()
-        _ = self.set(UrlPart.url, url^, flags)
+        _ = self.set(URLPart.url, url^, flags)
 
     def __init__(out self, *, copy: Self):
         """Copies a URL.
@@ -345,25 +345,25 @@ struct Url(Copyable, Writable):
         """
         return self._handle
 
-    def get(self, part: UrlPart, flags: UrlFlag = UrlFlag.NONE) raises UrlError -> String:
+    def get(self, part: URLPart, flags: URLFlag = URLFlag.NONE) raises URLError -> String:
         """Returns a part of the URL.
 
         Args:
-            part: The part to get, or `UrlPart.url` for the whole URL.
-            flags: How to get it, such as `UrlFlag.URLDECODE` or `UrlFlag.DEFAULT_PORT`.
+            part: The part to get, or `URLPart.url` for the whole URL.
+            flags: How to get it, such as `URLFlag.URLDECODE` or `URLFlag.DEFAULT_PORT`.
 
         Returns:
             The part.
 
         Raises:
-            UrlError: If the URL has no such part, such as `CURLUE_NO_QUERY`, or it cannot be returned.
+            URLError: If the URL has no such part, such as `CURLUE_NO_QUERY`, or it cannot be returned.
         """
         var data: Optional[MutExternalPointer[c_char]] = None
         var code = curl_url_get(self._handle, c_int(part.code()), Pointer(to=data), flags.bits)
         if code != CURLUE_OK:
-            raise UrlError(code)
+            raise URLError(code)
         guard case .some(ptr) = data else:
-            raise UrlError(CURLUE_OUT_OF_MEMORY)
+            raise URLError(CURLUE_OUT_OF_MEMORY)
         # libcurl allocated the part; copy it, then hand it back to libcurl to free.
         var value = String(unsafe_from_utf8_ptr=ptr)
         curl_free(ptr.unsafe_bitcast[NoneType]())
@@ -371,33 +371,33 @@ struct Url(Copyable, Writable):
 
     def set[
         origin: MutOrigin, //
-    ](ref[origin] self, part: UrlPart, var value: String, flags: UrlFlag = UrlFlag.NONE) raises UrlError -> ref[
+    ](ref[origin] self, part: URLPart, var value: String, flags: URLFlag = URLFlag.NONE) raises URLError -> ref[
         origin
     ] Self:
         """Sets a part of the URL.
 
-        Setting `UrlPart.url` parses a whole URL. If this URL already has one, a relative
+        Setting `URLPart.url` parses a whole URL. If this URL already has one, a relative
         URL is resolved against it, as a browser follows a link.
 
         Args:
             part: The part to set.
             value: The new value.
-            flags: How to set it, such as `UrlFlag.URLENCODE` or `UrlFlag.APPENDQUERY`.
+            flags: How to set it, such as `URLFlag.URLENCODE` or `URLFlag.APPENDQUERY`.
 
         Returns:
             A reference to this URL, for chaining.
 
         Raises:
-            UrlError: If the value is not valid for the part, such as `CURLUE_BAD_PORT_NUMBER`.
+            URLError: If the value is not valid for the part, such as `CURLUE_BAD_PORT_NUMBER`.
         """
         # libcurl copies the value.
         var code = curl_url_set(self._handle, c_int(part.code()), value.as_c_string_span().ptr(), flags.bits)
         if code != CURLUE_OK:
-            raise UrlError(code)
+            raise URLError(code)
         return self
 
-    def clear[origin: MutOrigin, //](ref[origin] self, part: UrlPart) raises UrlError -> ref[origin] Self:
-        """Removes a part of the URL. Clearing `UrlPart.url` clears every part.
+    def clear[origin: MutOrigin, //](ref[origin] self, part: URLPart) raises URLError -> ref[origin] Self:
+        """Removes a part of the URL. Clearing `URLPart.url` clears every part.
 
         Args:
             part: The part to remove.
@@ -406,12 +406,12 @@ struct Url(Copyable, Writable):
             A reference to this URL, for chaining.
 
         Raises:
-            UrlError: If libcurl cannot clear it.
+            URLError: If libcurl cannot clear it.
         """
         var none: Optional[ImmPointer[c_char, ImmStaticOrigin]] = None
         var code = curl_url_set(self._handle, c_int(part.code()), none, 0)
         if code != CURLUE_OK:
-            raise UrlError(code)
+            raise URLError(code)
         return self
 
     def write_to(self, mut writer: Some[Writer]):
@@ -421,6 +421,6 @@ struct Url(Copyable, Writable):
             writer: The writer to write to.
         """
         try:
-            writer.write(self.get(UrlPart.url))
+            writer.write(self.get(URLPart.url))
         except e:
             writer.write("<", e, ">")

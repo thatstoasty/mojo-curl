@@ -1,14 +1,14 @@
 # Converted from allexamples/netrc.c
 # Use credentials stored in a .netrc file
 
-from mojo_curl import Easy, Netrc, Option
+from mojo_curl import Easy, NetRC, Option
 
 
 def main() raises:
     var easy = Easy()
 
     # CURL_NETRC_OPTIONAL = 1: use .netrc when available, fall back to URL creds
-    _ = easy.netrc(Netrc.optional)
+    _ = easy.netrc(NetRC.optional)
 
     # Override the default .netrc file path
     var netrc_path: String = "/home/daniel/s3cr3ts.txt"
