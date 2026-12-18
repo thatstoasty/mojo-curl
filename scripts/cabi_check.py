@@ -58,6 +58,8 @@ class Struct:
     """Mojo field name -> C field name, where mojo_curl uses a different name."""
     module: str | None = None
     """The module to import it from, if mojo_curl reuses a type from elsewhere."""
+    bitfields: set[str] = field(default_factory=set)
+    """Mojo fields that hold a C bitfield, which `offsetof` and `sizeof` cannot take."""
 
 
 # Every struct in `mojo_curl/curl/` that mirrors a C struct's layout. Opaque handles
@@ -76,6 +78,14 @@ STRUCTS = [
         renames={"ca_info": "cainfo", "ca_path": "capath"},
     ),
     Struct("CURLMsg", "struct CURLMsg"),
+    Struct(
+        "curl_hstsentry",
+        "struct curl_hstsentry",
+        renames={"name_len": "namelen"},
+        bitfields={"include_sub_domains"},
+    ),
+    Struct("curl_index", "struct curl_index"),
+    Struct("curl_khkey", "struct curl_khkey", renames={"key_type": "keytype"}),
     Struct("curl_waitfd", "struct curl_waitfd"),
     # mojo_curl reuses the standard library's `struct sockaddr`, which `curl_sockaddr` embeds.
     Struct("sockaddr", "struct sockaddr", module="std.net._socket"),
@@ -103,6 +113,10 @@ TYPEDEFS = [
     ("curl_infotype", "curl_infotype"),
     ("curl_proxytype", "curl_proxytype"),
     ("curlsocktype", "curlsocktype"),
+    ("CURLSTScode", "CURLSTScode"),
+    ("curl_khtype", "enum curl_khtype"),
+    ("curl_khstat", "enum curl_khstat"),
+    ("curl_khmatch", "enum curl_khmatch"),
 ]
 
 # Mojo constant -> C name, where mojo_curl spells a libcurl constant differently.
@@ -234,11 +248,14 @@ def generator_source(constants: dict[str, str], structs: dict[str, str], typedef
 
 
 def rename_fields(checks: str) -> str:
-    """Rewrite Mojo field names to C ones where mojo_curl renamed a field."""
+    """Rewrite Mojo field names to C ones where mojo_curl renamed a field, and drop bitfield checks."""
     renames = {s.c_type: s.renames for s in STRUCTS if s.renames}
+    bitfields = {s.c_type: s.bitfields for s in STRUCTS if s.bitfields}
     out = []
     for line in checks.splitlines():
         m = FIELD_PATTERN.match(line)
+        if m and m.group(2) in bitfields.get(m.group(1), set()):
+            continue  # The struct's size and the next field's offset still pin its layout.
         if m and m.group(2) in renames.get(m.group(1), {}):
             line = f"CABI_FIELD({m.group(1)}, {renames[m.group(1)][m.group(2)]}, {m.group(3)}, {m.group(4)})"
         out.append(line)

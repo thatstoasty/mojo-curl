@@ -1,7 +1,14 @@
 """CURL easy interface for performing HTTP requests."""
 
 from mojo_curl._easy import InnerEasy
-from mojo_curl.curl.types import MutExternalPointer, curl_debug_callback, curl_read_callback, curl_write_callback
+from mojo_curl.curl.types import (
+    CURLOPTTYPE_FUNCTIONPOINT,
+    CURLOPTTYPE_OFF_T,
+    MutExternalPointer,
+    curl_debug_callback,
+    curl_read_callback,
+    curl_write_callback,
+)
 from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, OutOfMemoryError
 from mojo_curl.header import HeaderOrigin
 from mojo_curl.http import HTTPVersion, TimeCondition
@@ -281,14 +288,23 @@ struct Easy(Movable):
         self.inner.set_option(option.value, parameter).raise_if_error()
         return self
 
-    def set_option[
-        origin: MutOrigin, //
-    ](ref[origin] self, option: Option, parameter: curl_write_callback) raises CurlError -> ref[origin] Self:
-        """Set a callback function for a curl easy handle using safe wrapper.
+    def set_callback[
+        origin: MutOrigin, F: RegisterPassable, //, option: Option
+    ](ref[origin] self, callback: F) raises CurlError -> ref[origin] Self:
+        """Set a callback option, such as `Option.WRITE_FUNCTION`.
+
+        Use this for callback options that have no method of their own. The callback
+        must be a C function (`abi("C")`) of the type libcurl documents for `option`,
+        such as `curl_write_callback`; libcurl cannot check it.
+
+        Parameters:
+            origin: The origin of this handle.
+            F: The callback's function type.
+            option: The callback option to set. It must be a function pointer option
+                (`CURLOPTTYPE_FUNCTIONPOINT`), which is checked at compile time.
 
         Args:
-            option: The option to set.
-            parameter: The callback function to set for the option.
+            callback: The callback function.
 
         Returns:
             A reference to this handle, for chaining.
@@ -296,25 +312,10 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.inner.set_option(option, parameter).raise_if_error()
-        return self
-
-    def set_option[
-        origin: MutOrigin, //
-    ](ref[origin] self, option: Option, parameter: curl_debug_callback) raises CurlError -> ref[origin] Self:
-        """Set a debug callback function for a curl easy handle using safe wrapper.
-
-        Args:
-            option: The option to set.
-            parameter: The callback function to set for the option.
-
-        Returns:
-            A reference to this handle, for chaining.
-
-        Raises:
-            CurlError: If libcurl rejects the option.
-        """
-        self.inner.set_option(option, parameter).raise_if_error()
+        comptime assert (
+            option.value >= CURLOPTTYPE_FUNCTIONPOINT and option.value < CURLOPTTYPE_OFF_T
+        ), "set_callback takes a callback option (CURLOPTTYPE_FUNCTIONPOINT)"
+        self.inner.set_callback(option, callback).raise_if_error()
         return self
 
     def set_option[
@@ -4131,7 +4132,7 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        return self.set_option(Option.WRITE_FUNCTION, callback)
+        return self.set_callback[Option.WRITE_FUNCTION](callback)
 
     def write_data[
         origin: MutOrigin, //
@@ -4181,7 +4182,7 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        return self.set_option(Option.READ_FUNCTION, callback)
+        return self.set_callback[Option.READ_FUNCTION](callback)
 
     def read_data[
         origin: MutOrigin, //
@@ -4230,7 +4231,7 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        return self.set_option(Option.HEADER_FUNCTION, callback)
+        return self.set_callback[Option.HEADER_FUNCTION](callback)
 
     def header_data[
         origin: MutOrigin, //
@@ -4278,7 +4279,7 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        return self.set_option(Option.DEBUG_FUNCTION, callback)
+        return self.set_callback[Option.DEBUG_FUNCTION](callback)
 
     def debug_data[
         origin: MutOrigin, //

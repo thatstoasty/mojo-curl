@@ -26,9 +26,23 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `Option.XFER_INFO_FUNCTION`, `PROXY_HEADER` and `HSTS`, with the matching
   `CURLOPT_*` constants in `mojo_curl.curl.types`, and `Info.SIZE_DELIVERED`.
   Options without an `Easy` method can be set with `Easy.set_option`.
+- `Easy.set_callback[option](callback)`, which sets any callback option, and
+  checks at compile time that `option` takes a callback.
+- In `mojo_curl.curl.types`, the callback types `curl_closesocket_callback`,
+  `curl_resolver_start_callback`, `curl_prereq_callback`,
+  `curl_trailer_callback`, `curl_hstsread_callback`, `curl_hstswrite_callback`,
+  `curl_sshkeycallback` and `curl_sshhostkeycallback`; the structs
+  `curl_hstsentry`, `curl_index` and `curl_khkey`; and the `CURLSTScode`,
+  `curl_khtype`, `curl_khstat` and `curl_khmatch` values, plus
+  `CURL_PREREQFUNC_OK` and `CURL_PREREQFUNC_ABORT`.
 
 ### Changed
 
+- **Breaking:** `Easy.set_option` no longer takes callbacks. Replace
+  `easy.set_option(Option.WRITE_FUNCTION, callback)` with
+  `easy.set_callback[Option.WRITE_FUNCTION](callback)`. In
+  `mojo_curl.curl.functions`, the callback overloads of `curl_easy_setopt` are
+  replaced by `curl_easy_setopt_callback`.
 - **Breaking:** in `mojo_curl.curl.types`, five constants are renamed to match
   `curl.h`: `CURLOPT_PREREQ_FUNCTION`, `CURLOPT_PREREQ_DATA`,
   `CURLOPT_MAX_LIFETIME_CONN`, `CURLOPT_SSH_HOST_KEY_FUNCTION` and

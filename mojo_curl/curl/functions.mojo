@@ -9,16 +9,15 @@ from mojo_curl.curl.types import (
     CURLoption,
     ImmExternalPointer,
     MutExternalPointer,
-    curl_debug_callback,
     curl_header,
     curl_mime,
     curl_mimepart,
     curl_slist,
-    curl_write_callback,
 )
 from std import ffi
 from std.ffi import CompilationTarget, _DLCallable, c_char, c_double, c_int, c_long, c_size_t, c_uint
 from std.memory import MutPointer
+from std.sys import size_of
 
 
 comptime _VARIADIC_ARGS_ON_STACK = CompilationTarget.is_apple_silicon()
@@ -158,32 +157,28 @@ def curl_easy_setopt(
     return _call_variadic(curl()._curl_easy_setopt, easy, option, parameter)
 
 
-def curl_easy_setopt(easy: MutPointer[NoneType, _], option: CURLoption, parameter: curl_write_callback) -> CURLcode:
-    """Set a callback function for a curl easy handle by calling libcurl directly.
+def curl_easy_setopt_callback[
+    F: RegisterPassable
+](easy: MutPointer[NoneType, _], option: CURLoption, callback: F) -> CURLcode:
+    """Set a callback option (`CURLOPTTYPE_FUNCTIONPOINT`) for a curl easy handle by calling libcurl directly.
+
+    This takes every callback type, so it has its own name: as an overload of
+    `curl_easy_setopt` it would also take integers meant for the `c_long` overload.
+
+    Parameters:
+        F: The callback's function type, such as `curl_write_callback`. It must be a
+            C function pointer, so it must be the size of a pointer.
 
     Args:
         easy: The curl easy handle.
-        option: The option to set (must be a callback option).
-        parameter: The callback function to set.
+        option: The callback option to set.
+        callback: The callback function to set.
 
     Returns:
         CURLcode result code.
     """
-    return _call_variadic(curl()._curl_easy_setopt, easy, option, parameter)
-
-
-def curl_easy_setopt(easy: MutPointer[NoneType, _], option: CURLoption, parameter: curl_debug_callback) -> CURLcode:
-    """Set a debug callback (`CURLOPT_DEBUGFUNCTION`) for a curl easy handle by calling libcurl directly.
-
-    Args:
-        easy: The curl easy handle.
-        option: The option to set (must take a `curl_debug_callback`).
-        parameter: The callback function to set.
-
-    Returns:
-        CURLcode result code.
-    """
-    return _call_variadic(curl()._curl_easy_setopt, easy, option, parameter)
+    comptime assert size_of[F]() == size_of[MutExternalPointer[NoneType]](), "a callback must be a C function pointer"
+    return _call_variadic(curl()._curl_easy_setopt, easy, option, callback)
 
 
 # getinfo functions

@@ -514,6 +514,147 @@ comptime curl_ssl_ctx_callback = def(CURL, MutExternalPointer[NoneType], MutExte
 ) thin -> CURLcode
 """Callback function for SSL context customization."""
 
+comptime curl_closesocket_callback = def(MutExternalPointer[NoneType], curl_socket_t) abi("C") thin -> c_int
+"""Callback for `CURLOPT_CLOSESOCKETFUNCTION`: close the socket, then return 0, or 1 on failure."""
+
+comptime curl_resolver_start_callback = def(
+    MutExternalPointer[NoneType], MutExternalPointer[NoneType], MutExternalPointer[NoneType]
+) abi("C") thin -> c_int
+"""Callback for `CURLOPT_RESOLVER_START_FUNCTION`, called before each name resolution starts.
+
+Return 0 to continue, or any other value to abort the resolution.
+"""
+
+comptime curl_prereq_callback = def(
+    MutExternalPointer[NoneType], MutExternalPointer[c_char], MutExternalPointer[c_char], c_int, c_int
+) abi("C") thin -> c_int
+"""Callback for `CURLOPT_PREREQFUNCTION`, called after the connection is made and before the request is sent.
+
+Return `CURL_PREREQFUNC_OK` to continue or `CURL_PREREQFUNC_ABORT` to abort the transfer.
+"""
+comptime CURL_PREREQFUNC_OK: c_int = 0
+"""Returned by the prereq callback to let the request go ahead."""
+comptime CURL_PREREQFUNC_ABORT: c_int = 1
+"""Returned by the prereq callback to abort the transfer."""
+
+comptime curl_trailer_callback = def(
+    MutExternalPointer[Optional[MutExternalPointer[curl_slist]]], MutExternalPointer[NoneType]
+) abi("C") thin -> c_int
+"""Callback for `CURLOPT_TRAILERFUNCTION`, which appends trailing headers to the list it is given.
+
+Return `CURL_TRAILERFUNC_OK` to send the trailers or `CURL_TRAILERFUNC_ABORT` to abort the transfer.
+"""
+
+comptime CURLSTScode = c_int
+"""The return value of the HSTS read and write callbacks."""
+comptime CURLSTS_OK: CURLSTScode = 0
+"""The callback filled in (read) or stored (write) an entry."""
+comptime CURLSTS_DONE: CURLSTScode = 1
+"""The read callback has no more entries to give."""
+comptime CURLSTS_FAIL: CURLSTScode = 2
+"""The callback failed, and the transfer is aborted."""
+
+
+struct curl_hstsentry:
+    """One HSTS cache entry, passed to the HSTS read and write callbacks."""
+
+    var name: MutExternalPointer[c_char]
+    """The host name. The read callback writes it into the buffer libcurl provides."""
+    var name_len: c_size_t
+    """The size of the `name` buffer."""
+    var include_sub_domains: UInt8
+    """Bit 0 is set when the entry also covers subdomains.
+
+    C declares it as a 1-bit `unsigned int` field, and packs `expire` into the bytes after it.
+    """
+    var expire: Array[c_char, 18]
+    """The expiry time as `YYYYMMDD HH:MM:SS`, NUL-terminated, or empty for no expiry."""
+
+
+struct curl_index:
+    """The position of an entry passed to the HSTS write callback."""
+
+    var index: c_size_t
+    """The entry's index, counting from 0."""
+    var total: c_size_t
+    """The total number of entries to save."""
+
+
+comptime curl_hstsread_callback = def(CURL, MutExternalPointer[curl_hstsentry], MutExternalPointer[NoneType]) abi(
+    "C"
+) thin -> CURLSTScode
+"""Callback for `CURLOPT_HSTSREADFUNCTION`, which fills in one HSTS entry to load into libcurl's cache."""
+
+comptime curl_hstswrite_callback = def(
+    CURL, MutExternalPointer[curl_hstsentry], MutExternalPointer[curl_index], MutExternalPointer[NoneType]
+) abi("C") thin -> CURLSTScode
+"""Callback for `CURLOPT_HSTSWRITEFUNCTION`, called once for each HSTS cache entry to save."""
+
+comptime curl_khtype = c_int
+"""The type of an SSH host key."""
+comptime CURLKHTYPE_UNKNOWN: curl_khtype = 0
+"""An unknown key type."""
+comptime CURLKHTYPE_RSA1: curl_khtype = 1
+"""An RSA1 key."""
+comptime CURLKHTYPE_RSA: curl_khtype = 2
+"""An RSA key."""
+comptime CURLKHTYPE_DSS: curl_khtype = 3
+"""A DSS key."""
+comptime CURLKHTYPE_ECDSA: curl_khtype = 4
+"""An ECDSA key."""
+comptime CURLKHTYPE_ED25519: curl_khtype = 5
+"""An Ed25519 key."""
+
+comptime curl_khstat = c_int
+"""The return value of `curl_sshkeycallback`."""
+comptime CURLKHSTAT_FINE_ADD_TO_FILE: curl_khstat = 0
+"""Accept the key and add it to the known hosts file."""
+comptime CURLKHSTAT_FINE: curl_khstat = 1
+"""Accept the key."""
+comptime CURLKHSTAT_REJECT: curl_khstat = 2
+"""Reject the key and abort the connection."""
+comptime CURLKHSTAT_DEFER: curl_khstat = 3
+"""Do not accept the key yet; the transfer stops and returns `CURLE_PEER_FAILED_VERIFICATION`."""
+comptime CURLKHSTAT_FINE_REPLACE: curl_khstat = 4
+"""Accept the key and replace the mismatched one in the known hosts file."""
+
+comptime curl_khmatch = c_int
+"""How a server's SSH host key compares with the known hosts file."""
+comptime CURLKHMATCH_OK: curl_khmatch = 0
+"""The key matches."""
+comptime CURLKHMATCH_MISMATCH: curl_khmatch = 1
+"""The host is known, but with a different key."""
+comptime CURLKHMATCH_MISSING: curl_khmatch = 2
+"""The host is not in the known hosts file."""
+
+
+struct curl_khkey:
+    """An SSH host key, passed to `curl_sshkeycallback`."""
+
+    var key: ImmExternalPointer[c_char]
+    """The key: base64 text when `len` is 0, otherwise raw bytes."""
+    var len: c_size_t
+    """The length of `key` in bytes, or 0 when `key` is NUL-terminated base64."""
+    var key_type: curl_khtype
+    """The key's type, one of the `CURLKHTYPE_*` values."""
+
+
+comptime curl_sshkeycallback = def(
+    CURL, ImmExternalPointer[curl_khkey], ImmExternalPointer[curl_khkey], curl_khmatch, MutExternalPointer[NoneType]
+) abi("C") thin -> c_int
+"""Callback for `CURLOPT_SSH_KEYFUNCTION`, which decides whether to accept the server's host key.
+
+Return one of the `CURLKHSTAT_*` values.
+"""
+
+comptime curl_sshhostkeycallback = def(MutExternalPointer[NoneType], c_int, ImmExternalPointer[c_char], c_size_t) abi(
+    "C"
+) thin -> c_int
+"""Callback for `CURLOPT_SSH_HOSTKEYFUNCTION`, which checks the server's host key.
+
+Return `CURLKHMATCH_OK` to accept the key, or any other value to reject it.
+"""
+
 comptime curl_proxytype = c_int
 """Enumeration of proxy types."""
 comptime CURLPROXY_HTTP: curl_proxytype = 0
