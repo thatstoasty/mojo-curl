@@ -1,7 +1,7 @@
 """CURL easy interface for performing HTTP requests."""
 
 from mojo_curl._easy import InnerEasy
-from mojo_curl.auth import Auth
+from mojo_curl.auth import Auth, GssapiDelegation
 from mojo_curl.curl.types import (
     CURLOPTTYPE_FUNCTIONPOINT,
     CURLOPTTYPE_OFF_T,
@@ -12,7 +12,7 @@ from mojo_curl.curl.types import (
 )
 from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, OutOfMemoryError
 from mojo_curl.header import HeaderOrigin
-from mojo_curl.http import HTTPVersion, TimeCondition
+from mojo_curl.http import AltSvcControl, HeaderOption, HstsControl, HTTPVersion, TimeCondition
 from mojo_curl.info import Info
 from mojo_curl.list import CurlList
 from mojo_curl.mime import Mime
@@ -430,6 +430,20 @@ struct Easy(Movable):
             CurlError: If the transfer fails.
         """
         self.inner.perform().raise_if_error()
+
+    def upkeep(mut self) raises CurlError:
+        """Send keep-alive messages on this handle's idle connections, if any are due.
+
+        Call this now and then while the handle is idle to keep its connections alive.
+        How often messages are sent is set with `upkeep_interval`. Today only HTTP/2
+        connections send them, as `PING` frames.
+
+        This corresponds to `curl_easy_upkeep`.
+
+        Raises:
+            CurlError: If sending a keep-alive message fails.
+        """
+        self.inner.upkeep().raise_if_error()
 
     def reset(mut self):
         """Reset all options of this handle to their default value.
@@ -900,6 +914,160 @@ struct Easy(Movable):
         """
         return self.set_option(Option.DNS_CACHE_TIMEOUT, c_long(seconds))
 
+    def dns_interface[
+        origin: MutOrigin, //
+    ](ref[origin] self, var interface: String) raises CurlError -> ref[origin] Self:
+        """Set the network interface that DNS requests are sent from.
+
+        Only available when libcurl uses c-ares for name resolution.
+
+        By default this option is not set and corresponds to `CURLOPT_DNS_INTERFACE`.
+
+        Args:
+            interface: The interface name, such as `eth0`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.DNS_INTERFACE, interface.as_c_string_span())
+
+    def dns_local_ip4[
+        origin: MutOrigin, //
+    ](ref[origin] self, var address: String) raises CurlError -> ref[origin] Self:
+        """Set the local IPv4 address that DNS requests are sent from.
+
+        Only available when libcurl uses c-ares for name resolution.
+
+        By default this option is not set and corresponds to `CURLOPT_DNS_LOCAL_IP4`.
+
+        Args:
+            address: The IPv4 address, such as `192.168.0.2`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.DNS_LOCAL_IP4, address.as_c_string_span())
+
+    def dns_local_ip6[
+        origin: MutOrigin, //
+    ](ref[origin] self, var address: String) raises CurlError -> ref[origin] Self:
+        """Set the local IPv6 address that DNS requests are sent from.
+
+        Only available when libcurl uses c-ares for name resolution.
+
+        By default this option is not set and corresponds to `CURLOPT_DNS_LOCAL_IP6`.
+
+        Args:
+            address: The IPv6 address.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.DNS_LOCAL_IP6, address.as_c_string_span())
+
+    def dns_shuffle_addresses[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Shuffle the addresses a host name resolves to before trying them.
+
+        This spreads connections over hosts that publish several addresses.
+
+        By default this option is `false` and corresponds to `CURLOPT_DNS_SHUFFLE_ADDRESSES`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.DNS_SHUFFLE_ADDRESSES, _c_long_bool(enable))
+
+    def alt_svc[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
+        """Read and write the `Alt-Svc` cache in this file.
+
+        libcurl loads it when the option is set and saves it when the handle is closed, unless `alt_svc_ctrl` includes `AltSvcControl.READ_ONLY_FILE`.
+
+        By default this option is not set and corresponds to `CURLOPT_ALTSVC`.
+
+        Args:
+            path: The path of the cache file.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.ALT_SVC, path)
+
+    def alt_svc_ctrl[
+        origin: MutOrigin, //
+    ](ref[origin] self, control: AltSvcControl) raises CurlError -> ref[origin] Self:
+        """Enable `Alt-Svc` handling, which lets a server move later requests to another host, port or HTTP version.
+
+        Set at least one of `AltSvcControl.H1`, `H2` or `H3` to turn it on.
+
+        By default `Alt-Svc` headers are ignored and corresponds to `CURLOPT_ALTSVC_CTRL`.
+
+        Args:
+            control: The HTTP versions to accept, and whether the cache file is read-only.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.ALT_SVC_CTRL, c_long(control.bits))
+
+    def hsts[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
+        """Read and write the HSTS cache in this file.
+
+        libcurl loads it when the option is set and saves it when the handle is closed, unless `hsts_ctrl` includes `HstsControl.READ_ONLY_FILE`. Setting this also enables HSTS.
+
+        By default this option is not set and corresponds to `CURLOPT_HSTS`.
+
+        Args:
+            path: The path of the cache file.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HSTS, path)
+
+    def hsts_ctrl[origin: MutOrigin, //](ref[origin] self, control: HstsControl) raises CurlError -> ref[origin] Self:
+        """Enable HSTS (HTTP Strict Transport Security).
+
+        With `HstsControl.ENABLE`, `http://` URLs for hosts that sent a `Strict-Transport-Security` header are switched to `https://`.
+
+        By default HSTS is off and corresponds to `CURLOPT_HSTS_CTRL`.
+
+        Args:
+            control: Whether HSTS is on, and whether the cache file is read-only.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HSTS_CTRL, c_long(control.bits))
+
     def doh_url[origin: MutOrigin, //](ref[origin] self, var url: String) raises CurlError -> ref[origin] Self:
         """Provide the DNS-over-HTTPS URL.
 
@@ -1186,6 +1354,170 @@ struct Easy(Movable):
         """
         return self.set_option(Option.PROXY_TYPE, kind.code())
 
+    def pre_proxy[origin: MutOrigin, //](ref[origin] self, var proxy: String) raises CurlError -> ref[origin] Self:
+        """Connect through this SOCKS proxy before connecting to the proxy set with `proxy`.
+
+        Only SOCKS proxies can be used here.
+
+        By default this option is not set and corresponds to `CURLOPT_PRE_PROXY`.
+
+        Args:
+            proxy: The SOCKS proxy URL, such as `socks5://localhost:1080`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.PRE_PROXY, proxy.as_c_string_span())
+
+    def suppress_connect_headers[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Hide the proxy's response to `CONNECT` from the header callback and the output.
+
+        Only the headers of the response from the server are then passed on.
+
+        By default this option is `false` and corresponds to `CURLOPT_SUPPRESS_CONNECT_HEADERS`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SUPPRESS_CONNECT_HEADERS, _c_long_bool(enable))
+
+    def proxy_transfer_mode[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Add `;type=a` or `;type=i` to FTP URLs sent through an HTTP proxy, following `transfer_text`.
+
+        By default this option is `false` and corresponds to `CURLOPT_PROXY_TRANSFER_MODE`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.PROXY_TRANSFER_MODE, _c_long_bool(enable))
+
+    def proxy_service_name[
+        origin: MutOrigin, //
+    ](ref[origin] self, var name: String) raises CurlError -> ref[origin] Self:
+        """Set the service name to use when authenticating with the proxy using Kerberos, SPNEGO or GSS-API.
+
+        By default this is `HTTP` and corresponds to `CURLOPT_PROXY_SERVICE_NAME`.
+
+        Args:
+            name: The service name.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.PROXY_SERVICE_NAME, name.as_c_string_span())
+
+    def service_name[origin: MutOrigin, //](ref[origin] self, var name: String) raises CurlError -> ref[origin] Self:
+        """Set the service name to use when authenticating with the server using Kerberos, SPNEGO, GSS-API or SASL.
+
+        By default this depends on the protocol, such as `HTTP` or `imap` and corresponds to `CURLOPT_SERVICE_NAME`.
+
+        Args:
+            name: The service name.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SERVICE_NAME, name.as_c_string_span())
+
+    def haproxy_protocol[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Send an HAProxy PROXY protocol v1 header at the start of the connection.
+
+        The header tells a server behind a proxy which address the client connected from.
+
+        By default this option is `false` and corresponds to `CURLOPT_HAPROXYPROTOCOL`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HAPROXY_PROTOCOL, _c_long_bool(enable))
+
+    def haproxy_client_ip[
+        origin: MutOrigin, //
+    ](ref[origin] self, var address: String) raises CurlError -> ref[origin] Self:
+        """Send this client address in the HAProxy PROXY protocol header instead of the real one.
+
+        Setting this also turns on `haproxy_protocol`.
+
+        By default this option is not set and corresponds to `CURLOPT_HAPROXY_CLIENT_IP`.
+
+        Args:
+            address: The client IP address to send.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HAPROXY_CLIENT_IP, address.as_c_string_span())
+
+    def socks5_auth[origin: MutOrigin, //](ref[origin] self, auth: Auth) raises CurlError -> ref[origin] Self:
+        """Set which authentication methods to allow with a SOCKS5 proxy.
+
+        By default this is `Auth.BASIC | Auth.NEGOTIATE` and corresponds to `CURLOPT_SOCKS5_AUTH`.
+
+        Args:
+            auth: The methods to allow: `Auth.BASIC`, `Auth.NEGOTIATE` (GSS-API), both, or `Auth.NONE`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SOCKS5_AUTH, c_long(auth.bits))
+
+    def socks5_gssapi_nec[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Use the unprotected exchange of the GSS-API protection mode that the NEC SOCKS5 server uses.
+
+        By default this option is `false` and corresponds to `CURLOPT_SOCKS5_GSSAPI_NEC`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SOCKS5_GSSAPI_NEC, _c_long_bool(enable))
+
     def doh_ssl_verify_status[
         origin: MutOrigin, //
     ](ref[origin] self, *, verify: Bool = True) raises CurlError -> ref[origin] Self:
@@ -1337,6 +1669,120 @@ struct Easy(Movable):
         """
         return self.set_option(Option.TCP_KEEPINTVL, c_long(seconds))
 
+    def tcp_keep_cnt[origin: MutOrigin, //](ref[origin] self, count: Int) raises CurlError -> ref[origin] Self:
+        """Set the number of TCP keepalive probes to send without a response before the connection is dropped.
+
+        Only used when `tcp_keep_alive` is on. Not all operating systems support this.
+
+        By default this is 9 and corresponds to `CURLOPT_TCP_KEEPCNT`.
+
+        Args:
+            count: The number of probes.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.TCP_KEEPCNT, c_long(count))
+
+    def tcp_fastopen[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Use TCP Fast Open, which sends data in the opening packet of a connection.
+
+        Not all operating systems support this.
+
+        By default this option is `false` and corresponds to `CURLOPT_TCP_FASTOPEN`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.TCP_FASTOPEN, _c_long_bool(enable))
+
+    def happy_eyeballs_timeout[
+        origin: MutOrigin, //
+    ](ref[origin] self, timeout_ms: Int) raises CurlError -> ref[origin] Self:
+        """Set the head start IPv6 connection attempts get over IPv4 when a host has both ("happy eyeballs").
+
+        After this time libcurl also tries IPv4, and uses whichever connects first.
+
+        By default this is 200 milliseconds and corresponds to `CURLOPT_HAPPY_EYEBALLS_TIMEOUT_MS`.
+
+        Args:
+            timeout_ms: The head start in milliseconds.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HAPPY_EYEBALLS_TIMEOUT_MS, c_long(timeout_ms))
+
+    def max_lifetime_conn[origin: MutOrigin, //](ref[origin] self, seconds: Int) raises CurlError -> ref[origin] Self:
+        """Set the maximum age of a connection that may be reused.
+
+        A connection older than this, counted from when it was made, is closed instead of reused for a new transfer.
+
+        By default this is 24 hours and corresponds to `CURLOPT_MAXLIFETIME_CONN`.
+
+        Args:
+            seconds: The maximum age in seconds, or 0 for no limit.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.MAX_LIFETIME_CONN, c_long(seconds))
+
+    def upkeep_interval[origin: MutOrigin, //](ref[origin] self, interval_ms: Int) raises CurlError -> ref[origin] Self:
+        """Set how often `upkeep` sends keep-alive messages on idle connections.
+
+        Keep-alive messages are only sent when `upkeep` is called; libcurl does not send them on its own. Today only HTTP/2 connections use them, as `PING` frames.
+
+        By default this is 60 seconds and corresponds to `CURLOPT_UPKEEP_INTERVAL_MS`.
+
+        Args:
+            interval_ms: The interval in milliseconds.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.UPKEEP_INTERVAL_MS, c_long(interval_ms))
+
+    def quick_exit[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Let libcurl skip cleanup work, such as waiting for name resolver threads, when the handle is closed.
+
+        Use this when the program is about to exit anyway. It can leak memory and threads.
+
+        By default this option is `false` and corresponds to `CURLOPT_QUICK_EXIT`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.QUICK_EXIT, _c_long_bool(enable))
+
     def address_scope[origin: MutOrigin, //](ref[origin] self, scope: Int) raises CurlError -> ref[origin] Self:
         """Configures the scope for local IPv6 addresses.
 
@@ -1414,6 +1860,24 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self.set_option(Option.HTTP_AUTH, c_long(auth.bits))
+
+    def gssapi_delegation[
+        origin: MutOrigin, //
+    ](ref[origin] self, delegation: GssapiDelegation) raises CurlError -> ref[origin] Self:
+        """Choose whether GSS-API authentication may delegate the user's credentials to the server.
+
+        By default this is `GssapiDelegation.none` and corresponds to `CURLOPT_GSSAPI_DELEGATION`.
+
+        Args:
+            delegation: Whether credentials may be delegated.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.GSSAPI_DELEGATION, delegation.code())
 
     def aws_sigv4[origin: MutOrigin, //](ref[origin] self, var param: String) raises CurlError -> ref[origin] Self:
         """Provides AWS V4 signature authentication on HTTP(S) header.
@@ -1528,6 +1992,24 @@ struct Easy(Movable):
 
     # =========================================================================
     # HTTP Options
+
+    def netrc_file[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
+        """Read user names and passwords from this file instead of `~/.netrc`.
+
+        The file is only read when `netrc` is set to `Netrc.optional` or `Netrc.required`.
+
+        By default this option is not set and corresponds to `CURLOPT_NETRC_FILE`.
+
+        Args:
+            path: The path of the file.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.NETRC_FILE, path)
 
     def autoreferer[
         origin: MutOrigin, //
@@ -1919,6 +2401,24 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self._set_list[Option.HTTP_HEADER](headers^)
+
+    def header_opt[origin: MutOrigin, //](ref[origin] self, option: HeaderOption) raises CurlError -> ref[origin] Self:
+        """Choose whether `http_headers` are also sent to a proxy.
+
+        With `HeaderOption.separate`, the server gets `http_headers` and the proxy gets only its own headers.
+
+        By default this is `HeaderOption.separate` and corresponds to `CURLOPT_HEADEROPT`.
+
+        Args:
+            option: Where to send `http_headers`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HEADER_OPT, option.code())
 
     def cookie[origin: MutOrigin, //](ref[origin] self, var cookie: String) raises CurlError -> ref[origin] Self:
         """Set the contents of the HTTP Cookie header.
@@ -2398,6 +2898,46 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self.set_option(Option.TIMEOUT_MS, c_long(timeout_ms))
+
+    def server_response_timeout[
+        origin: MutOrigin, //
+    ](ref[origin] self, seconds: Int) raises CurlError -> ref[origin] Self:
+        """Set how long to wait for each server response on protocols such as FTP, IMAP, POP3 and SMTP.
+
+        This limits the wait for one response, not the whole transfer; see `timeout` for that.
+
+        By default this option is not set and corresponds to `CURLOPT_SERVER_RESPONSE_TIMEOUT`.
+
+        Args:
+            seconds: The timeout in seconds.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SERVER_RESPONSE_TIMEOUT, c_long(seconds))
+
+    def server_response_timeout_ms[
+        origin: MutOrigin, //
+    ](ref[origin] self, timeout_ms: Int) raises CurlError -> ref[origin] Self:
+        """Set how long to wait for each server response on protocols such as FTP, IMAP, POP3 and SMTP, in milliseconds.
+
+        This is `server_response_timeout` with a finer unit.
+
+        By default this option is not set and corresponds to `CURLOPT_SERVER_RESPONSE_TIMEOUT_MS`.
+
+        Args:
+            timeout_ms: The timeout in milliseconds.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SERVER_RESPONSE_TIMEOUT_MS, c_long(timeout_ms))
 
     def low_speed_limit[origin: MutOrigin, //](ref[origin] self, limit: Int) raises CurlError -> ref[origin] Self:
         """Set the low speed limit in bytes per second.
@@ -2890,6 +3430,48 @@ struct Easy(Movable):
         self.inner.set_option_blob(Option.PROXY_CAINFO_BLOB, blob).raise_if_error()
         return self
 
+    def proxy_ssl_cert_blob[
+        origin: MutOrigin, //
+    ](ref[origin] self, blob: ImmSpan[UInt8, _]) raises CurlError -> ref[origin] Self:
+        """Set the client certificate for an HTTPS proxy from memory.
+
+        libcurl copies the bytes. The format is set with `proxy_ssl_cert_type`.
+
+        By default this option is not set and corresponds to `CURLOPT_PROXY_SSLCERT_BLOB`.
+
+        Args:
+            blob: The bytes of the client certificate.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        self.inner.set_option_blob(Option.PROXY_SSL_CERT_BLOB, blob).raise_if_error()
+        return self
+
+    def proxy_ssl_key_blob[
+        origin: MutOrigin, //
+    ](ref[origin] self, blob: ImmSpan[UInt8, _]) raises CurlError -> ref[origin] Self:
+        """Set the private key for an HTTPS proxy's client certificate from memory.
+
+        libcurl copies the bytes. The format is set with `proxy_ssl_key_type`.
+
+        By default this option is not set and corresponds to `CURLOPT_PROXY_SSLKEY_BLOB`.
+
+        Args:
+            blob: The bytes of the private key.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        self.inner.set_option_blob(Option.PROXY_SSL_KEY_BLOB, blob).raise_if_error()
+        return self
+
     def ssl_engine[origin: MutOrigin, //](ref[origin] self, var engine: String) raises CurlError -> ref[origin] Self:
         """Set the SSL engine identifier.
 
@@ -2947,6 +3529,178 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self.set_option(Option.HTTP_VERSION, version.code())
+
+    def keep_sending_on_error[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Keep sending the request body after the server responds with an error (status 300 or higher).
+
+        By default libcurl stops sending the body when such a response arrives.
+
+        By default this option is `false` and corresponds to `CURLOPT_KEEP_SENDING_ON_ERROR`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.KEEP_SENDING_ON_ERROR, _c_long_bool(enable))
+
+    def request_target[
+        origin: MutOrigin, //
+    ](ref[origin] self, var target: String) raises CurlError -> ref[origin] Self:
+        """Send this request target instead of the path from the URL.
+
+        For example, `*` for an `OPTIONS *` request. libcurl still connects to the host in the URL.
+
+        By default this option is not set and corresponds to `CURLOPT_REQUEST_TARGET`.
+
+        Args:
+            target: The request target, such as `*`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.REQUEST_TARGET, target.as_c_string_span())
+
+    def default_protocol[
+        origin: MutOrigin, //
+    ](ref[origin] self, var protocol: String) raises CurlError -> ref[origin] Self:
+        """Set the protocol to use when the URL has no scheme.
+
+        Without this, libcurl guesses the protocol from the host name, and uses HTTP when it cannot.
+
+        By default this option is not set and corresponds to `CURLOPT_DEFAULT_PROTOCOL`.
+
+        Args:
+            protocol: The scheme, such as `https`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.DEFAULT_PROTOCOL, protocol.as_c_string_span())
+
+    def disallow_username_in_url[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Refuse URLs that contain a user name.
+
+        A transfer with such a URL then fails with `Result.LOGIN_DENIED`.
+
+        By default this option is `false` and corresponds to `CURLOPT_DISALLOW_USERNAME_IN_URL`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.DISALLOW_USERNAME_IN_URL, _c_long_bool(enable))
+
+    def stream_weight[origin: MutOrigin, //](ref[origin] self, weight: Int) raises CurlError -> ref[origin] Self:
+        """Set the HTTP/2 stream weight, which tells the server how to share bandwidth between streams on one connection.
+
+        By default this is 16 and corresponds to `CURLOPT_STREAM_WEIGHT`.
+
+        Args:
+            weight: The weight, from 1 to 256.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.STREAM_WEIGHT, c_long(weight))
+
+    def protocols_str[
+        origin: MutOrigin, //
+    ](ref[origin] self, var protocols: String) raises CurlError -> ref[origin] Self:
+        """Limit which protocols this handle may use.
+
+        A transfer with a URL in any other protocol fails with `Result.UNSUPPORTED_PROTOCOL`. Use `redir_protocols_str` to limit redirects.
+
+        By default every protocol libcurl supports is allowed and corresponds to `CURLOPT_PROTOCOLS_STR`.
+
+        Args:
+            protocols: A comma-separated list of schemes, such as `http,https`, or `all`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.PROTOCOLS_STR, protocols.as_c_string_span())
+
+    def redir_protocols_str[
+        origin: MutOrigin, //
+    ](ref[origin] self, var protocols: String) raises CurlError -> ref[origin] Self:
+        """Limit which protocols `follow_location` may redirect to.
+
+        By default HTTP, HTTPS, FTP and FTPS are allowed and corresponds to `CURLOPT_REDIR_PROTOCOLS_STR`.
+
+        Args:
+            protocols: A comma-separated list of schemes, such as `https`, or `all`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.REDIR_PROTOCOLS_STR, protocols.as_c_string_span())
+
+    def transfer_text[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Transfer in text (ASCII) mode instead of binary.
+
+        Only FTP and LDAP use this; for FTP it sends `TYPE A`.
+
+        By default this option is `false` and corresponds to `CURLOPT_TRANSFERTEXT`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.TRANSFER_TEXT, _c_long_bool(enable))
+
+    def crlf[origin: MutOrigin, //](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Convert Unix newlines (`\\n`) to CRLF (`\\r\\n`) in uploads.
+
+        Use this for protocols such as SMTP that need CRLF line endings.
+
+        By default this option is `false` and corresponds to `CURLOPT_CRLF`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.CRLF, _c_long_bool(enable))
 
     def ssl_version[origin: MutOrigin, //](ref[origin] self, version: SSLVersion) raises CurlError -> ref[origin] Self:
         """Set preferred TLS/SSL version.
@@ -3569,6 +4323,98 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self.set_option(Option.SSL_OPTIONS, option.bits)
+
+    def ssl_enable_alpn[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Use ALPN in the TLS handshake to agree on HTTP/2 or HTTP/1.1 with the server.
+
+        Turn this off only for servers that mishandle ALPN; without it HTTP/2 over TLS is not possible.
+
+        By default this option is `true` and corresponds to `CURLOPT_SSL_ENABLE_ALPN`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSL_ENABLE_ALPN, _c_long_bool(enable))
+
+    def ssl_ec_curves[origin: MutOrigin, //](ref[origin] self, var curves: String) raises CurlError -> ref[origin] Self:
+        """Set which elliptic curves to offer for the TLS key exchange.
+
+        The names depend on the TLS backend.
+
+        By default the TLS backend's own list is used and corresponds to `CURLOPT_SSL_EC_CURVES`.
+
+        Args:
+            curves: A colon-separated list of curve names, such as `X25519:P-256`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSL_EC_CURVES, curves.as_c_string_span())
+
+    def ssl_signature_algorithms[
+        origin: MutOrigin, //
+    ](ref[origin] self, var algorithms: String) raises CurlError -> ref[origin] Self:
+        """Set which signature algorithms to offer in the TLS handshake.
+
+        The names depend on the TLS backend, and not every backend supports this.
+
+        By default the TLS backend's own list is used and corresponds to `CURLOPT_SSL_SIGNATURE_ALGORITHMS`.
+
+        Args:
+            algorithms: A colon-separated list of algorithm names, such as `ECDSA+SHA256:RSA-PSS+SHA256`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSL_SIGNATURE_ALGORITHMS, algorithms.as_c_string_span())
+
+    def ca_cache_timeout[origin: MutOrigin, //](ref[origin] self, seconds: Int) raises CurlError -> ref[origin] Self:
+        """Set how long the parsed CA certificate store may be reused by later transfers.
+
+        By default this is 24 hours and corresponds to `CURLOPT_CA_CACHE_TIMEOUT`.
+
+        Args:
+            seconds: The time in seconds, 0 to never reuse it, or -1 to keep it for the life of the handle.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.CA_CACHE_TIMEOUT, c_long(seconds))
+
+    def ech[origin: MutOrigin, //](ref[origin] self, var config: String) raises CurlError -> ref[origin] Self:
+        """Configure TLS Encrypted Client Hello, which hides the server name in the handshake.
+
+        Only available when libcurl is built with ECH support.
+
+        By default ECH is not used and corresponds to `CURLOPT_ECH`.
+
+        Args:
+            config: `false`, `grease`, `true`, `hard`, or `ecl:` followed by a base64 ECHConfigList.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.ECH, config.as_c_string_span())
 
     def proxy_ssl_options[
         origin: MutOrigin, //

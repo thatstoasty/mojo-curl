@@ -48,6 +48,23 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `CURLHSTS_*`, `CURLWS_RAW_MODE`, `CURLWS_NOAUTOPONG`,
   `CURLMIMEOPT_FORMESCAPE` and `CURLULFLAG_*` constants, plus
   `CURLAUTH_NEGOTIATE`, `CURLAUTH_GSSAPI` and `CURLSSH_AUTH_GSSAPI`.
+- `Easy` setters for 44 more options:
+  - Connection: `tcp_keep_cnt`, `tcp_fastopen`, `happy_eyeballs_timeout`,
+    `max_lifetime_conn`, `upkeep_interval` (with `Easy.upkeep()`, which sends
+    the keep-alive messages), `quick_exit`.
+  - DNS: `dns_interface`, `dns_local_ip4`, `dns_local_ip6`,
+    `dns_shuffle_addresses`.
+  - HTTP and protocols: `keep_sending_on_error`, `request_target`,
+    `default_protocol`, `disallow_username_in_url`, `stream_weight`,
+    `protocols_str`, `redir_protocols_str`, `transfer_text`, `crlf`,
+    `header_opt`, `server_response_timeout`, `server_response_timeout_ms`.
+  - Proxy: `pre_proxy`, `suppress_connect_headers`, `proxy_transfer_mode`,
+    `proxy_service_name`, `service_name`, `haproxy_protocol`,
+    `haproxy_client_ip`, `socks5_auth`, `socks5_gssapi_nec`.
+  - TLS: `ssl_enable_alpn`, `ssl_ec_curves`, `ssl_signature_algorithms`,
+    `ca_cache_timeout`, `ech`, `proxy_ssl_cert_blob`, `proxy_ssl_key_blob`.
+  - Authentication: `netrc_file`, `gssapi_delegation`.
+  - Alt-Svc and HSTS caches: `alt_svc`, `alt_svc_ctrl`, `hsts`, `hsts_ctrl`.
 
 ### Changed
 

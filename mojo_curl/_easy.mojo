@@ -10,6 +10,7 @@ from mojo_curl.curl.functions import (
     curl_easy_setopt,
     curl_easy_setopt_callback,
     curl_easy_strerror,
+    curl_easy_upkeep,
     curl_free,
     curl_mime_init,
 )
@@ -138,6 +139,9 @@ struct InnerEasy(
 
     def reset(mut self):
         curl_easy_reset(self.unsafe_ptr())
+
+    def upkeep(mut self) -> Result:
+        return curl_easy_upkeep(self.unsafe_ptr())
 
     def describe_error(self, code: Result) -> CStringSpan[ImmUntrackedOrigin]:
         return CStringSpan(unsafe_from_ptr=curl_easy_strerror(code.value))
