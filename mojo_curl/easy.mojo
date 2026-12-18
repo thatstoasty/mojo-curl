@@ -49,17 +49,116 @@ def _set_list_option(mut inner: InnerEasy, option: Option, list: CurlList) -> Re
     return inner.set_option(option, param)
 
 
+struct _OwnedLists(Movable):
+    """The `curl_slist` lists an `Easy` handle has passed to libcurl, one per list option.
+
+    libcurl does not copy these lists and reads them during every transfer, so the
+    handle keeps each one alive until it is replaced, the handle is reset, or the
+    handle is closed. `CurlList` must be freed explicitly, so the lists are fields
+    here rather than entries in a collection.
+    """
+
+    var http_headers: CurlList
+    """The list set for `Option.HTTP_HEADER`."""
+    var resolve: CurlList
+    """The list set for `Option.RESOLVE`."""
+    var connect_to: CurlList
+    """The list set for `Option.CONNECT_TO`."""
+    var proxy_header: CurlList
+    """The list set for `Option.PROXY_HEADER`."""
+    var http200_aliases: CurlList
+    """The list set for `Option.HTTP200_ALIASES`."""
+    var mail_rcpt: CurlList
+    """The list set for `Option.MAIL_RCPT`."""
+    var quote: CurlList
+    """The list set for `Option.QUOTE`."""
+    var prequote: CurlList
+    """The list set for `Option.PREQUOTE`."""
+    var post_quote: CurlList
+    """The list set for `Option.POST_QUOTE`."""
+    var telnet_options: CurlList
+    """The list set for `Option.TELNET_OPTIONS`."""
+
+    def __init__(out self):
+        """Start with every list empty."""
+        self.http_headers = CurlList()
+        self.resolve = CurlList()
+        self.connect_to = CurlList()
+        self.proxy_header = CurlList()
+        self.http200_aliases = CurlList()
+        self.mail_rcpt = CurlList()
+        self.quote = CurlList()
+        self.prequote = CurlList()
+        self.post_quote = CurlList()
+        self.telnet_options = CurlList()
+
+    def __deinit__(deinit self):
+        """Free every list."""
+        self^.free()
+
+    def free(deinit self):
+        """Free every list."""
+        self.http_headers^.free()
+        self.resolve^.free()
+        self.connect_to^.free()
+        self.proxy_header^.free()
+        self.http200_aliases^.free()
+        self.mail_rcpt^.free()
+        self.quote^.free()
+        self.prequote^.free()
+        self.post_quote^.free()
+        self.telnet_options^.free()
+
+    def replace[option: Option](mut self, var list: CurlList):
+        """Store `list` for `option`, freeing the list stored for it before.
+
+        Parameters:
+            option: The list option, which must be one this struct has a field for.
+
+        Args:
+            list: The list libcurl now points at.
+        """
+        comptime if option.value == Option.HTTP_HEADER.value:
+            self.http_headers^.free()
+            self.http_headers = list^
+        elif option.value == Option.RESOLVE.value:
+            self.resolve^.free()
+            self.resolve = list^
+        elif option.value == Option.CONNECT_TO.value:
+            self.connect_to^.free()
+            self.connect_to = list^
+        elif option.value == Option.PROXY_HEADER.value:
+            self.proxy_header^.free()
+            self.proxy_header = list^
+        elif option.value == Option.HTTP200_ALIASES.value:
+            self.http200_aliases^.free()
+            self.http200_aliases = list^
+        elif option.value == Option.MAIL_RCPT.value:
+            self.mail_rcpt^.free()
+            self.mail_rcpt = list^
+        elif option.value == Option.QUOTE.value:
+            self.quote^.free()
+            self.quote = list^
+        elif option.value == Option.PREQUOTE.value:
+            self.prequote^.free()
+            self.prequote = list^
+        elif option.value == Option.POST_QUOTE.value:
+            self.post_quote^.free()
+            self.post_quote = list^
+        elif option.value == Option.TELNET_OPTIONS.value:
+            self.telnet_options^.free()
+            self.telnet_options = list^
+        else:
+            comptime assert False, "_OwnedLists has no field for this option"
+
+
 struct Easy(Movable):
     """A handle for performing file transfers with libcurl."""
 
     var inner: InnerEasy
     """The inner easy handle that manages the libcurl resources."""
-    var _http_headers: CurlList
-    """The list passed to `http_headers`. libcurl reads it during every transfer, so the handle owns it."""
-    var _resolve: CurlList
-    """The list passed to `resolve`, owned for the same reason."""
-    var _connect_to: CurlList
-    """The list passed to `connect_to`, owned for the same reason."""
+    var _lists: _OwnedLists
+    """The lists passed to list options. libcurl reads them during every transfer, so the handle owns them."""
     var _mime: Mime
     """The body passed to `mime_post`. libcurl reads it during every transfer, so the handle owns it."""
 
@@ -70,9 +169,7 @@ struct Easy(Movable):
             EasyInitError: If libcurl cannot create the easy handle.
         """
         self.inner = InnerEasy()
-        self._http_headers = CurlList()
-        self._resolve = CurlList()
-        self._connect_to = CurlList()
+        self._lists = _OwnedLists()
         self._mime = Mime()
 
     def __deinit__(deinit self):
@@ -83,10 +180,34 @@ struct Easy(Movable):
         """Explicitly clean up the easy handle, and the lists it owns."""
         # Free the handle first: libcurl may use the lists until it is gone.
         self.inner^.close()
-        self._http_headers^.free()
-        self._resolve^.free()
-        self._connect_to^.free()
+        self._lists^.free()
         self._mime^.free()
+
+    def _set_list[
+        origin: MutOrigin, //, option: Option
+    ](ref[origin] self, var list: CurlList) raises CurlError -> ref[origin] Self:
+        """Point the list option `option` at `list`, and keep `list` alive for libcurl.
+
+        Parameters:
+            option: The list option to set.
+
+        Args:
+            list: The list to set. On success the handle owns it and frees the list it replaces;
+                on error it is freed and the earlier list stays in effect.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        var result = _set_list_option(self.inner, option, list)
+        if result != Result.OK:
+            list^.free()
+            raise CurlError(result)
+        # libcurl now points at `list`, so the previous list can be freed.
+        self._lists.replace[option](list^)
+        return self
 
     def set_option[
         origin: MutOrigin, //
@@ -311,16 +432,12 @@ struct Easy(Movable):
     def reset(mut self):
         """Reset all options of this handle to their default value.
 
-        This also frees the lists given to `http_headers`, `resolve` and `connect_to`,
+        This also frees the lists given to list options such as `http_headers`,
         and the body given to `mime_post`.
         """
         self.inner.reset()
-        self._http_headers^.free()
-        self._http_headers = CurlList()
-        self._resolve^.free()
-        self._resolve = CurlList()
-        self._connect_to^.free()
-        self._connect_to = CurlList()
+        self._lists^.free()
+        self._lists = _OwnedLists()
         self._mime^.free()
         self._mime = Mime()
 
@@ -550,14 +667,7 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        var result = _set_list_option(self.inner, Option.CONNECT_TO, list)
-        if result != Result.OK:
-            list^.free()
-            raise CurlError(result)
-        # libcurl now points at `list`, so the previous list can be freed.
-        self._connect_to^.free()
-        self._connect_to = list^
-        return self
+        return self._set_list[Option.CONNECT_TO](list^)
 
     def path_as_is[origin: MutOrigin, //](ref[origin] self, *, as_is: Bool = True) raises CurlError -> ref[origin] Self:
         """Indicates whether sequences of `/../` and `/./` will be squashed or not.
@@ -1806,14 +1916,7 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        var result = _set_list_option(self.inner, Option.HTTP_HEADER, headers)
-        if result != Result.OK:
-            headers^.free()
-            raise CurlError(result)
-        # libcurl now points at `headers`, so the previous list can be freed.
-        self._http_headers^.free()
-        self._http_headers = headers^
-        return self
+        return self._set_list[Option.HTTP_HEADER](headers^)
 
     def cookie[origin: MutOrigin, //](ref[origin] self, var cookie: String) raises CurlError -> ref[origin] Self:
         """Set the contents of the HTTP Cookie header.
@@ -2535,14 +2638,7 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        var result = _set_list_option(self.inner, Option.RESOLVE, list)
-        if result != Result.OK:
-            list^.free()
-            raise CurlError(result)
-        # libcurl now points at `list`, so the previous list can be freed.
-        self._resolve^.free()
-        self._resolve = list^
-        return self
+        return self._set_list[Option.RESOLVE](list^)
 
     def connect_only[
         origin: MutOrigin, //
