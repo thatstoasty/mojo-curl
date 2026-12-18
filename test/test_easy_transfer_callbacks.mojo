@@ -288,6 +288,8 @@ def test_trailer_function_called_for_chunked_upload() raises -> None:
         .write_function(_discard)
     )
     easy.perform()
+    # libcurl uses `upload` through a pointer Mojo cannot see, so keep it alive until here.
+    _ = upload^
     assert_equal(calls, 1)
 
 
@@ -350,6 +352,8 @@ def test_hsts_read_function_upgrades_to_https() raises -> None:
         .hsts_read_data(Pointer(to=state).unsafe_bitcast[NoneType]())
     )
     easy.perform()
+    # libcurl uses `state` through a pointer Mojo cannot see, so keep it alive until here.
+    _ = state^
     assert_true(easy.effective_url().startswith("https://"))
 
 
@@ -393,6 +397,8 @@ def test_ssl_ctx_function_allows_connection() raises -> None:
         .ssl_ctx_data(Pointer(to=calls).unsafe_bitcast[NoneType]())
     )
     easy.perform()
+    # libcurl uses `calls` through a pointer Mojo cannot see, so keep it alive until here.
+    _ = calls
     assert_equal(easy.response_code(), 200)
 
 

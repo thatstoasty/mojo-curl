@@ -1,9 +1,9 @@
 """`libcurl` bindings for Mojo!"""
 
-from mojo_curl.auth import Auth, GssapiDelegation, SshAuth
+from mojo_curl.auth import Auth, GssapiDelegation, HttpSigAlgorithm, SshAuth
 from mojo_curl.easy import Easy
 from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, InfoUnavailableError, OutOfMemoryError
-from mojo_curl.ftp import FtpFileMethod, FtpSslAuth, FtpSslCcc
+from mojo_curl.ftp import FtpCreateDirs, FtpFileMethod, FtpSslAuth, FtpSslCcc
 from mojo_curl.header import CurlHeaderResult, HeaderOrigin
 from mojo_curl.http import AltSvcControl, HeaderOption, HstsControl, HTTPVersion, TimeCondition, WsOption
 from mojo_curl.info import Info

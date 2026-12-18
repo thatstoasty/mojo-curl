@@ -770,6 +770,18 @@ comptime CURLFTPSSL_CCC_PASSIVE: c_long = 1
 """Send `CCC` and let the server start the shutdown."""
 comptime CURLFTPSSL_CCC_ACTIVE: c_long = 2
 """Send `CCC` and start the shutdown."""
+comptime CURLFTP_CREATE_DIR_NONE: c_long = 0
+"""Do not create missing directories."""
+comptime CURLFTP_CREATE_DIR: c_long = 1
+"""Create a missing directory with `MKD` when `CWD` fails, then `CWD` again."""
+comptime CURLFTP_CREATE_DIR_RETRY: c_long = 2
+"""As `CURLFTP_CREATE_DIR`, and retry `CWD` if `MKD` fails, in case another client created it."""
+comptime CURLHTTPSIG_NONE: c_long = 0
+"""Do not sign HTTP messages."""
+comptime CURLHTTPSIG_ED25519: c_long = 1
+"""Sign HTTP messages with Ed25519."""
+comptime CURLHTTPSIG_HMAC_SHA256: c_long = 2
+"""Sign HTTP messages with HMAC-SHA256."""
 comptime CURL_RTSPREQ_NONE: c_long = 0
 """No RTSP request."""
 comptime CURL_RTSPREQ_OPTIONS: c_long = 1

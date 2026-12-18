@@ -17,6 +17,9 @@ from mojo_curl.curl.types import (
     CURLGSSAPI_DELEGATION_FLAG,
     CURLGSSAPI_DELEGATION_NONE,
     CURLGSSAPI_DELEGATION_POLICY_FLAG,
+    CURLHTTPSIG_ED25519,
+    CURLHTTPSIG_HMAC_SHA256,
+    CURLHTTPSIG_NONE,
     CURLSSH_AUTH_AGENT,
     CURLSSH_AUTH_ANY,
     CURLSSH_AUTH_DEFAULT,
@@ -257,3 +260,44 @@ enum GssapiDelegation(Equatable, ImplicitlyCopyable, Writable):
                 writer.write("CURLGSSAPI_DELEGATION_POLICY_FLAG")
             case .always:
                 writer.write("CURLGSSAPI_DELEGATION_FLAG")
+
+
+enum HttpSigAlgorithm(Equatable, ImplicitlyCopyable, Writable):
+    """The algorithm for HTTP message signatures, for `Easy.httpsig_algorithm()` (`CURLOPT_HTTPSIG_ALGORITHM`)."""
+
+    case none
+    """Do not sign messages."""
+
+    case ed25519
+    """Ed25519 signatures."""
+
+    case hmac_sha256
+    """HMAC-SHA256 signatures."""
+
+    def code(self) -> c_long:
+        """Returns the raw `CURLHTTPSIG_*` value.
+
+        Returns:
+            The value libcurl uses for this case.
+        """
+        match self:
+            case .none:
+                return c_long(CURLHTTPSIG_NONE)
+            case .ed25519:
+                return c_long(CURLHTTPSIG_ED25519)
+            case .hmac_sha256:
+                return c_long(CURLHTTPSIG_HMAC_SHA256)
+
+    def write_to(self, mut writer: Some[Writer]):
+        """Writes the libcurl constant name.
+
+        Args:
+            writer: The writer to write to.
+        """
+        match self:
+            case .none:
+                writer.write("CURLHTTPSIG_NONE")
+            case .ed25519:
+                writer.write("CURLHTTPSIG_ED25519")
+            case .hmac_sha256:
+                writer.write("CURLHTTPSIG_HMAC_SHA256")

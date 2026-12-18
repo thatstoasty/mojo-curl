@@ -1,7 +1,7 @@
 """CURL easy interface for performing HTTP requests."""
 
 from mojo_curl._easy import InnerEasy
-from mojo_curl.auth import Auth, GssapiDelegation
+from mojo_curl.auth import Auth, GssapiDelegation, HttpSigAlgorithm, SshAuth
 from mojo_curl.curl.types import (
     CURLOPTTYPE_FUNCTIONPOINT,
     CURLOPTTYPE_OFF_T,
@@ -19,21 +19,26 @@ from mojo_curl.curl.types import (
     curl_resolver_start_callback,
     curl_seek_callback,
     curl_sockopt_callback,
+    curl_sshhostkeycallback,
+    curl_sshkeycallback,
     curl_ssl_ctx_callback,
     curl_trailer_callback,
     curl_write_callback,
     curl_xferinfo_callback,
 )
 from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, OutOfMemoryError
+from mojo_curl.ftp import FtpCreateDirs, FtpFileMethod, FtpSslAuth, FtpSslCcc
 from mojo_curl.header import HeaderOrigin
-from mojo_curl.http import AltSvcControl, HeaderOption, HstsControl, HTTPVersion, TimeCondition
+from mojo_curl.http import AltSvcControl, HeaderOption, HstsControl, HTTPVersion, TimeCondition, WsOption
 from mojo_curl.info import Info
 from mojo_curl.list import CurlList
-from mojo_curl.mime import Mime
+from mojo_curl.mail import UploadFlag
+from mojo_curl.mime import Mime, MimeOption
 from mojo_curl.network import IpResolve, Netrc, ProxyType
 from mojo_curl.option import Option
 from mojo_curl.result import Result
-from mojo_curl.ssl import SSLVersion
+from mojo_curl.rtsp import RtspRequest
+from mojo_curl.ssl import SSLVersion, UseSSL
 from mojo_curl.ssl_options import SSLOption
 from std.collections.string.string import CStringSpan
 from std.ffi import ErrNo, c_long
@@ -5928,3 +5933,933 @@ struct Easy(Movable):
             OutOfMemoryError: If libcurl cannot allocate the encoded string.
         """
         return self.inner.escape(string)
+
+    def ftp_port[origin: MutOrigin, //](ref[origin] self, var address: String) raises CurlError -> ref[origin] Self:
+        """Use active FTP: send `PORT` (or `EPRT`) and let the server connect back to this address.
+
+        Without this, libcurl uses passive FTP.
+
+        By default this option is not set and corresponds to `CURLOPT_FTPPORT`.
+
+        Args:
+            address: Where to listen: an interface name, IP address or host name, optionally with `:port` or `:low-high`, or `-` for the default address.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FTP_PORT, address.as_c_string_span())
+
+    def append[origin: MutOrigin, //](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Append to the remote file when uploading instead of replacing it. Works for FTP and SFTP.
+
+        By default this option is `false` and corresponds to `CURLOPT_APPEND`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.APPEND, _c_long_bool(enable))
+
+    def dir_list_only[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """List only the names in a directory, without sizes or dates.
+
+        For FTP this sends `NLST` instead of `LIST`; for SFTP and POP3 it has similar effects.
+
+        By default this option is `false` and corresponds to `CURLOPT_DIRLISTONLY`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.DIR_LIST_ONLY, _c_long_bool(enable))
+
+    def ftp_account[origin: MutOrigin, //](ref[origin] self, var account: String) raises CurlError -> ref[origin] Self:
+        """Send this account information with `ACCT` when the server asks for it after the password.
+
+        By default this option is not set and corresponds to `CURLOPT_FTP_ACCOUNT`.
+
+        Args:
+            account: The account information.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FTP_ACCOUNT, account.as_c_string_span())
+
+    def ftp_alternative_to_user[
+        origin: MutOrigin, //
+    ](ref[origin] self, var command: String) raises CurlError -> ref[origin] Self:
+        """Send this command if `USER` and `PASS` fail.
+
+        By default this option is not set and corresponds to `CURLOPT_FTP_ALTERNATIVE_TO_USER`.
+
+        Args:
+            command: The command to send, such as `SITE AUTH`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FTP_ALTERNATIVE_TO_USER, command.as_c_string_span())
+
+    def ftp_create_missing_dirs[
+        origin: MutOrigin, //
+    ](ref[origin] self, create: FtpCreateDirs) raises CurlError -> ref[origin] Self:
+        """Create directories in the upload path that do not exist on the server. Works for FTP and SFTP.
+
+        By default this is `FtpCreateDirs.none` and corresponds to `CURLOPT_FTP_CREATE_MISSING_DIRS`.
+
+        Args:
+            create: Whether to create missing directories.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FTP_CREATE_MISSING_DIRS, create.code())
+
+    def ftp_file_method[
+        origin: MutOrigin, //
+    ](ref[origin] self, method: FtpFileMethod) raises CurlError -> ref[origin] Self:
+        """Choose how libcurl changes to the directory of the file in the URL.
+
+        By default this is `FtpFileMethod.multi_cwd` and corresponds to `CURLOPT_FTP_FILEMETHOD`.
+
+        Args:
+            method: How to reach the file.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FTP_FILE_METHOD, method.code())
+
+    def ftp_skip_pasv_ip[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Ignore the IP address in the server's `PASV` response and connect to the control connection's address.
+
+        This helps with servers behind NAT that report their private address.
+
+        By default this option is `true` and corresponds to `CURLOPT_FTP_SKIP_PASV_IP`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FTP_SKIP_PASV_IP, _c_long_bool(enable))
+
+    def ftp_ssl_ccc[origin: MutOrigin, //](ref[origin] self, ccc: FtpSslCcc) raises CurlError -> ref[origin] Self:
+        """Drop TLS on the FTP control connection after authenticating (`CCC`).
+
+        Firewalls that need to read the control connection, for example to open ports for active FTP, need this.
+
+        By default this is `FtpSslCcc.none` and corresponds to `CURLOPT_FTP_SSL_CCC`.
+
+        Args:
+            ccc: Whether and how to send `CCC`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FTP_SSL_CCC, ccc.code())
+
+    def ftp_use_eprt[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Try `EPRT` (and `LPRT`) before `PORT` in active FTP.
+
+        By default this option is `true` and corresponds to `CURLOPT_FTP_USE_EPRT`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FTP_USE_EPRT, _c_long_bool(enable))
+
+    def ftp_use_epsv[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Try `EPSV` before `PASV` in passive FTP.
+
+        By default this option is `true` and corresponds to `CURLOPT_FTP_USE_EPSV`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FTP_USE_EPSV, _c_long_bool(enable))
+
+    def ftp_use_pret[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Send `PRET` before `PASV` or `EPSV`, which some servers (such as drftpd) need for passive transfers.
+
+        By default this option is `false` and corresponds to `CURLOPT_FTP_USE_PRET`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FTP_USE_PRET, _c_long_bool(enable))
+
+    def ftp_ssl_auth[origin: MutOrigin, //](ref[origin] self, auth: FtpSslAuth) raises CurlError -> ref[origin] Self:
+        """Choose whether to ask the server for TLS with `AUTH SSL` or `AUTH TLS` first, when `use_ssl` asks for TLS.
+
+        By default this is `FtpSslAuth.default` and corresponds to `CURLOPT_FTPSSLAUTH`.
+
+        Args:
+            auth: Which `AUTH` command to try first.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.FTP_SSL_AUTH, auth.code())
+
+    def use_ssl[origin: MutOrigin, //](ref[origin] self, level: UseSSL) raises CurlError -> ref[origin] Self:
+        """Use TLS on protocols that start in clear text and upgrade, such as FTP, IMAP, POP3 and SMTP.
+
+        URLs with an `ftps://`, `imaps://`, `pop3s://` or `smtps://` scheme use TLS from the start and do not need this.
+
+        By default this is `UseSSL.none` and corresponds to `CURLOPT_USE_SSL`.
+
+        Args:
+            level: Whether TLS is required.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.USE_SSL, level.code())
+
+    def accept_timeout[origin: MutOrigin, //](ref[origin] self, timeout_ms: Int) raises CurlError -> ref[origin] Self:
+        """Set how long to wait for the server to connect back in active FTP (see `ftp_port`).
+
+        By default this is 60 seconds and corresponds to `CURLOPT_ACCEPTTIMEOUT_MS`.
+
+        Args:
+            timeout_ms: The timeout in milliseconds.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.ACCEPT_TIMEOUT_MS, c_long(timeout_ms))
+
+    def new_file_perms[origin: MutOrigin, //](ref[origin] self, mode: Int) raises CurlError -> ref[origin] Self:
+        """Set the permissions of files created on the server. Works for SFTP, SCP and `file://`.
+
+        By default this is `0o644` and corresponds to `CURLOPT_NEW_FILE_PERMS`.
+
+        Args:
+            mode: The permissions, such as `0o644`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.NEW_FILE_PERMS, c_long(mode))
+
+    def new_directory_perms[origin: MutOrigin, //](ref[origin] self, mode: Int) raises CurlError -> ref[origin] Self:
+        """Set the permissions of directories created on the server by `ftp_create_missing_dirs`. Works for SFTP and `file://`.
+
+        By default this is `0o755` and corresponds to `CURLOPT_NEW_DIRECTORY_PERMS`.
+
+        Args:
+            mode: The permissions, such as `0o755`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.NEW_DIRECTORY_PERMS, c_long(mode))
+
+    def upload_flags[origin: MutOrigin, //](ref[origin] self, flags: UploadFlag) raises CurlError -> ref[origin] Self:
+        """Set the IMAP flags of a message being uploaded, such as `UploadFlag.SEEN`.
+
+        By default this is `UploadFlag.SEEN` and corresponds to `CURLOPT_UPLOAD_FLAGS`.
+
+        Args:
+            flags: The flags to set.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.UPLOAD_FLAGS, c_long(flags.bits))
+
+    def mail_from[origin: MutOrigin, //](ref[origin] self, var address: String) raises CurlError -> ref[origin] Self:
+        """Set the sender of an SMTP message, sent with `MAIL FROM`.
+
+        By default a blank address is sent and corresponds to `CURLOPT_MAIL_FROM`.
+
+        Args:
+            address: The address, such as `<alice@example.com>`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.MAIL_FROM, address.as_c_string_span())
+
+    def mail_auth[origin: MutOrigin, //](ref[origin] self, var address: String) raises CurlError -> ref[origin] Self:
+        """Set the `AUTH` address sent with `MAIL FROM`, which tells an SMTP relay the original submitter.
+
+        By default this option is not set and corresponds to `CURLOPT_MAIL_AUTH`.
+
+        Args:
+            address: The address, such as `<alice@example.com>`, or `<>`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.MAIL_AUTH, address.as_c_string_span())
+
+    def mail_rcpt_allow_fails[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Send an SMTP message as long as at least one recipient is accepted.
+
+        Without this, the transfer fails if any `RCPT TO` is rejected.
+
+        By default this option is `false` and corresponds to `CURLOPT_MAIL_RCPT_ALLOWFAILS`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.MAIL_RCPT_ALLOW_FAILS, _c_long_bool(enable))
+
+    def login_options[
+        origin: MutOrigin, //
+    ](ref[origin] self, var options: String) raises CurlError -> ref[origin] Self:
+        """Set protocol-specific login options, such as the SASL mechanism for IMAP, POP3 and SMTP.
+
+        By default this option is not set and corresponds to `CURLOPT_LOGIN_OPTIONS`.
+
+        Args:
+            options: The options, such as `AUTH=PLAIN`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.LOGIN_OPTIONS, options.as_c_string_span())
+
+    def sasl_authzid[
+        origin: MutOrigin, //
+    ](ref[origin] self, var identity: String) raises CurlError -> ref[origin] Self:
+        """Set the SASL authorization identity: the user to act as, when it differs from the user who logs in.
+
+        Only the `PLAIN` mechanism uses it.
+
+        By default this option is not set and corresponds to `CURLOPT_SASL_AUTHZID`.
+
+        Args:
+            identity: The identity to act as.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SASL_AUTHZID, identity.as_c_string_span())
+
+    def sasl_ir[origin: MutOrigin, //](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Send the SASL initial response in the first authentication message, which saves a round trip.
+
+        By default this option is `false` and corresponds to `CURLOPT_SASL_IR`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SASL_IR, _c_long_bool(enable))
+
+    def xoauth2_bearer[origin: MutOrigin, //](ref[origin] self, var token: String) raises CurlError -> ref[origin] Self:
+        """Set the OAuth 2.0 bearer token.
+
+        IMAP, POP3 and SMTP send it with the `XOAUTH2` or `OAUTHBEARER` SASL mechanism. HTTP sends it in an `Authorization: Bearer` header when `http_auth` includes `Auth.BEARER`.
+
+        By default this option is not set and corresponds to `CURLOPT_XOAUTH2_BEARER`.
+
+        Args:
+            token: The token.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.XOAUTH2_BEARER, token.as_c_string_span())
+
+    def ssh_auth_types[origin: MutOrigin, //](ref[origin] self, types: SshAuth) raises CurlError -> ref[origin] Self:
+        """Set which SSH authentication methods to allow.
+
+        By default this is `SshAuth.ANY` and corresponds to `CURLOPT_SSH_AUTH_TYPES`.
+
+        Args:
+            types: The methods to allow.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSH_AUTH_TYPES, c_long(types.bits))
+
+    def ssh_public_key_file[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
+        """Set the public key file for SSH public key authentication.
+
+        By default libcurl derives the public key from the private key and corresponds to `CURLOPT_SSH_PUBLIC_KEYFILE`.
+
+        Args:
+            path: The path of the key file.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSH_PUBLIC_KEYFILE, path)
+
+    def ssh_private_key_file[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
+        """Set the private key file for SSH public key authentication. Set its passphrase with `key_password`.
+
+        By default libcurl uses `~/.ssh/id_rsa` or `~/.ssh/id_dsa` and corresponds to `CURLOPT_SSH_PRIVATE_KEYFILE`.
+
+        Args:
+            path: The path of the key file.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSH_PRIVATE_KEYFILE, path)
+
+    def ssh_known_hosts[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
+        """Check the server's host key against this known hosts file.
+
+        Use `ssh_key_function` to decide what happens when the key is missing or does not match.
+
+        By default this option is not set and corresponds to `CURLOPT_SSH_KNOWNHOSTS`.
+
+        Args:
+            path: The path of the file, in OpenSSH format.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSH_KNOWNHOSTS, path)
+
+    def ssh_host_public_key_md5[
+        origin: MutOrigin, //
+    ](ref[origin] self, var md5: String) raises CurlError -> ref[origin] Self:
+        """Accept the server only if its host key has this MD5 checksum.
+
+        By default this option is not set and corresponds to `CURLOPT_SSH_HOST_PUBLIC_KEY_MD5`.
+
+        Args:
+            md5: The 32 hexadecimal digits of the key's MD5 checksum.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSH_HOST_PUBLIC_KEY_MD5, md5.as_c_string_span())
+
+    def ssh_host_public_key_sha256[
+        origin: MutOrigin, //
+    ](ref[origin] self, var sha256: String) raises CurlError -> ref[origin] Self:
+        """Accept the server only if its host key has this SHA-256 fingerprint.
+
+        By default this option is not set and corresponds to `CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256`.
+
+        Args:
+            sha256: The base64 SHA-256 fingerprint of the key.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSH_HOST_PUBLIC_KEY_SHA256, sha256.as_c_string_span())
+
+    def ssh_compression[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Ask the server to compress the SSH connection.
+
+        By default this option is `false` and corresponds to `CURLOPT_SSH_COMPRESSION`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSH_COMPRESSION, _c_long_bool(enable))
+
+    def ssh_key_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_sshkeycallback) raises CurlError -> ref[origin] Self:
+        """Set the callback that decides whether to accept the server's host key, used with `ssh_known_hosts`.
+
+        It gets the key from the known hosts file (if any), the key the server sent, and how they compare (`CURLKHMATCH_*`), and returns a `CURLKHSTAT_*` value.
+
+        By default this option is not set and corresponds to `CURLOPT_SSH_KEYFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_sshkeycallback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.SSH_KEY_FUNCTION](callback)
+
+    def ssh_key_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `ssh_key_function` callback as its last argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_SSH_KEYDATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSH_KEY_DATA, data)
+
+    def ssh_host_key_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_sshhostkeycallback) raises CurlError -> ref[origin] Self:
+        """Set the callback that checks the server's host key, instead of the known hosts file.
+
+        It gets the key type (`CURLKHTYPE_*`) and the raw key, and returns `CURLKHMATCH_OK` to accept it.
+
+        By default this option is not set and corresponds to `CURLOPT_SSH_HOSTKEYFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_sshhostkeycallback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.SSH_HOST_KEY_FUNCTION](callback)
+
+    def ssh_host_key_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `ssh_host_key_function` callback as its first argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_SSH_HOSTKEYDATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSH_HOST_KEY_DATA, data)
+
+    def rtsp_request[
+        origin: MutOrigin, //
+    ](ref[origin] self, request: RtspRequest) raises CurlError -> ref[origin] Self:
+        """Set the RTSP request to send.
+
+        By default this is `RtspRequest.options` and corresponds to `CURLOPT_RTSP_REQUEST`.
+
+        Args:
+            request: The request to send.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.RTSP_REQUEST, request.code())
+
+    def rtsp_session_id[
+        origin: MutOrigin, //
+    ](ref[origin] self, var session_id: String) raises CurlError -> ref[origin] Self:
+        """Set the RTSP session ID to send.
+
+        libcurl takes the ID from the server's `SETUP` response on its own, so this is only needed to resume a session.
+
+        By default this option is not set and corresponds to `CURLOPT_RTSP_SESSION_ID`.
+
+        Args:
+            session_id: The session ID.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.RTSP_SESSION_ID, session_id.as_c_string_span())
+
+    def rtsp_stream_uri[origin: MutOrigin, //](ref[origin] self, var uri: String) raises CurlError -> ref[origin] Self:
+        """Set the stream URI to send in RTSP requests, when it differs from the URL.
+
+        By default this is `*` and corresponds to `CURLOPT_RTSP_STREAM_URI`.
+
+        Args:
+            uri: The URI, or `*`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.RTSP_STREAM_URI, uri.as_c_string_span())
+
+    def rtsp_transport[
+        origin: MutOrigin, //
+    ](ref[origin] self, var transport: String) raises CurlError -> ref[origin] Self:
+        """Set the `Transport:` header for an RTSP `SETUP` request.
+
+        By default this option is not set and corresponds to `CURLOPT_RTSP_TRANSPORT`.
+
+        Args:
+            transport: The transport, such as `RTP/AVP;unicast;client_port=4588-4589`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.RTSP_TRANSPORT, transport.as_c_string_span())
+
+    def rtsp_client_cseq[origin: MutOrigin, //](ref[origin] self, cseq: Int) raises CurlError -> ref[origin] Self:
+        """Set the `CSeq` number for the next RTSP request libcurl sends.
+
+        By default this is 0 and corresponds to `CURLOPT_RTSP_CLIENT_CSEQ`.
+
+        Args:
+            cseq: The sequence number.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.RTSP_CLIENT_CSEQ, c_long(cseq))
+
+    def rtsp_server_cseq[origin: MutOrigin, //](ref[origin] self, cseq: Int) raises CurlError -> ref[origin] Self:
+        """Set the `CSeq` number to expect in the next request from the server, for `RtspRequest.receive`.
+
+        By default this is 0 and corresponds to `CURLOPT_RTSP_SERVER_CSEQ`.
+
+        Args:
+            cseq: The sequence number.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.RTSP_SERVER_CSEQ, c_long(cseq))
+
+    def interleave_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_write_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback that receives RTP data interleaved on the RTSP connection.
+
+        It works like `write_function`: it gets each RTP packet, including its `$` channel header, and returns the number of bytes it handled.
+
+        By default the data goes to the write callback and corresponds to `CURLOPT_INTERLEAVEFUNCTION`.
+
+        Args:
+            callback: The callback, a C function (`abi("C")`) of type `curl_write_callback`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_callback[Option.INTERLEAVE_FUNCTION](callback)
+
+    def interleave_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed to the `interleave_function` callback as its last argument.
+
+        libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        By default this is a null pointer and corresponds to `CURLOPT_INTERLEAVEDATA`.
+
+        Args:
+            data: The pointer to pass.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.INTERLEAVE_DATA, data)
+
+    def tftp_block_size[origin: MutOrigin, //](ref[origin] self, size: Int) raises CurlError -> ref[origin] Self:
+        """Ask the TFTP server for this block size. libcurl falls back to 512 bytes if the server does not agree.
+
+        By default this is 512 and corresponds to `CURLOPT_TFTP_BLKSIZE`.
+
+        Args:
+            size: The block size in bytes, from 8 to 65464.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.TFTP_BLK_SIZE, c_long(size))
+
+    def tftp_no_options[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
+        """Leave TFTP options, such as the block size and transfer size, out of read and write requests.
+
+        Some TFTP servers do not support them.
+
+        By default this option is `false` and corresponds to `CURLOPT_TFTP_NO_OPTIONS`.
+
+        Args:
+            enable: Whether to enable this option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.TFTP_NO_OPTIONS, _c_long_bool(enable))
+
+    def ws_options[origin: MutOrigin, //](ref[origin] self, options: WsOption) raises CurlError -> ref[origin] Self:
+        """Set WebSocket options, for `ws://` and `wss://` URLs.
+
+        By default no options are set and corresponds to `CURLOPT_WS_OPTIONS`.
+
+        Args:
+            options: The options to set.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.WS_OPTIONS, c_long(options.bits))
+
+    def mime_options[origin: MutOrigin, //](ref[origin] self, options: MimeOption) raises CurlError -> ref[origin] Self:
+        """Set options for building `multipart/form-data` bodies with `mime_post`.
+
+        By default no options are set and corresponds to `CURLOPT_MIME_OPTIONS`.
+
+        Args:
+            options: The options to set.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.MIME_OPTIONS, c_long(options.bits))
+
+    def httpsig_algorithm[
+        origin: MutOrigin, //
+    ](ref[origin] self, algorithm: HttpSigAlgorithm) raises CurlError -> ref[origin] Self:
+        """Sign HTTP requests (RFC 9421 message signatures) with this algorithm.
+
+        Set the key with `httpsig_key` and its ID with `httpsig_key_id`, and include `Auth.HTTPSIG` in `http_auth`.
+
+        Only libcurl releases with HTTP message signature support know this option; older ones raise `Result.UNKNOWN_OPTION`.
+
+        By default this is `HttpSigAlgorithm.none` and corresponds to `CURLOPT_HTTPSIG_ALGORITHM`.
+
+        Args:
+            algorithm: The algorithm.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HTTPSIG_ALGORITHM, algorithm.code())
+
+    def httpsig_key[origin: MutOrigin, //](ref[origin] self, var key: String) raises CurlError -> ref[origin] Self:
+        """Set the key used to sign HTTP messages.
+
+        Only libcurl releases with HTTP message signature support know this option; older ones raise `Result.UNKNOWN_OPTION`.
+
+        By default this option is not set and corresponds to `CURLOPT_HTTPSIG_KEY`.
+
+        Args:
+            key: The key.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HTTPSIG_KEY, key.as_c_string_span())
+
+    def httpsig_key_id[
+        origin: MutOrigin, //
+    ](ref[origin] self, var key_id: String) raises CurlError -> ref[origin] Self:
+        """Set the identifier of the signing key, sent in the `Signature-Input` header.
+
+        Only libcurl releases with HTTP message signature support know this option; older ones raise `Result.UNKNOWN_OPTION`.
+
+        By default this option is not set and corresponds to `CURLOPT_HTTPSIG_KEYID`.
+
+        Args:
+            key_id: The key's identifier.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HTTPSIG_KEY_ID, key_id.as_c_string_span())
+
+    def httpsig_headers[
+        origin: MutOrigin, //
+    ](ref[origin] self, var components: String) raises CurlError -> ref[origin] Self:
+        """Set which headers and other message components the signature covers.
+
+        Only libcurl releases with HTTP message signature support know this option; older ones raise `Result.UNKNOWN_OPTION`.
+
+        By default this option is not set and corresponds to `CURLOPT_HTTPSIG_HEADERS`.
+
+        Args:
+            components: The components, separated by spaces, such as `@method @authority @path content-digest`.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HTTPSIG_HEADERS, components.as_c_string_span())

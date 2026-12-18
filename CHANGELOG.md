@@ -75,6 +75,28 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `prereq_function`, `resolver_start_function`, `trailer_function`,
   `hsts_read_function`, `hsts_write_function`, `fnmatch_function`, and
   `chunk_begin_function` and `chunk_end_function`, which share `chunk_data`.
+- `Easy` setters for the options of other protocols:
+  - FTP: `ftp_port`, `append`, `dir_list_only`, `ftp_account`,
+    `ftp_alternative_to_user`, `ftp_create_missing_dirs`, `ftp_file_method`,
+    `ftp_skip_pasv_ip`, `ftp_ssl_ccc`, `ftp_use_eprt`, `ftp_use_epsv`,
+    `ftp_use_pret`, `ftp_ssl_auth`, `use_ssl` and `accept_timeout`.
+  - SFTP, SCP and `file://`: `new_file_perms` and `new_directory_perms`.
+  - Mail: `mail_from`, `mail_auth`, `mail_rcpt_allow_fails`, `login_options`,
+    `sasl_authzid`, `sasl_ir`, `xoauth2_bearer` (also used for HTTP bearer
+    auth) and `upload_flags`.
+  - SSH: `ssh_auth_types`, `ssh_public_key_file`, `ssh_private_key_file`,
+    `ssh_known_hosts`, `ssh_host_public_key_md5`, `ssh_host_public_key_sha256`,
+    `ssh_compression`, and `ssh_key_function` and `ssh_host_key_function` with
+    their data setters.
+  - RTSP: `rtsp_request`, `rtsp_session_id`, `rtsp_stream_uri`,
+    `rtsp_transport`, `rtsp_client_cseq`, `rtsp_server_cseq`, and
+    `interleave_function` with `interleave_data`.
+  - TFTP: `tftp_block_size` and `tftp_no_options`.
+  - `ws_options` for WebSocket and `mime_options` for MIME bodies.
+  - HTTP message signatures: `httpsig_algorithm`, `httpsig_key`,
+    `httpsig_key_id` and `httpsig_headers`.
+- `FtpCreateDirs` and `HttpSigAlgorithm` enums, and in `mojo_curl.curl.types`
+  the `CURLFTP_CREATE_DIR*` and `CURLHTTPSIG_*` constants they use.
 
 ### Changed
 

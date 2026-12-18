@@ -1,6 +1,9 @@
 """FTP settings: TLS negotiation and how libcurl reaches files."""
 
 from mojo_curl.curl.types import (
+    CURLFTP_CREATE_DIR,
+    CURLFTP_CREATE_DIR_NONE,
+    CURLFTP_CREATE_DIR_RETRY,
     CURLFTPAUTH_DEFAULT,
     CURLFTPAUTH_SSL,
     CURLFTPAUTH_TLS,
@@ -144,3 +147,45 @@ enum FtpSslCcc(Equatable, ImplicitlyCopyable, Writable):
                 writer.write("CURLFTPSSL_CCC_PASSIVE")
             case .active:
                 writer.write("CURLFTPSSL_CCC_ACTIVE")
+
+
+enum FtpCreateDirs(Equatable, ImplicitlyCopyable, Writable):
+    """Whether to create missing directories on an FTP or SFTP upload, for `Easy.ftp_create_missing_dirs()` (`CURLOPT_FTP_CREATE_MISSING_DIRS`).
+    """
+
+    case none
+    """Do not create missing directories; the upload fails."""
+
+    case create
+    """Create a missing directory, then change into it. Works for FTP and SFTP."""
+
+    case create_retry
+    """As `create`, and retry changing into it if creating it fails, in case another client created it at the same time. FTP only."""
+
+    def code(self) -> c_long:
+        """Returns the raw `CURLFTP_CREATE_DIR*` value.
+
+        Returns:
+            The value libcurl uses for this case.
+        """
+        match self:
+            case .none:
+                return c_long(CURLFTP_CREATE_DIR_NONE)
+            case .create:
+                return c_long(CURLFTP_CREATE_DIR)
+            case .create_retry:
+                return c_long(CURLFTP_CREATE_DIR_RETRY)
+
+    def write_to(self, mut writer: Some[Writer]):
+        """Writes the libcurl constant name.
+
+        Args:
+            writer: The writer to write to.
+        """
+        match self:
+            case .none:
+                writer.write("CURLFTP_CREATE_DIR_NONE")
+            case .create:
+                writer.write("CURLFTP_CREATE_DIR")
+            case .create_retry:
+                writer.write("CURLFTP_CREATE_DIR_RETRY")
