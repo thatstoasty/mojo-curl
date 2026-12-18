@@ -133,6 +133,14 @@ struct CurlList(
         if case .some(data) = self.data:
             curl_slist_free_all(data)
 
+    def unsafe_release(deinit self):
+        """Give up ownership of the list without freeing it.
+
+        Call this only after handing the list to libcurl in a way that makes
+        libcurl free it, such as `curl_mime_headers` with `take_ownership` set.
+        """
+        pass
+
     def unsafe_ptr[origin: Origin, //](ref[origin] self) -> Optional[Pointer[curl_slist, origin]]:
         """Retrieves a pointer to the underlying memory.
 

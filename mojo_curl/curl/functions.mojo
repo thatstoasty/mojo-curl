@@ -9,7 +9,10 @@ from mojo_curl.curl.types import (
     CURLoption,
     ImmExternalPointer,
     MutExternalPointer,
+    curl_debug_callback,
     curl_header,
+    curl_mime,
+    curl_mimepart,
     curl_slist,
     curl_write_callback,
 )
@@ -161,6 +164,20 @@ def curl_easy_setopt(easy: MutPointer[NoneType, _], option: CURLoption, paramete
     Args:
         easy: The curl easy handle.
         option: The option to set (must be a callback option).
+        parameter: The callback function to set.
+
+    Returns:
+        CURLcode result code.
+    """
+    return _call_variadic(curl()._curl_easy_setopt, easy, option, parameter)
+
+
+def curl_easy_setopt(easy: MutPointer[NoneType, _], option: CURLoption, parameter: curl_debug_callback) -> CURLcode:
+    """Set a debug callback (`CURLOPT_DEBUGFUNCTION`) for a curl easy handle by calling libcurl directly.
+
+    Args:
+        easy: The curl easy handle.
+        option: The option to set (must take a `curl_debug_callback`).
         parameter: The callback function to set.
 
     Returns:
@@ -457,3 +474,134 @@ def curl_free(ptr: MutExternalPointer[NoneType]):
         ptr: The memory to free.
     """
     curl()._curl_free(ptr)
+
+
+# MIME functions
+def curl_mime_init(easy: MutPointer[NoneType, _]) -> Optional[MutExternalPointer[curl_mime]]:
+    """Create a MIME structure for a multipart body.
+
+    Args:
+        easy: The curl easy handle the structure will be used with.
+
+    Returns:
+        The new structure, or NULL on error.
+    """
+    return curl()._curl_mime_init(easy)
+
+
+def curl_mime_free(mime: MutExternalPointer[curl_mime]):
+    """Free a MIME structure and all of its parts.
+
+    Args:
+        mime: The structure to free.
+    """
+    curl()._curl_mime_free(mime)
+
+
+def curl_mime_addpart(mime: MutExternalPointer[curl_mime]) -> Optional[MutExternalPointer[curl_mimepart]]:
+    """Append a new empty part to a MIME structure.
+
+    Args:
+        mime: The structure to add the part to.
+
+    Returns:
+        The new part, owned by `mime`, or NULL on error.
+    """
+    return curl()._curl_mime_addpart(mime)
+
+
+def curl_mime_name(part: MutExternalPointer[curl_mimepart], name: ImmPointer[c_char, _]) -> CURLcode:
+    """Set a MIME part's field name. libcurl copies the string.
+
+    Args:
+        part: The part.
+        name: The field name, or NULL to remove it.
+
+    Returns:
+        CURLcode result code.
+    """
+    return curl()._curl_mime_name(part, name)
+
+
+def curl_mime_filename(part: MutExternalPointer[curl_mimepart], filename: ImmPointer[c_char, _]) -> CURLcode:
+    """Set a MIME part's remote file name. libcurl copies the string.
+
+    Args:
+        part: The part.
+        filename: The file name, or NULL to remove it.
+
+    Returns:
+        CURLcode result code.
+    """
+    return curl()._curl_mime_filename(part, filename)
+
+
+def curl_mime_type(part: MutExternalPointer[curl_mimepart], mimetype: ImmPointer[c_char, _]) -> CURLcode:
+    """Set a MIME part's content type. libcurl copies the string.
+
+    Args:
+        part: The part.
+        mimetype: The content type, or NULL to remove it.
+
+    Returns:
+        CURLcode result code.
+    """
+    return curl()._curl_mime_type(part, mimetype)
+
+
+def curl_mime_encoder(part: MutExternalPointer[curl_mimepart], encoding: ImmPointer[c_char, _]) -> CURLcode:
+    """Set a MIME part's transfer encoding. libcurl copies the string.
+
+    Args:
+        part: The part.
+        encoding: The encoding name (`binary`, `8bit`, `7bit`, `base64` or `quoted-printable`), or NULL.
+
+    Returns:
+        CURLcode result code.
+    """
+    return curl()._curl_mime_encoder(part, encoding)
+
+
+def curl_mime_data(
+    part: MutExternalPointer[curl_mimepart], data: ImmPointer[c_char, _], datasize: c_size_t
+) -> CURLcode:
+    """Set a MIME part's body from memory. libcurl copies the bytes.
+
+    Args:
+        part: The part.
+        data: The bytes.
+        datasize: The number of bytes in `data`.
+
+    Returns:
+        CURLcode result code.
+    """
+    return curl()._curl_mime_data(part, data, datasize)
+
+
+def curl_mime_filedata(part: MutExternalPointer[curl_mimepart], filename: ImmPointer[c_char, _]) -> CURLcode:
+    """Set a MIME part's body to a file's contents, read during the transfer.
+
+    Args:
+        part: The part.
+        filename: The path of the file. libcurl copies the string.
+
+    Returns:
+        CURLcode result code.
+    """
+    return curl()._curl_mime_filedata(part, filename)
+
+
+def curl_mime_headers(
+    part: MutExternalPointer[curl_mimepart], headers: Optional[MutExternalPointer[curl_slist]], take_ownership: c_int
+) -> CURLcode:
+    """Set a MIME part's custom headers.
+
+    Args:
+        part: The part.
+        headers: The header list, or NULL to remove the headers.
+        take_ownership: Non-zero to have libcurl free `headers` with the part.
+
+    Returns:
+        CURLcode result code.
+    """
+    return curl()._curl_mime_headers(part, headers, take_ownership)

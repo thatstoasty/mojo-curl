@@ -21,6 +21,7 @@ from mojo_curl.curl.types import (
     CURLINFO_EFFECTIVE_METHOD,
     CURLINFO_EFFECTIVE_URL,
     CURLINFO_FILETIME,
+    CURLINFO_FILETIME_T,
     CURLINFO_FTP_ENTRY_PATH,
     CURLINFO_HEADER_SIZE,
     CURLINFO_HTTP_CONNECTCODE,
@@ -121,6 +122,8 @@ struct Info(TrivialRegisterPassable):
     """[CURLINFO_SSL_VERIFY_RESULT] Get certificate verification result."""
     comptime FILE_TIME = Self(CURLINFO_FILETIME)
     """[CURLINFO_FILE_TIME] Get remote time of the retrieved document."""
+    comptime FILE_TIME_T = Self(CURLINFO_FILETIME_T)
+    """[CURLINFO_FILETIME_T] Get remote time of the retrieved document as a 64-bit value."""
     comptime CONTENT_LENGTH_DOWNLOAD = Self(CURLINFO_CONTENT_LENGTH_DOWNLOAD)
     """[CURLINFO_CONTENT_LENGTH_DOWNLOAD] Get content length from the Content-Length header, as a double. Deprecated by libcurl; use `CONTENT_LENGTH_DOWNLOAD_T`."""
     comptime CONTENT_LENGTH_UPLOAD = Self(CURLINFO_CONTENT_LENGTH_UPLOAD)

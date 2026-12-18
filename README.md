@@ -211,6 +211,41 @@ alive until `perform()` returns. Mojo destroys a value right after its last use,
 so keep the buffer alive past `perform()` (for example with `_ = data^`).
 Prefer `post_fields_copy` unless avoiding the copy matters.
 
+### Uploading a multipart form
+
+`mime_post` sends a `multipart/form-data` body, like an HTML form with a file
+input. The handle takes ownership of the `Mime`:
+
+```mojo
+from mojo_curl import Easy
+
+def main() raises:
+    var easy = Easy()
+    var mime = easy.new_mime()
+    _ = mime.add_part().name("name").data("Ada")
+    _ = mime.add_part().name("notes").data("hello").filename("notes.txt").content_type("text/plain")
+    # `file_data` instead reads a file from disk during the transfer.
+    _ = easy.url("https://httpbin.org/post").mime_post(mime^)
+    easy.perform()
+```
+
+### Connecting through a Unix socket
+
+```mojo
+from std.pathlib import Path
+
+from mojo_curl import Easy
+
+def main() raises:
+    var easy = Easy()
+    # The URL still sets the Host header and path.
+    _ = easy.url("http://localhost/version").unix_socket_path(Path("/var/run/docker.sock"))
+    try:
+        easy.perform()
+    except e:
+        print("Could not reach the socket:", e)
+```
+
 ### Choosing protocol settings
 
 Options that take one of a fixed set of libcurl values use enums instead of

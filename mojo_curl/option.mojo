@@ -71,6 +71,7 @@ from mojo_curl.curl.types import (
     CURLOPT_GSSAPI_DELEGATION,
     CURLOPT_HAPROXY_CLIENT_IP,
     CURLOPT_HEADER,
+    CURLOPT_HEADERDATA,
     CURLOPT_HEADERFUNCTION,
     CURLOPT_HTTP09_ALLOWED,
     CURLOPT_HTTP200ALIASES,
@@ -110,6 +111,7 @@ from mojo_curl.curl.types import (
     CURLOPT_MAXFILESIZE_LARGE,
     CURLOPT_MAXREDIRS,
     CURLOPT_MIME_OPTIONS,
+    CURLOPT_MIMEPOST,
     CURLOPT_NETRC,
     CURLOPT_NETRC_FILE,
     CURLOPT_NEW_DIRECTORY_PERMS,
@@ -147,6 +149,7 @@ from mojo_curl.curl.types import (
     CURLOPT_PROXY_ISSUERCERT,
     CURLOPT_PROXY_ISSUERCERT_BLOB,
     CURLOPT_PROXY_KEYPASSWD,
+    CURLOPT_PROXY_PINNEDPUBLICKEY,
     CURLOPT_PROXY_SSL_CIPHER_LIST,
     CURLOPT_PROXY_SSL_OPTIONS,
     CURLOPT_PROXY_SSL_VERIFYHOST,
@@ -158,6 +161,7 @@ from mojo_curl.curl.types import (
     CURLOPT_PROXY_SSLKEY_BLOB,
     CURLOPT_PROXY_SSLKEYTYPE,
     CURLOPT_PROXY_SSLVERSION,
+    CURLOPT_PROXY_TLS13_CIPHERS,
     CURLOPT_PROXY_TRANSFER_MODE,
     CURLOPT_PROXYAUTH,
     CURLOPT_PROXYPASSWORD,
@@ -208,6 +212,7 @@ from mojo_curl.curl.types import (
     CURLOPT_SSL_SIGNATURE_ALGORITHMS,
     CURLOPT_SSL_VERIFYHOST,
     CURLOPT_SSL_VERIFYPEER,
+    CURLOPT_SSL_VERIFYSTATUS,
     CURLOPT_SSLCERT,
     CURLOPT_SSLCERT_BLOB,
     CURLOPT_SSLCERTTYPE,
@@ -229,6 +234,8 @@ from mojo_curl.curl.types import (
     CURLOPT_TIMEOUT,
     CURLOPT_TIMEOUT_MS,
     CURLOPT_TIMEVALUE,
+    CURLOPT_TIMEVALUE_LARGE,
+    CURLOPT_TLS13_CIPHERS,
     CURLOPT_TLSAUTH_PASSWORD,
     CURLOPT_TLSAUTH_TYPE,
     CURLOPT_TLSAUTH_USERNAME,
@@ -768,6 +775,21 @@ struct Option(TrivialRegisterPassable):
             value: The integer value corresponding to a CURLoption.
         """
         self.value = c_int(value)
+
+    comptime HEADER_DATA: Self = CURLOPT_HEADERDATA
+    """[CURLOPT_HEADERDATA] Pointer passed to the header callback."""
+    comptime SSL_VERIFY_STATUS: Self = CURLOPT_SSL_VERIFYSTATUS
+    """[CURLOPT_SSL_VERIFYSTATUS] Verify the server certificate's status with OCSP stapling."""
+    comptime PROXY_PINNED_PUBLIC_KEY: Self = CURLOPT_PROXY_PINNEDPUBLICKEY
+    """[CURLOPT_PROXY_PINNEDPUBLICKEY] Pinned public key for the HTTPS proxy."""
+    comptime MIME_POST: Self = CURLOPT_MIMEPOST
+    """[CURLOPT_MIMEPOST] Multipart (MIME) body to send."""
+    comptime TIME_VALUE_LARGE: Self = CURLOPT_TIMEVALUE_LARGE
+    """[CURLOPT_TIMEVALUE_LARGE] 64-bit time value for conditional requests."""
+    comptime TLS13_CIPHERS: Self = CURLOPT_TLS13_CIPHERS
+    """[CURLOPT_TLS13_CIPHERS] TLS 1.3 cipher suites to use."""
+    comptime PROXY_TLS13_CIPHERS: Self = CURLOPT_PROXY_TLS13_CIPHERS
+    """[CURLOPT_PROXY_TLS13_CIPHERS] TLS 1.3 cipher suites to use for the HTTPS proxy."""
 
     @implicit
     def __init__(out self, value: c_int):

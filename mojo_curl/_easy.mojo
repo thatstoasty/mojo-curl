@@ -10,13 +10,16 @@ from mojo_curl.curl.functions import (
     curl_easy_setopt,
     curl_easy_strerror,
     curl_free,
+    curl_mime_init,
 )
 from mojo_curl.curl.types import (
     CURL_BLOB_COPY,
     CURLHE_OK,
     MutExternalPointer,
     curl_blob,
+    curl_debug_callback,
     curl_header,
+    curl_mime,
     curl_write_callback,
 )
 from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, InfoUnavailableError, OutOfMemoryError
@@ -86,6 +89,12 @@ struct InnerEasy(
 
     def set_option(mut self, option: Option, parameter: curl_write_callback) -> Result:
         return curl_easy_setopt(self.unsafe_ptr(), option.value, parameter)
+
+    def set_option(mut self, option: Option, parameter: curl_debug_callback) -> Result:
+        return curl_easy_setopt(self.unsafe_ptr(), option.value, parameter)
+
+    def new_mime(mut self) -> Optional[MutExternalPointer[curl_mime]]:
+        return curl_mime_init(self.unsafe_ptr())
 
     def get_info(mut self, info: Info) raises InfoError -> CStringSpan[ImmUntrackedOrigin]:
         # Data is filled by data owned curl and must not be freed by the caller (this library) :)

@@ -8,7 +8,25 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
 
 ## [Unreleased]
 
+### Added
+
+- `Mime` and `MimePart`, with `Easy.new_mime` and `Easy.mime_post`, for
+  multipart (`multipart/form-data`) bodies such as form fields and file uploads.
+- `Easy.header_function` and `header_data`, to receive each response header line
+  as it arrives.
+- `Easy.debug_function` and `debug_data`, to receive libcurl's verbose output
+  instead of having it printed to stderr.
+- `Easy.unix_socket_path` and `abstract_unix_socket`, to connect through a Unix
+  domain socket.
+- `Easy.ssl_verify_status` (OCSP stapling), `tls13_ciphers`,
+  `proxy_tls13_ciphers` and `proxy_pinned_public_key`.
+- `Easy.bytes_downloaded` and `bytes_uploaded`, the number of body bytes a
+  transfer actually moved.
+
 ### Changed
+
+- `Easy.time_value` sets `CURLOPT_TIMEVALUE_LARGE`, and `Easy.file_time` reads
+  `CURLINFO_FILETIME_T` and returns `Int64`, so both handle times after 2038.
 
 - Every `Easy` option setter, including `set_option`, now returns a reference to
   the handle, so setters can be chained: `easy.url(url).follow_location().verbose()`.

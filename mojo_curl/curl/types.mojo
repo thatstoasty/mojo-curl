@@ -1103,6 +1103,8 @@ comptime CURLOPT_PINNEDPUBLICKEY: CURLoption = CURLOPTTYPE_OBJECTPOINT + 230
 """The public key, in PEM/DER format or as a hash, to pin the peer's key to."""
 comptime CURLOPT_UNIX_SOCKET_PATH: CURLoption = CURLOPTTYPE_OBJECTPOINT + 231
 """The path to a Unix domain socket to connect through instead of a network socket."""
+comptime CURLOPT_SSL_VERIFYSTATUS: CURLoption = CURLOPTTYPE_LONG + 232
+"""Whether to verify the server certificate's status with OCSP stapling."""
 comptime CURLOPT_PATH_AS_IS: CURLoption = CURLOPTTYPE_LONG + 234
 """Whether to leave the URL path as-is, without squashing `..` and `.` sequences."""
 comptime CURLOPT_PIPEWAIT: CURLoption = CURLOPTTYPE_LONG + 237
@@ -1138,6 +1140,16 @@ comptime CURLOPT_PROXY_SSL_OPTIONS: CURLoption = CURLOPTTYPE_LONG + 261
 
 comptime CURLOPT_ABSTRACT_UNIX_SOCKET: CURLoption = CURLOPTTYPE_OBJECTPOINT + 264
 """The path to an abstract Unix domain socket to connect through."""
+comptime CURLOPT_PROXY_PINNEDPUBLICKEY: CURLoption = CURLOPTTYPE_OBJECTPOINT + 263
+"""The public key, in PEM/DER format or as a hash, to pin the HTTPS proxy's key to."""
+comptime CURLOPT_MIMEPOST: CURLoption = CURLOPTTYPE_OBJECTPOINT + 269
+"""A `curl_mime` structure holding the parts of a multipart (MIME) POST."""
+comptime CURLOPT_TIMEVALUE_LARGE: CURLoption = CURLOPTTYPE_OFF_T + 270
+"""The time, as a 64-bit `curl_off_t` count of seconds since the epoch, for `CURLOPT_TIMECONDITION`."""
+comptime CURLOPT_TLS13_CIPHERS: CURLoption = CURLOPTTYPE_OBJECTPOINT + 276
+"""The list of TLS 1.3 cipher suites to use."""
+comptime CURLOPT_PROXY_TLS13_CIPHERS: CURLoption = CURLOPTTYPE_OBJECTPOINT + 277
+"""The list of TLS 1.3 cipher suites to use for the connection to the HTTPS proxy."""
 
 comptime CURLOPT_DOH_URL: CURLoption = CURLOPTTYPE_OBJECTPOINT + 279
 """The URL of the DNS-over-HTTPS server to use for name resolution."""
@@ -1375,6 +1387,12 @@ comptime curl_formget_callback = def(MutExternalPointer[c_char], ImmExternalPoin
 """Callback function for curl_formget to receive form data as it is serialized."""
 
 
+comptime curl_mime = NoneType
+"""Opaque libcurl `curl_mime` handle: the parts of a multipart (MIME) body."""
+comptime curl_mimepart = NoneType
+"""Opaque libcurl `curl_mimepart` handle: one part of a `curl_mime`."""
+
+
 struct curl_slist:
     """Singly linked list structure for curl string lists."""
 
@@ -1551,6 +1569,8 @@ comptime CURLINFO_SPEED_DOWNLOAD_T: CURLINFO = CURLINFO_OFF_T + 9
 """Average download speed in bytes per second."""
 comptime CURLINFO_SPEED_UPLOAD_T: CURLINFO = CURLINFO_OFF_T + 10
 """Average upload speed in bytes per second."""
+comptime CURLINFO_FILETIME_T: CURLINFO = CURLINFO_OFF_T + 14
+"""The remote file's modification time, as a 64-bit count of seconds since the epoch, or -1 if unknown."""
 comptime CURLINFO_CONTENT_LENGTH_DOWNLOAD_T: CURLINFO = CURLINFO_OFF_T + 15
 """Content-Length of the download, or -1 if unknown."""
 comptime CURLINFO_CONTENT_LENGTH_UPLOAD_T: CURLINFO = CURLINFO_OFF_T + 16

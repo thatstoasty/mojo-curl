@@ -1,12 +1,13 @@
 """CURL easy interface for performing HTTP requests."""
 
 from mojo_curl._easy import InnerEasy
-from mojo_curl.curl.types import MutExternalPointer, curl_read_callback, curl_write_callback
+from mojo_curl.curl.types import MutExternalPointer, curl_debug_callback, curl_read_callback, curl_write_callback
 from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, OutOfMemoryError
 from mojo_curl.header import HeaderOrigin
 from mojo_curl.http import HTTPVersion, TimeCondition
 from mojo_curl.info import Info
 from mojo_curl.list import CurlList
+from mojo_curl.mime import Mime
 from mojo_curl.network import IpResolve, Netrc, ProxyType
 from mojo_curl.option import Option
 from mojo_curl.result import Result
@@ -59,6 +60,8 @@ struct Easy(Movable):
     """The list passed to `resolve`, owned for the same reason."""
     var _connect_to: CurlList
     """The list passed to `connect_to`, owned for the same reason."""
+    var _mime: Mime
+    """The body passed to `mime_post`. libcurl reads it during every transfer, so the handle owns it."""
 
     def __init__(out self) raises EasyInitError:
         """Initialize an Easy handle for performing HTTP requests.
@@ -70,6 +73,7 @@ struct Easy(Movable):
         self._http_headers = CurlList()
         self._resolve = CurlList()
         self._connect_to = CurlList()
+        self._mime = Mime()
 
     def __deinit__(deinit self):
         """Destructor to ensure resources are cleaned up."""
@@ -82,6 +86,7 @@ struct Easy(Movable):
         self._http_headers^.free()
         self._resolve^.free()
         self._connect_to^.free()
+        self._mime^.free()
 
     def set_option[
         origin: MutOrigin, //
@@ -159,6 +164,24 @@ struct Easy(Movable):
         origin: MutOrigin, //
     ](ref[origin] self, option: Option, parameter: curl_write_callback) raises CurlError -> ref[origin] Self:
         """Set a callback function for a curl easy handle using safe wrapper.
+
+        Args:
+            option: The option to set.
+            parameter: The callback function to set for the option.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        self.inner.set_option(option, parameter).raise_if_error()
+        return self
+
+    def set_option[
+        origin: MutOrigin, //
+    ](ref[origin] self, option: Option, parameter: curl_debug_callback) raises CurlError -> ref[origin] Self:
+        """Set a debug callback function for a curl easy handle using safe wrapper.
 
         Args:
             option: The option to set.
@@ -288,7 +311,8 @@ struct Easy(Movable):
     def reset(mut self):
         """Reset all options of this handle to their default value.
 
-        This also frees the lists given to `http_headers`, `resolve` and `connect_to`.
+        This also frees the lists given to `http_headers`, `resolve` and `connect_to`,
+        and the body given to `mime_post`.
         """
         self.inner.reset()
         self._http_headers^.free()
@@ -297,6 +321,8 @@ struct Easy(Movable):
         self._resolve = CurlList()
         self._connect_to^.free()
         self._connect_to = CurlList()
+        self._mime^.free()
+        self._mime = Mime()
 
     def describe_error(self, code: Result) -> String:
         """Return string describing error code.
@@ -340,7 +366,7 @@ struct Easy(Movable):
         from the body if using this method, that use case should be intended for
         the `header_function` method.
 
-        To set HTTP headers, use the `http_header` method.
+        To set HTTP headers, use the `http_headers` method.
 
         By default, this option is `false` and corresponds to
         `CURLOPT_HEADER`.
@@ -644,6 +670,49 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self.set_option(Option.INTERFACE, interface.as_c_string_span())
+
+    def unix_socket_path[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
+        """Connect through a Unix domain socket instead of a TCP connection.
+
+        The URL is still used for the `Host` header and the request path, so set it
+        as usual (for example `http://localhost/containers/json` for the Docker API).
+        libcurl copies the path.
+
+        By default this option is not set and corresponds to
+        `CURLOPT_UNIX_SOCKET_PATH`.
+
+        Args:
+            path: The path of the socket file.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.UNIX_SOCKET_PATH, path)
+
+    def abstract_unix_socket[
+        origin: MutOrigin, //
+    ](ref[origin] self, var name: String) raises CurlError -> ref[origin] Self:
+        """Connect through an abstract Unix domain socket instead of a TCP connection.
+
+        Abstract sockets exist only on Linux. They have a name rather than a path
+        in the file system. Setting this replaces any `unix_socket_path`.
+
+        By default this option is not set and corresponds to
+        `CURLOPT_ABSTRACT_UNIX_SOCKET`.
+
+        Args:
+            name: The socket's name, without the leading NUL byte.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.ABSTRACT_UNIX_SOCKET, name.as_c_string_span())
 
     def set_local_port[origin: MutOrigin, //](ref[origin] self, port: Int) raises CurlError -> ref[origin] Self:
         """Indicate which port should be bound to locally for this connection.
@@ -1627,16 +1696,59 @@ struct Easy(Movable):
         """
         return self.set_option(Option.POST_FIELD_SIZE_LARGE, c_long(size))
 
-    # TODO: httppost - needs Form type implementation
-    # def httppost(mut self, form: Form) -> Result:
-    #     """Tells libcurl you want a multipart/formdata HTTP POST to be made and you
-    #     instruct what data to pass on to the server in the `form` argument.
-    #
-    #     By default this option is set to null and corresponds to
-    #     `CURLOPT_HTTPPOST`.
-    #     """
-    #     # TODO: Implement this when Form type is available
-    #     pass
+    def new_mime(mut self) raises OutOfMemoryError -> Mime:
+        """Create an empty multipart (MIME) body to fill and pass to `mime_post`.
+
+        Returns:
+            A new `Mime` with no parts, to pass to `mime_post`.
+
+        Raises:
+            OutOfMemoryError: If libcurl cannot allocate it.
+        """
+        guard case .some(ptr) = self.inner.new_mime() else:
+            raise OutOfMemoryError("curl_mime_init")
+        return Mime(unsafe_from_ptr=ptr)
+
+    def mime_post[origin: MutOrigin, //](ref[origin] self, var mime: Mime) raises CurlError -> ref[origin] Self:
+        """Send a multipart (MIME) body, as an HTML form with `enctype="multipart/form-data"` does.
+
+        This makes the request a POST with a `Content-Type: multipart/form-data`
+        header. It replaces `post_fields_copy` and the other ways of setting the body.
+
+        By default this option is not set and corresponds to `CURLOPT_MIMEPOST`.
+
+        ```mojo
+        from mojo_curl import Easy
+
+        def main() raises:
+            var easy = Easy()
+            var mime = easy.new_mime()
+            _ = mime.add_part().name("name").data("Ada")
+            _ = mime.add_part().name("photo").file_data("photo.png").content_type("image/png")
+            _ = easy.url("https://httpbin.org/post").mime_post(mime^)
+            easy.perform()
+        ```
+
+        Args:
+            mime: The body, from `new_mime`. The handle takes ownership and frees
+                it when the handle is closed, reset, or given another body.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        var param: Optional[MutExternalPointer[NoneType]] = None
+        if case .some(ptr) = mime.data:
+            param = ptr.unsafe_bitcast[NoneType]()
+        var result = self.inner.set_option(Option.MIME_POST, param)
+        if result != Result.OK:
+            raise CurlError(result)
+        # libcurl now points at `mime`, so the previous body can be freed.
+        self._mime^.free()
+        self._mime = mime^
+        return self
 
     def referer[origin: MutOrigin, //](ref[origin] self, var referer: String) raises CurlError -> ref[origin] Self:
         """Sets the HTTP referer header.
@@ -2077,7 +2189,7 @@ struct Easy(Movable):
         """Enable or disable data upload.
 
         This means that a PUT request will be made for HTTP and probably wants
-        to be combined with the read callback as well as the `in_filesize`
+        to be combined with the read callback as well as the `read_file_size`
         method.
 
         By default this option is `false` and corresponds to `CURLOPT_UPLOAD`.
@@ -2138,7 +2250,8 @@ struct Easy(Movable):
         1970. To pass how to interpret this value, use `time_condition`.
 
         By default this option is not set and corresponds to
-        `CURLOPT_TIMEVALUE`.
+        `CURLOPT_TIMEVALUE_LARGE`, the 64-bit form of `CURLOPT_TIMEVALUE`, so
+        times after 2038 work on every platform.
 
         Args:
             val: The time value as seconds since January 1, 1970.
@@ -2149,7 +2262,7 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        return self.set_option(Option.TIME_VALUE, c_long(val))
+        return self.set_option(Option.TIME_VALUE_LARGE, c_long(val))
 
     # =========================================================================
     # Connection Options
@@ -2891,6 +3004,30 @@ struct Easy(Movable):
         """
         return self.set_option(Option.SSL_VERIFYPEER, _c_long_bool(verify))
 
+    def ssl_verify_status[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, verify: Bool = True) raises CurlError -> ref[origin] Self:
+        """Verify the server certificate's revocation status using OCSP stapling.
+
+        The server must send a stapled OCSP response during the TLS handshake. If
+        it sends none, or the response says the certificate is revoked, the
+        transfer fails with `Result.SSL_INVALIDCERTSTATUS`. Only some TLS backends
+        support this; others fail with `Result.NOT_BUILT_IN`.
+
+        By default this option is `false` and corresponds to
+        `CURLOPT_SSL_VERIFYSTATUS`.
+
+        Args:
+            verify: Whether to verify the certificate status.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.SSL_VERIFY_STATUS, _c_long_bool(verify))
+
     def proxy_ssl_verify_peer[
         origin: MutOrigin, //
     ](ref[origin] self, *, verify: Bool = True) raises CurlError -> ref[origin] Self:
@@ -3161,6 +3298,31 @@ struct Easy(Movable):
         """
         return self.set_option(Option.PINNED_PUBLIC_KEY, pubkey.as_c_string_span())
 
+    def proxy_pinned_public_key[
+        origin: MutOrigin, //
+    ](ref[origin] self, var pubkey: String) raises CurlError -> ref[origin] Self:
+        """Pin the HTTPS proxy's public key.
+
+        This is `pinned_public_key` for the connection to the proxy. Pass the
+        path of a PEM or DER public key file, or one or more base64-encoded
+        SHA-256 hashes, each prefixed with `sha256//` and separated by `;`. If the
+        proxy's key does not match, the transfer fails with
+        `Result.SSL_PINNEDPUBKEYNOTMATCH`.
+
+        By default this option is not set and corresponds to
+        `CURLOPT_PROXY_PINNEDPUBLICKEY`.
+
+        Args:
+            pubkey: The key file path or hashes.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.PROXY_PINNED_PUBLIC_KEY, pubkey.as_c_string_span())
+
     def random_file[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
         """The file will be used to read from to seed the random engine for SSL and
         more.
@@ -3233,6 +3395,30 @@ struct Easy(Movable):
         """
         return self.set_option(Option.SSL_CIPHER_LIST, ciphers.as_c_string_span())
 
+    def tls13_ciphers[
+        origin: MutOrigin, //
+    ](ref[origin] self, var ciphers: String) raises CurlError -> ref[origin] Self:
+        """Set the TLS 1.3 cipher suites to offer.
+
+        `ssl_cipher_list` only affects TLS 1.2 and earlier. Pass a colon-separated
+        list of suite names, such as
+        `"TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256"`. Only some TLS
+        backends support this; others fail with `Result.NOT_BUILT_IN`.
+
+        By default this option is not set and corresponds to
+        `CURLOPT_TLS13_CIPHERS`.
+
+        Args:
+            ciphers: The cipher suite list.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.TLS13_CIPHERS, ciphers.as_c_string_span())
+
     def proxy_ssl_cipher_list[
         origin: MutOrigin, //
     ](ref[origin] self, var ciphers: String) raises CurlError -> ref[origin] Self:
@@ -3268,6 +3454,27 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self.set_option(Option.PROXY_SSL_CIPHER_LIST, ciphers.as_c_string_span())
+
+    def proxy_tls13_ciphers[
+        origin: MutOrigin, //
+    ](ref[origin] self, var ciphers: String) raises CurlError -> ref[origin] Self:
+        """Set the TLS 1.3 cipher suites to offer to an HTTPS proxy.
+
+        This is `tls13_ciphers` for the connection to the proxy.
+
+        By default this option is not set and corresponds to
+        `CURLOPT_PROXY_TLS13_CIPHERS`.
+
+        Args:
+            ciphers: The cipher suite list.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.PROXY_TLS13_CIPHERS, ciphers.as_c_string_span())
 
     def ssl_session_id_cache[
         origin: MutOrigin, //
@@ -3403,19 +3610,22 @@ struct Easy(Movable):
         """
         return self.get_info_long(Info.HTTP_CONNECT_CODE)
 
-    def file_time(mut self) raises CurlError -> c_long:
+    def file_time(mut self) raises CurlError -> Int64:
         """Get the remote time of the retrieved document.
 
-        By default this option is not set and corresponds to
-        `CURLINFO_FILETIME`.
+        libcurl only fetches it when `fetch_file_time` is enabled before the
+        transfer.
+
+        This corresponds to `CURLINFO_FILETIME_T`, the 64-bit form of
+        `CURLINFO_FILETIME`, so times after 2038 work on every platform.
 
         Returns:
-            The remote time of the retrieved document.
+            The remote time in seconds since January 1, 1970, or -1 if unknown.
 
         Raises:
             CurlError: If libcurl fails to read it.
         """
-        return self.get_info_long(Info.FILE_TIME)
+        return self.get_info_off_t(Info.FILE_TIME_T)
 
     def redirect_count(mut self) raises CurlError -> c_long:
         """Get the number of redirects.
@@ -3604,6 +3814,39 @@ struct Easy(Movable):
             CurlError: If libcurl fails to read it.
         """
         return self.get_info_off_t(Info.CONTENT_LENGTH_UPLOAD_T)
+
+    def bytes_downloaded(mut self) raises CurlError -> Int64:
+        """Get the number of bytes of body data downloaded by the last transfer.
+
+        Unlike `download_size`, which reports the `Content-Length` the server
+        announced, this counts the bytes actually received. Headers are not
+        counted.
+
+        This corresponds to `CURLINFO_SIZE_DOWNLOAD_T`.
+
+        Returns:
+            The number of bytes downloaded.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.SIZE_DOWNLOAD_T)
+
+    def bytes_uploaded(mut self) raises CurlError -> Int64:
+        """Get the number of bytes of body data uploaded by the last transfer.
+
+        Unlike `upload_size`, which reports the size set for the upload, this
+        counts the bytes actually sent. Headers are not counted.
+
+        This corresponds to `CURLINFO_SIZE_UPLOAD_T`.
+
+        Returns:
+            The number of bytes uploaded.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        return self.get_info_off_t(Info.SIZE_UPLOAD_T)
 
     def total_time(mut self) raises CurlError -> Float64:
         """Get the total time of the previous transfer in seconds.
@@ -3905,6 +4148,104 @@ struct Easy(Movable):
             CurlError: If libcurl rejects the option.
         """
         return self.set_option(Option.READ_DATA, data)
+
+    def header_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_write_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback that receives each response header line.
+
+        libcurl calls it once per header line, including the status line and the
+        empty line that ends the headers, with the line's bytes (including the
+        trailing CRLF, and not NUL-terminated). The callback must return the
+        number of bytes it was given; any other value aborts the transfer with
+        `Result.WRITE_ERROR`. Its last argument is the pointer set with
+        `header_data`.
+
+        To read headers after the transfer instead, use `header` and `headers`.
+
+        By default headers are discarded (or passed to the write callback if
+        `show_header` is enabled), and this corresponds to
+        `CURLOPT_HEADERFUNCTION`.
+
+        Args:
+            callback: The callback function. It has the same signature as a
+                write callback.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HEADER_FUNCTION, callback)
+
+    def header_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed as the last argument to the header callback.
+
+        By default this option is not set and corresponds to
+        `CURLOPT_HEADERDATA`.
+
+        Args:
+            data: The pointer to custom user data. It must stay valid until the
+                transfer finishes.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.HEADER_DATA, data)
+
+    def debug_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_debug_callback) raises CurlError -> ref[origin] Self:
+        """Set the callback that receives libcurl's debug output.
+
+        libcurl calls it only when `verbose` is enabled. Instead of printing to
+        stderr, it then passes every piece of informational text, header and data
+        sent and received to the callback. The second argument says which kind it
+        is: one of the `CURLINFO_TEXT`, `CURLINFO_HEADER_IN`, `CURLINFO_HEADER_OUT`,
+        `CURLINFO_DATA_IN`, `CURLINFO_DATA_OUT`, `CURLINFO_SSL_DATA_IN` or
+        `CURLINFO_SSL_DATA_OUT` constants in `mojo_curl.curl.types`. The data is
+        not NUL-terminated. The callback must return 0. Its last argument is the
+        pointer set with `debug_data`.
+
+        By default this option is not set and corresponds to
+        `CURLOPT_DEBUGFUNCTION`.
+
+        Args:
+            callback: The callback function.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.DEBUG_FUNCTION, callback)
+
+    def debug_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
+        """Set the pointer passed as the last argument to the debug callback.
+
+        By default this option is not set and corresponds to
+        `CURLOPT_DEBUGDATA`.
+
+        Args:
+            data: The pointer to custom user data. It must stay valid until the
+                transfer finishes.
+
+        Returns:
+            A reference to this handle, for chaining.
+
+        Raises:
+            CurlError: If libcurl rejects the option.
+        """
+        return self.set_option(Option.DEBUG_DATA, data)
 
     def header(
         mut self, var name: String, index: Int = 0, origin: HeaderOrigin = HeaderOrigin.HEADER

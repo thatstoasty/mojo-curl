@@ -7,10 +7,19 @@ from std.pathlib import Path
 from std.tempfile import mkdtemp
 from std.testing import TestSuite, assert_equal, assert_true
 
-from mojo_curl import CurlList, Easy, HTTPVersion, Result
+from mojo_curl import CurlList, Easy, HTTPVersion, Result, TimeCondition
 
 
 # ── module-level read callback ────────────────────────────────────────────────
+
+
+def _discard(
+    contents: MutExternalPointer[c_char],
+    size: c_size_t,
+    nmemb: c_size_t,
+    userdata: MutExternalPointer[NoneType],
+) abi("C") -> c_size_t:
+    return size * nmemb
 
 
 def _empty_read(
@@ -414,6 +423,85 @@ def test_cert_info_enabled_transfer_succeeds() raises -> None:
 # def test_dns_servers_returns_ok() raises -> None:
 #     var easy = Easy()
 #     easy.dns_servers("8.8.8.8")
+
+
+# ── Unix sockets ──────────────────────────────────────────────────────────────
+
+def test_unix_socket_path_is_used() raises -> None:
+    # Nothing listens on this path, so the connection fails instead of using TCP.
+    var easy = Easy()
+    _ = easy.url("http://localhost/").unix_socket_path(Path("/nonexistent/mojo-curl.sock"))
+    try:
+        easy.perform()
+    except e:
+        assert_equal(e.code, Result.COULDNT_CONNECT)
+        return
+    raise Error("perform should fail to connect to a missing socket")
+
+
+def test_abstract_unix_socket_accepted() raises -> None:
+    var easy = Easy()
+    _ = easy.abstract_unix_socket("mojo-curl-test")
+
+
+# ── TLS ───────────────────────────────────────────────────────────────────────
+
+def test_ssl_verify_status_accepted_or_not_built_in() raises -> None:
+    # Only some TLS backends support OCSP stapling checks.
+    var easy = Easy()
+    try:
+        _ = easy.ssl_verify_status()
+    except e:
+        assert_equal(e.code, Result.NOT_BUILT_IN)
+
+
+def test_tls13_ciphers_allow_connection() raises -> None:
+    var easy = Easy()
+    try:
+        _ = easy.tls13_ciphers("TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384")
+    except e:
+        assert_equal(e.code, Result.NOT_BUILT_IN)
+        return
+    _ = easy.url("https://httpbin.org/get")
+    easy.perform()
+    assert_equal(easy.response_code(), 200)
+
+
+def test_proxy_tls_options_accepted() raises -> None:
+    var easy = Easy()
+    _ = easy.proxy_pinned_public_key("sha256//YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=")
+    try:
+        _ = easy.proxy_tls13_ciphers("TLS_AES_128_GCM_SHA256")
+    except e:
+        assert_equal(e.code, Result.NOT_BUILT_IN)
+
+
+# ── 64-bit times and byte counts ──────────────────────────────────────────────
+
+def test_time_value_after_2038() raises -> None:
+    # 2100-01-01 does not fit in 32 bits. The page has not been modified since
+    # then, so the "unmodified since" condition holds and the body is returned.
+    var easy = Easy()
+    _ = easy.url(TEST_ENDPOINT + "/get").time_condition(TimeCondition.if_unmodified_since).time_value(4102444800)
+    easy.perform()
+    assert_equal(easy.response_code(), 200)
+
+
+def test_bytes_downloaded_counts_body() raises -> None:
+    var easy = Easy()
+    _ = easy.url(TEST_ENDPOINT + "/bytes/1024").write_function(_discard)
+    easy.perform()
+    assert_equal(easy.bytes_downloaded(), 1024)
+    assert_equal(easy.bytes_uploaded(), 0)
+
+
+def test_bytes_uploaded_counts_body() raises -> None:
+    var easy = Easy()
+    _ = easy.url(TEST_ENDPOINT + "/anything").post_fields_copy("hello".as_bytes()).write_function(_discard)
+    easy.perform()
+    if easy.response_code() == 429:
+        return  # httpbin rate limit; the upload still happened.
+    assert_equal(easy.bytes_uploaded(), 5)
 
 
 def main() raises -> None:

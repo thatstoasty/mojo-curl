@@ -8,6 +8,8 @@ from mojo_curl.curl.types import (
     ImmExternalPointer,
     MutExternalPointer,
     curl_header,
+    curl_mime,
+    curl_mimepart,
     curl_slist,
 )
 from std import ffi, os
@@ -139,6 +141,26 @@ struct curl_handle(Movable):
     """`curl_easy_upkeep`."""
     var _curl_free: _DLCallable[NoneType, ImmUntrackedOrigin]
     """`curl_free`."""
+    var _curl_mime_init: _DLCallable[Optional[MutExternalPointer[curl_mime]], ImmUntrackedOrigin]
+    """`curl_mime_init`."""
+    var _curl_mime_free: _DLCallable[NoneType, ImmUntrackedOrigin]
+    """`curl_mime_free`."""
+    var _curl_mime_addpart: _DLCallable[Optional[MutExternalPointer[curl_mimepart]], ImmUntrackedOrigin]
+    """`curl_mime_addpart`."""
+    var _curl_mime_name: _DLCallable[CURLcode, ImmUntrackedOrigin]
+    """`curl_mime_name`."""
+    var _curl_mime_filename: _DLCallable[CURLcode, ImmUntrackedOrigin]
+    """`curl_mime_filename`."""
+    var _curl_mime_type: _DLCallable[CURLcode, ImmUntrackedOrigin]
+    """`curl_mime_type`."""
+    var _curl_mime_encoder: _DLCallable[CURLcode, ImmUntrackedOrigin]
+    """`curl_mime_encoder`."""
+    var _curl_mime_data: _DLCallable[CURLcode, ImmUntrackedOrigin]
+    """`curl_mime_data`."""
+    var _curl_mime_filedata: _DLCallable[CURLcode, ImmUntrackedOrigin]
+    """`curl_mime_filedata`."""
+    var _curl_mime_headers: _DLCallable[CURLcode, ImmUntrackedOrigin]
+    """`curl_mime_headers`."""
 
     def __init__(out self):
         """Load libcurl and look up every function this binding calls.
@@ -173,5 +195,17 @@ struct curl_handle(Movable):
             self._curl_easy_send = _resolve[CURLcode](self.lib, "curl_easy_send")
             self._curl_easy_upkeep = _resolve[CURLcode](self.lib, "curl_easy_upkeep")
             self._curl_free = _resolve[NoneType](self.lib, "curl_free")
+            self._curl_mime_init = _resolve[Optional[MutExternalPointer[curl_mime]]](self.lib, "curl_mime_init")
+            self._curl_mime_free = _resolve[NoneType](self.lib, "curl_mime_free")
+            self._curl_mime_addpart = _resolve[Optional[MutExternalPointer[curl_mimepart]]](
+                self.lib, "curl_mime_addpart"
+            )
+            self._curl_mime_name = _resolve[CURLcode](self.lib, "curl_mime_name")
+            self._curl_mime_filename = _resolve[CURLcode](self.lib, "curl_mime_filename")
+            self._curl_mime_type = _resolve[CURLcode](self.lib, "curl_mime_type")
+            self._curl_mime_encoder = _resolve[CURLcode](self.lib, "curl_mime_encoder")
+            self._curl_mime_data = _resolve[CURLcode](self.lib, "curl_mime_data")
+            self._curl_mime_filedata = _resolve[CURLcode](self.lib, "curl_mime_filedata")
+            self._curl_mime_headers = _resolve[CURLcode](self.lib, "curl_mime_headers")
         except e:
             os.abort(t"Error loading libcurl: {e}")

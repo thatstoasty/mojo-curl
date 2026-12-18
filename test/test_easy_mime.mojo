@@ -1,0 +1,143 @@
+from harness import TEST_ENDPOINT, run_suite
+from mojo_curl.curl.types import MutExternalPointer
+from std import os
+from std.ffi import c_char, c_size_t
+from std.pathlib import Path
+from std.testing import TestSuite, assert_equal, assert_true
+from std.time import sleep
+
+from mojo_curl import CurlList, Easy, Result
+
+
+def _buffer_callback(
+    contents: MutExternalPointer[c_char],
+    size: c_size_t,
+    nmemb: c_size_t,
+    userdata: MutExternalPointer[NoneType],
+) abi("C") -> c_size_t:
+    var realsize = size * nmemb
+    var buf = userdata.unsafe_bitcast[List[UInt8]]()
+    buf[].extend(Span(unsafe_ptr=contents.unsafe_bitcast[UInt8](), length=Int(realsize)))
+    return realsize
+
+
+def _perform(mut easy: Easy) raises:
+    """Perform the request, retrying while httpbin rate-limits body-echo requests (HTTP 429)."""
+    easy.perform()
+    var retries = 0
+    while easy.response_code() == 429 and retries < 3:
+        sleep(1.1)
+        easy.perform()
+        retries += 1
+
+
+def test_mime_post_sends_fields_and_files() raises -> None:
+    var body = List[UInt8]()
+    var easy = Easy()
+    var mime = easy.new_mime()
+    _ = mime.add_part().name("greeting").data("hello")
+    _ = mime.add_part().name("upload").data("file contents").filename("note.txt").content_type("text/plain")
+    _ = (
+        easy.url(TEST_ENDPOINT + "/post")
+        .mime_post(mime^)
+        .write_function(_buffer_callback)
+        .write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    )
+    _perform(easy)
+    assert_equal(easy.response_code(), 200)
+    var text = String(unsafe_from_utf8=body)
+    assert_true('"greeting": "hello"' in text, text)
+    assert_true('"upload": "file contents"' in text, text)
+    assert_true("multipart/form-data" in text, text)
+
+
+def test_mime_part_bytes_and_headers() raises -> None:
+    var body = List[UInt8]()
+    var easy = Easy()
+    var mime = easy.new_mime()
+    var bytes: List[UInt8] = [UInt8(ord("a")), UInt8(ord("b")), UInt8(ord("c"))]
+    _ = mime.add_part().name("raw").data(Span(bytes)).headers(CurlList({"X-Part": "one"}))
+    _ = (
+        easy.url(TEST_ENDPOINT + "/post")
+        .mime_post(mime^)
+        .write_function(_buffer_callback)
+        .write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    )
+    _perform(easy)
+    assert_equal(easy.response_code(), 200)
+    assert_true('"raw": "abc"' in String(unsafe_from_utf8=body))
+
+
+def test_mime_file_data_reads_file() raises -> None:
+    var path = Path(os.getenv("TMPDIR", "/tmp")) / "mojo_curl_mime_test.txt"
+    with open(path, "w") as f:
+        f.write("from a file")
+    var body = List[UInt8]()
+    var easy = Easy()
+    var mime = easy.new_mime()
+    _ = mime.add_part().name("doc").file_data(path)
+    _ = (
+        easy.url(TEST_ENDPOINT + "/post")
+        .mime_post(mime^)
+        .write_function(_buffer_callback)
+        .write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    )
+    _perform(easy)
+    os.remove(path)
+    assert_equal(easy.response_code(), 200)
+    var text = String(unsafe_from_utf8=body)
+    # A part with a file name is reported under "files".
+    assert_true('"doc": "from a file"' in text, text)
+
+
+def test_mime_file_data_missing_file_raises() raises -> None:
+    var easy = Easy()
+    var mime = easy.new_mime()
+    var part = mime.add_part()
+    try:
+        _ = part.file_data(Path("/nonexistent/mojo-curl-missing.txt"))
+    except e:
+        assert_equal(e.code, Result.READ_ERROR)
+        return
+    raise Error("file_data should fail for a missing file")
+
+
+def test_mime_encoder_rejects_unknown_encoding() raises -> None:
+    var easy = Easy()
+    var mime = easy.new_mime()
+    var part = mime.add_part()
+    try:
+        _ = part.encoder("not-an-encoding")
+    except e:
+        assert_equal(e.code, Result.BAD_FUNCTION_ARGUMENT)
+        return
+    raise Error("encoder should reject an unknown encoding")
+
+
+def test_mime_freed_without_posting() raises -> None:
+    var easy = Easy()
+    var mime = easy.new_mime()
+    _ = mime.add_part().name("unused").data("x")
+    mime^.free()
+
+
+def test_mime_destroyed_without_posting() raises -> None:
+    var easy = Easy()
+    var mime = easy.new_mime()
+    _ = mime.add_part().name("unused").data("x")
+
+
+def test_mime_post_replaced_and_reset() raises -> None:
+    var easy = Easy()
+    var first = easy.new_mime()
+    _ = first.add_part().name("a").data("1")
+    _ = easy.mime_post(first^)
+    var second = easy.new_mime()
+    _ = second.add_part().name("b").data("2")
+    # Replacing the body frees the first one; reset frees the second.
+    _ = easy.mime_post(second^)
+    easy.reset()
+
+
+def main() raises -> None:
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())
