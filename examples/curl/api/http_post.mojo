@@ -9,8 +9,8 @@ def main() raises:
     var easy = Easy()
 
     # First set the URL that is about to receive our POST
-    easy.url("https://httpbingo.org/post")
+    _ = easy.url("https://httpbingo.org/post")
     # Now specify the POST data
-    easy.unsafe_post_fields("name=daniel&project=curl".as_bytes())
+    _ = easy.unsafe_post_fields("name=daniel&project=curl".as_bytes())
 
     easy.perform()

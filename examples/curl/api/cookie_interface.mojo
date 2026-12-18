@@ -8,10 +8,9 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://www.example.com/")
-    easy.verbose()
+    _ = easy.url("https://www.example.com/").verbose()
     # Enable the cookie engine by providing an empty cookie file path
-    easy.cookie_file(None)  # Enable the cookie engine without reading a file.
+    _ = easy.cookie_file(None)  # Enable the cookie engine without reading a file.
 
     easy.perform()
 
@@ -28,7 +27,7 @@ def main() raises:
 
     # Erase all in-memory cookies
     print("Erasing curl's knowledge of cookies!")
-    easy.cookie_list("ALL")
+    _ = easy.cookie_list("ALL")
     var jar2 = easy.cookies()
     count = 0
     for cookie in jar2:
@@ -41,11 +40,11 @@ def main() raises:
     print("Setting a cookie 'PREF' via cookie interface:")
     # Netscape format: domain\tinclude_subdomains\tpath\tsecure\texpiry\tname\tvalue
     # Expiry 4102444800 = year 2100 (far future)
-    easy.cookie_list(
+    _ = easy.cookie_list(
         ".example.com\tTRUE\t/\tFALSE\t4102444800\tPREF\thello example, I like you!"
     )
     # HTTP Set-Cookie style header
-    easy.cookie_list(
+    _ = easy.cookie_list(
         "Set-Cookie: OLD_PREF=3d141414bf4209321;"
         " expires=Sun, 17-Jan-2038 19:14:07 GMT; path=/; domain=.example.com"
     )

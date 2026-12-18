@@ -7,11 +7,11 @@ from mojo_curl import Easy, Option
 def main() raises:
     var easy = Easy()
 
-    easy.url("http://example.com")
+    _ = easy.url("http://example.com")
 
     # Route the HTTP request through a local Unix domain socket instead of TCP.
     # The socket must already be listening at this path.
     var path: String = "/tmp/http-unix-domain"
-    easy.set_option(Option.UNIX_SOCKET_PATH, path.as_c_string_span())
+    _ = easy.set_option(Option.UNIX_SOCKET_PATH, path.as_c_string_span())
 
     easy.perform()

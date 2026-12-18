@@ -1384,12 +1384,12 @@ struct curl_slist:
     """Pointer to the next node in the list."""
 
 
-struct curl_certinfo:
+struct curl_cert_info:
     """Information about SSL certificates returned by CURLINFO_CERTINFO."""
 
     var num_of_certs: c_int
-    """Number of certificates in the certinfo list."""
-    var certinfo: MutExternalPointer[MutExternalPointer[curl_slist]]
+    """Number of certificates in the cert_info list."""
+    var cert_info: MutExternalPointer[MutExternalPointer[curl_slist]]
     """Pointer to an array of pointers to curl_slist structures, each representing a certificate's information."""
 
 
@@ -1762,9 +1762,9 @@ struct curl_version_info_data:
     """Version of nghttp2 in use, or "none" if no nghttp2 support was compiled in."""
     var quic_version: ImmExternalPointer[c_char]
     """Version of quic in use, or "none" if no quic support was compiled in."""
-    var cainfo: ImmExternalPointer[c_char]
+    var ca_info: ImmExternalPointer[c_char]
     """CA bundle version. It is the file name of the CA bundle in use, or "none" if no CA bundle is in use."""
-    var capath: ImmExternalPointer[c_char]
+    var ca_path: ImmExternalPointer[c_char]
     """CA path version. It is the directory name of the CA path in use, or "none" if no CA path is in use."""
     var zstd_ver_num: c_uint
     """Numeric version of zstd multiplied by 100000. It makes it easy to compare versions, without needing to parse a string and to deal with alpha/beta suffixes."""

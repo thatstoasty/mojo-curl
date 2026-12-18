@@ -19,8 +19,6 @@ def main() raises:
     # Add a header with blank content using a semicolon (no value after colon)
     # The CurlList constructor uses ";" suffix for empty values automatically
     # For CURLOPT_HTTPHEADER, "Header;" means a header with no value at all
-    easy.http_headers(headers^)
-    easy.url("localhost")
-    easy.verbose()
+    _ = easy.http_headers(headers^).url("localhost").verbose()
 
     easy.perform()

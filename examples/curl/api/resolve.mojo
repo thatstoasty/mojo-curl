@@ -18,7 +18,6 @@ def main() raises:
         hosts^.free()
         raise e^
     # The handle now owns the list and frees it when it closes.
-    easy.resolve(hosts^)
-    easy.url("https://example.com")
+    _ = easy.resolve(hosts^).url("https://example.com")
 
     easy.perform()

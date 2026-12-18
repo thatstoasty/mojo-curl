@@ -8,7 +8,7 @@ from std.time import sleep
 from mojo_curl import CurlHeaderResult, CurlList, Easy, HTTPVersion, ProxyType, Result, SSLVersion, TimeCondition
 
 
-def _perform(easy: Easy) raises:
+def _perform(mut easy: Easy) raises:
     """Perform the request, retrying while httpbin rate-limits body-echo requests (HTTP 429)."""
     easy.perform()
     var retries = 0
@@ -30,14 +30,13 @@ def _buffer_callback(
     return realsize
 
 
-def test_cainfo_blob_verifies_https() raises -> None:
+def test_ca_info_blob_verifies_https() raises -> None:
     """A `*_blob` option must receive a `struct curl_blob`, not the raw bytes."""
     var pem: List[UInt8]
     with open(os.getenv("CONDA_PREFIX") + "/ssl/cacert.pem", "r") as f:
         pem = f.read_bytes()
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
-    easy.ssl_cainfo_blob(pem)
+    _ = easy.url("https://httpbin.org/get").ssl_ca_info_blob(pem)
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
@@ -49,10 +48,12 @@ def test_post_fields_without_nul_terminator() raises -> None:
     data.reserve(64)
     var body = List[UInt8]()
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/post")
-    easy.unsafe_post_fields(data)
-    easy.write_function(_buffer_callback)
-    easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    _ = (
+        easy.url(TEST_ENDPOINT + "/post")
+        .unsafe_post_fields(data)
+        .write_function(_buffer_callback)
+        .write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    )
     _perform(easy)
     # libcurl reads `data` during `perform`; keep it alive until then.
     _ = data^
@@ -64,13 +65,12 @@ def test_post_fields_copy_without_nul_terminator() raises -> None:
     """`post_fields_copy` must copy exactly the span, so the data may be freed before `perform`."""
     var body = List[UInt8]()
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/post")
+    _ = easy.url(TEST_ENDPOINT + "/post")
     var data: List[UInt8] = [UInt8(ord("b")), UInt8(ord("=")), UInt8(ord("2"))]
     data.reserve(64)
-    easy.post_fields_copy(data)
+    _ = easy.post_fields_copy(data)
     _ = data^
-    easy.write_function(_buffer_callback)
-    easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    _ = easy.write_function(_buffer_callback).write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
     _perform(easy)
     var text = String(unsafe_from_utf8=body)
     assert_true('"b=2"' in text, text)
@@ -86,7 +86,7 @@ def test_escape_encodes_and_frees() raises -> None:
 
 def test_redirect_url_unavailable_is_info_error() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     try:
         _ = easy.redirect_url()
@@ -107,17 +107,16 @@ def test_resolve_empty_list_clears_mappings() raises -> None:
     except e:
         list^.free()
         raise e
-    easy.resolve(list^)
+    _ = easy.resolve(list^)
     # An empty list removes the mapping, so the real address is used again.
-    easy.resolve(CurlList())
-    easy.url("https://httpbin.org/get")
+    _ = easy.resolve(CurlList()).url("https://httpbin.org/get")
     _perform(easy)
     assert_equal(easy.response_code(), 200)
 
 
 def test_perform_raises_curl_error() raises -> None:
     var easy = Easy()
-    easy.url("http://127.0.0.1:1/")
+    _ = easy.url("http://127.0.0.1:1/")
     try:
         easy.perform()
     except e:
@@ -129,7 +128,7 @@ def test_perform_raises_curl_error() raises -> None:
 
 def test_header_returns_value_and_reports_missing() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/response-headers?X-Twice=a&X-Twice=b")
+    _ = easy.url(TEST_ENDPOINT + "/response-headers?X-Twice=a&X-Twice=b")
     _perform(easy)
     assert_true("application/json" in easy.header("content-type"))
     assert_equal(easy.header("X-Twice", index=1), "b")
@@ -150,13 +149,15 @@ def test_header_returns_value_and_reports_missing() raises -> None:
 def test_easy_owns_list_options() raises -> None:
     """The lists libcurl keeps using are owned by the handle, so callers cannot free them early."""
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/headers")
+    _ = easy.url(TEST_ENDPOINT + "/headers")
     var body = List[UInt8]()
-    easy.write_function(_buffer_callback)
-    easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
-    easy.http_headers(CurlList({"X-First": "one"}))
+    _ = (
+        easy.write_function(_buffer_callback)
+        .write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+        .http_headers(CurlList({"X-First": "one"}))
+    )
     # Replacing the list frees the first one; libcurl must only see the second.
-    easy.http_headers(CurlList({"X-Second": "two"}))
+    _ = easy.http_headers(CurlList({"X-Second": "two"}))
     # Allocate and free memory so a dangling list pointer would read garbage.
     for _ in range(100):
         var scratch = CurlList({"X-Scratch": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"})
@@ -170,16 +171,17 @@ def test_easy_owns_list_options() raises -> None:
     # `reset` clears the options and frees the owned lists.
     easy.reset()
     body.clear()
-    easy.url(TEST_ENDPOINT + "/headers")
-    easy.write_function(_buffer_callback)
-    easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    _ = (
+        easy.url(TEST_ENDPOINT + "/headers")
+        .write_function(_buffer_callback)
+        .write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    )
     _perform(easy)
     text = String(unsafe_from_utf8=body)
     assert_false("X-Second" in text, text)
 
     # An empty list removes the headers.
-    easy.http_headers(CurlList({"X-Third": "three"}))
-    easy.http_headers(CurlList())
+    _ = easy.http_headers(CurlList({"X-Third": "three"})).http_headers(CurlList())
     body.clear()
     _perform(easy)
     text = String(unsafe_from_utf8=body)
@@ -198,10 +200,12 @@ def test_enum_codes_match_libcurl() raises -> None:
 
 def test_ssl_min_max_version_accepts_enums() raises -> None:
     var easy = Easy()
-    easy.ssl_min_max_version(SSLVersion.tlsv1_2, SSLVersion.tlsv1_3)
-    easy.ssl_version(SSLVersion.tlsv1_2)
-    easy.proxy_type(ProxyType.socks5)
-    easy.time_condition(TimeCondition.if_modified_since)
+    _ = (
+        easy.ssl_min_max_version(SSLVersion.tlsv1_2, SSLVersion.tlsv1_3)
+        .ssl_version(SSLVersion.tlsv1_2)
+        .proxy_type(ProxyType.socks5)
+        .time_condition(TimeCondition.if_modified_since)
+    )
 
 
 def main() raises -> None:

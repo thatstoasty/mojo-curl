@@ -8,6 +8,13 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
 
 ## [Unreleased]
 
+### Changed
+
+- Every `Easy` option setter, including `set_option`, now returns a reference to
+  the handle, so setters can be chained: `easy.url(url).follow_location().verbose()`.
+  Mojo warns when a call's result is unused, so a setter call on its own line
+  needs `_ = ` in front to silence the warning.
+
 ## [0.5.0] - Unreleased
 
 This release removes the C shim library, replaces `Result` return codes with
@@ -17,7 +24,8 @@ changes; see **Migrating from 0.4.x** below.
 ### Migrating from 0.4.x
 
 - Setters and `perform()` raise `CurlError` instead of returning a `Result`.
-  Replace `_ = easy.url(...)` with `easy.url(...)`, and
+  `_ = easy.url(...)` still compiles, because setters now return the handle
+  (see **Changed** under Unreleased). Replace
   `if easy.perform() != Result.OK: ...` with `easy.perform()`, or catch the
   error and check `e.code`.
 - Pass lists to `http_headers`, `resolve` and `connect_to` with `^`
@@ -116,8 +124,8 @@ changes; see **Migrating from 0.4.x** below.
 
 ### Fixed
 
-- The `*_blob` setters (`ssl_cert_blob`, `ssl_key_blob`, `ssl_cainfo_blob`,
-  `proxy_ssl_cainfo_blob`, `issuer_cert_blob`, `proxy_issuer_cert_blob`) passed
+- The `*_blob` setters (`ssl_cert_blob`, `ssl_key_blob`, `ssl_ca_info_blob`,
+  `proxy_ssl_ca_info_blob`, `issuer_cert_blob`, `proxy_issuer_cert_blob`) passed
   raw bytes where libcurl expects a `struct curl_blob`, so libcurl read invalid
   memory.
 - `post_fields` and `post_fields_copy` did not set the data size, so libcurl used

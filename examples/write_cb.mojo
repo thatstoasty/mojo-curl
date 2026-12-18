@@ -16,6 +16,5 @@ def write_callback(
 
 def main() raises:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
-    easy.write_function(write_callback)
+    _ = easy.url("https://httpbin.org/get").write_function(write_callback)
     easy.perform()

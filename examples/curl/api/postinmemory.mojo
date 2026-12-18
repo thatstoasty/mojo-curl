@@ -25,11 +25,13 @@ def main() raises:
     var chunk = List[UInt8]()
     var postdata: String = "Field=1&Field=2&Field=3"
 
-    easy.url("https://www.example.org/")
-    easy.write_function(write_callback)
-    easy.write_data(Pointer(to=chunk).unsafe_bitcast[NoneType]())
+    _ = (
+        easy.url("https://www.example.org/")
+        .write_function(write_callback)
+        .write_data(Pointer(to=chunk).unsafe_bitcast[NoneType]())
+    )
     # Set POST data; postdata must remain alive through perform()
-    easy.unsafe_post_fields(postdata.as_bytes())
+    _ = easy.unsafe_post_fields(postdata.as_bytes())
 
     easy.perform()
     # libcurl read `postdata` during the transfer; keep it alive until now.

@@ -7,9 +7,9 @@ from mojo_curl import Easy, Info
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://example.com")
+    _ = easy.url("https://example.com")
     # Set the Referer: header value to send in the request
-    easy.referer("https://example.org/referrer")
+    _ = easy.referer("https://example.org/referrer")
 
     easy.perform()
 

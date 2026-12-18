@@ -13,11 +13,10 @@ def main() raises:
     urls.append("https://www.example.com/")
 
     # Limit the connection cache to a single persistent connection
-    easy.max_connects(1)
-    easy.verbose(verbose=True)
+    _ = easy.max_connects(1).verbose(verbose=True)
 
     for i in range(len(urls)):
-        easy.url(urls[i])
+        _ = easy.url(urls[i])
         try:
             easy.perform()
         except e:

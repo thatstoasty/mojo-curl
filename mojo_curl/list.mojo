@@ -136,9 +136,6 @@ struct CurlList(
     def unsafe_ptr[origin: Origin, //](ref[origin] self) -> Optional[Pointer[curl_slist, origin]]:
         """Retrieves a pointer to the underlying memory.
 
-        Parameters:
-            origin: The origin of the `CurlList`.
-
         Returns:
             The pointer to the underlying memory.
         """

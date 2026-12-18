@@ -92,11 +92,24 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    # Set the URL to request
-    easy.url("https://httpbin.org/get")
+    # Set the URL to request. Setters return the handle so they can be chained;
+    # assign the result to `_` to discard it.
+    _ = easy.url("https://httpbin.org/get")
 
     # Perform the request (response goes to stdout by default).
     # Setters and `perform` raise a `CurlError` if libcurl reports a failure.
+    easy.perform()
+```
+
+Every option setter returns a reference to the handle, so several can be set in
+one statement:
+
+```mojo
+from mojo_curl import Easy
+
+def main() raises:
+    var easy = Easy()
+    _ = easy.url("https://httpbin.org/get").follow_location().timeout(10_000)
     easy.perform()
 ```
 
@@ -123,8 +136,7 @@ def write_callback(
 
 def main() raises:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
-    easy.write_function(write_callback)
+    _ = easy.url("https://httpbin.org/get").write_function(write_callback)
     easy.perform()
 ```
 
@@ -140,7 +152,7 @@ from mojo_curl import CurlList, Easy
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://httpbin.org/get")
+    _ = easy.url("https://httpbin.org/get")
 
     # Headers are passed as a dictionary
     var headers = CurlList({
@@ -149,7 +161,7 @@ def main() raises:
     })
     # The handle takes ownership of the list and frees it when it is closed,
     # reset, or given another list.
-    easy.http_headers(headers^)
+    _ = easy.http_headers(headers^)
 
     easy.perform()
 ```
@@ -164,7 +176,7 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://httpbin.org/get")
+    _ = easy.url("https://httpbin.org/get")
     easy.perform()
 
     # One header (matched case-insensitively).
@@ -187,10 +199,9 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://httpbin.org/post")
     # `post_fields_copy` copies the body, so it can be built from a temporary.
     var body = String("field1=", 1, "&field2=", 2)
-    easy.post_fields_copy(body.as_bytes())
+    _ = easy.url("https://httpbin.org/post").post_fields_copy(body.as_bytes())
 
     easy.perform()
 ```
@@ -222,11 +233,13 @@ from mojo_curl import Easy, HTTPVersion, IpResolve, SSLVersion
 
 def main() raises:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
-    easy.http_version(HTTPVersion.v2_tls)
-    easy.ip_resolve(IpResolve.v4)
-    # Require TLS 1.2 or 1.3.
-    easy.ssl_min_max_version(SSLVersion.tlsv1_2, SSLVersion.tlsv1_3)
+    _ = (
+        easy.url("https://httpbin.org/get")
+        .http_version(HTTPVersion.v2_tls)
+        .ip_resolve(IpResolve.v4)
+        # Require TLS 1.2 or 1.3.
+        .ssl_min_max_version(SSLVersion.tlsv1_2, SSLVersion.tlsv1_3)
+    )
 
     easy.perform()
 ```
@@ -241,8 +254,7 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://httpbin.org/get")
-    easy.verbose()
+    _ = easy.url("https://httpbin.org/get").verbose()
     easy.perform()
 ```
 
@@ -267,8 +279,7 @@ from mojo_curl import Easy, Result
 
 def main() raises:
     var easy = Easy()
-    easy.url("https://httpbin.org/status/404")
-    easy.fail_on_error()
+    _ = easy.url("https://httpbin.org/status/404").fail_on_error()
     try:
         easy.perform()
     except e:
@@ -285,7 +296,7 @@ from mojo_curl import Easy
 
 def main() raises:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    _ = easy.url("https://httpbin.org/get")
     easy.perform()
 
     try:

@@ -10,8 +10,8 @@ def main() raises:
 
     # Bind the outgoing socket to a local network interface by name, IP, or
     # hostname. Replace "enp3s0" with an interface that exists on your system.
-    easy.interface("enp3s0")
+    _ = easy.interface("enp3s0")
 
-    easy.url("https://curl.se/")
+    _ = easy.url("https://curl.se/")
 
     easy.perform()

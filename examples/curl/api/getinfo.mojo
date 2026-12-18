@@ -8,7 +8,7 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://www.example.com/")
+    _ = easy.url("https://www.example.com/")
     easy.perform()
 
     # Ask for the content-type of the received response

@@ -8,7 +8,7 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://example.com/")
+    _ = easy.url("https://example.com/")
 
     # Uncomment to skip peer certificate verification (NOT recommended in
     # production — disabling this makes the connection insecure):
@@ -18,6 +18,6 @@ def main() raises:
     # _ = easy.ssl_verify_host(verify=False)
 
     # Cache the CA cert bundle in memory for a week (604800 seconds)
-    easy.dns_cache_timeout(604800)
+    _ = easy.dns_cache_timeout(604800)
 
     easy.perform()

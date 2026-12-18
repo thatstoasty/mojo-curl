@@ -18,13 +18,13 @@ def main() raises:
     var easy = Easy()
 
     # Each setter raises a `CurlError` if libcurl rejects the option.
-    easy.url("https://google.com")
+    _ = easy.url("https://google.com")
 
     # Set the callback function to handle received data
-    easy.write_function(write_callback)
+    _ = easy.write_function(write_callback)
 
     # Set headers. The handle takes ownership of the list.
-    easy.http_headers(CurlList({"User-Agent": "mojo-codecurl/1.0", "Accept": "application/json"}))
+    _ = easy.http_headers(CurlList({"User-Agent": "mojo-codecurl/1.0", "Accept": "application/json"}))
 
     # Perform the transfer. It raises a `CurlError` if the transfer fails.
     try:

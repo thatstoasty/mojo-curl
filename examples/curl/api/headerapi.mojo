@@ -20,11 +20,11 @@ def write_callback(
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://example.com")
+    _ = easy.url("https://example.com")
     # Follow any redirect so we see the final response headers
-    easy.follow_location()
+    _ = easy.follow_location()
     # Suppress body output; all data goes to the discard callback
-    easy.write_function(write_callback)
+    _ = easy.write_function(write_callback)
 
     easy.perform()
 

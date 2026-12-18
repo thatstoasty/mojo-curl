@@ -9,8 +9,8 @@ def main() raises:
     var easy = Easy()
 
     # CURL_IPRESOLVE_V6 = 2: restrict name resolves to IPv6 addresses only
-    easy.ip_resolve(IpResolve.v6)
+    _ = easy.ip_resolve(IpResolve.v6)
 
-    easy.url("https://curl.se/")
+    _ = easy.url("https://curl.se/")
 
     easy.perform()

@@ -9,11 +9,11 @@ def main() raises:
     var easy = Easy()
     var postdata: String = "moo mooo moo moo"
 
-    easy.url("https://example.com")
+    _ = easy.url("https://example.com")
     # Set the POST data; libcurl does not copy, so postdata must remain alive
-    easy.unsafe_post_fields(postdata.as_bytes())
+    _ = easy.unsafe_post_fields(postdata.as_bytes())
     # Tell libcurl the size explicitly (optional when using unsafe_post_fields)
-    easy.post_field_size(postdata.byte_length())
+    _ = easy.post_field_size(postdata.byte_length())
 
     easy.perform()
     # libcurl read `postdata` during the transfer; keep it alive until now.

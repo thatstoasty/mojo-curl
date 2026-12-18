@@ -35,7 +35,9 @@ comptime _VARIADIC_PAD: Int64 = 0
 
 def _call_variadic[
     T: AnyType
-](func: _DLCallable[CURLcode, ImmUntrackedOrigin], easy: CURL, code: c_int, parameter: T) -> CURLcode:
+](
+    func: _DLCallable[CURLcode, ImmUntrackedOrigin], easy: MutPointer[NoneType, _], code: c_int, parameter: T
+) -> CURLcode:
     """Call `curl_easy_setopt` or `curl_easy_getinfo`, whose third argument is variadic.
 
     Both take two fixed arguments, so on Apple ARM64 six pad values fill the rest of
@@ -109,7 +111,7 @@ def curl_easy_init() -> Optional[CURL]:
 
 
 # setopt functions
-def curl_easy_setopt(easy: CURL, option: CURLoption, parameter: ImmPointer[c_char, _]) -> CURLcode:
+def curl_easy_setopt(easy: MutPointer[NoneType, _], option: CURLoption, parameter: ImmPointer[c_char, _]) -> CURLcode:
     """Set a string option for a curl easy handle by calling libcurl directly.
 
     Args:
@@ -123,7 +125,7 @@ def curl_easy_setopt(easy: CURL, option: CURLoption, parameter: ImmPointer[c_cha
     return _call_variadic(curl()._curl_easy_setopt, easy, option, parameter)
 
 
-def curl_easy_setopt(easy: CURL, option: CURLoption, parameter: c_long) -> CURLcode:
+def curl_easy_setopt(easy: MutPointer[NoneType, _], option: CURLoption, parameter: c_long) -> CURLcode:
     """Set a long/integer option for a curl easy handle by calling libcurl directly.
 
     Args:
@@ -137,7 +139,9 @@ def curl_easy_setopt(easy: CURL, option: CURLoption, parameter: c_long) -> CURLc
     return _call_variadic(curl()._curl_easy_setopt, easy, option, parameter)
 
 
-def curl_easy_setopt(easy: CURL, option: CURLoption, parameter: Optional[Pointer[NoneType, _]]) -> CURLcode:
+def curl_easy_setopt(
+    easy: MutPointer[NoneType, _], option: CURLoption, parameter: Optional[Pointer[NoneType, _]]
+) -> CURLcode:
     """Set a pointer option for a curl easy handle by calling libcurl directly.
 
     Args:
@@ -151,7 +155,7 @@ def curl_easy_setopt(easy: CURL, option: CURLoption, parameter: Optional[Pointer
     return _call_variadic(curl()._curl_easy_setopt, easy, option, parameter)
 
 
-def curl_easy_setopt(easy: CURL, option: CURLoption, parameter: curl_write_callback) -> CURLcode:
+def curl_easy_setopt(easy: MutPointer[NoneType, _], option: CURLoption, parameter: curl_write_callback) -> CURLcode:
     """Set a callback function for a curl easy handle by calling libcurl directly.
 
     Args:
@@ -167,7 +171,7 @@ def curl_easy_setopt(easy: CURL, option: CURLoption, parameter: curl_write_callb
 
 # getinfo functions
 def curl_easy_getinfo(
-    easy: CURL, info: CURLINFO, parameter: MutPointer[Optional[MutExternalPointer[c_char]], _]
+    easy: MutPointer[NoneType, _], info: CURLINFO, parameter: MutPointer[Optional[MutExternalPointer[c_char]], _]
 ) -> CURLcode:
     """Get string info from a curl easy handle by calling libcurl directly.
 
@@ -182,7 +186,7 @@ def curl_easy_getinfo(
     return _call_variadic(curl()._curl_easy_getinfo, easy, info, parameter)
 
 
-def curl_easy_getinfo(easy: CURL, info: CURLINFO, parameter: MutPointer[c_long, _]) -> CURLcode:
+def curl_easy_getinfo(easy: MutPointer[NoneType, _], info: CURLINFO, parameter: MutPointer[c_long, _]) -> CURLcode:
     """Get long info from a curl easy handle by calling libcurl directly.
 
     Args:
@@ -196,7 +200,7 @@ def curl_easy_getinfo(easy: CURL, info: CURLINFO, parameter: MutPointer[c_long, 
     return _call_variadic(curl()._curl_easy_getinfo, easy, info, parameter)
 
 
-def curl_easy_getinfo(easy: CURL, info: CURLINFO, parameter: MutPointer[c_double, _]) -> CURLcode:
+def curl_easy_getinfo(easy: MutPointer[NoneType, _], info: CURLINFO, parameter: MutPointer[c_double, _]) -> CURLcode:
     """Get float info from a curl easy handle by calling libcurl directly.
 
     Args:
@@ -211,7 +215,7 @@ def curl_easy_getinfo(easy: CURL, info: CURLINFO, parameter: MutPointer[c_double
 
 
 def curl_easy_getinfo(
-    easy: CURL, info: CURLINFO, ptr: MutPointer[Optional[MutExternalPointer[NoneType]], _]
+    easy: MutPointer[NoneType, _], info: CURLINFO, ptr: MutPointer[Optional[MutExternalPointer[NoneType]], _]
 ) -> CURLcode:
     """Get long info from a curl easy handle by calling libcurl directly.
 
@@ -227,7 +231,7 @@ def curl_easy_getinfo(
 
 
 def curl_easy_getinfo(
-    easy: CURL, info: CURLINFO, ptr: MutPointer[Optional[MutExternalPointer[curl_slist]], _]
+    easy: MutPointer[NoneType, _], info: CURLINFO, ptr: MutPointer[Optional[MutExternalPointer[curl_slist]], _]
 ) -> CURLcode:
     """Get long info from a curl easy handle by calling libcurl directly.
 
@@ -242,7 +246,7 @@ def curl_easy_getinfo(
     return _call_variadic(curl()._curl_easy_getinfo, easy, info, ptr)
 
 
-def curl_easy_perform(easy: CURL) -> CURLcode:
+def curl_easy_perform(easy: MutPointer[NoneType, _]) -> CURLcode:
     """Perform a blocking file transfer.
 
     Args:
@@ -254,7 +258,7 @@ def curl_easy_perform(easy: CURL) -> CURLcode:
     return curl()._curl_easy_perform(easy)
 
 
-def curl_easy_cleanup(easy: CURL):
+def curl_easy_cleanup(easy: MutPointer[NoneType, _]):
     """End a libcurl easy handle.
 
     Args:
@@ -301,7 +305,7 @@ def curl_slist_free_all(list: MutExternalPointer[curl_slist]):
 
 
 def curl_easy_header(
-    easy: CURL,
+    easy: MutPointer[NoneType, _],
     name: ImmPointer[c_char, _],
     index: c_size_t,
     origin: c_uint,
@@ -325,7 +329,7 @@ def curl_easy_header(
 
 
 def curl_easy_nextheader(
-    easy: CURL,
+    easy: MutPointer[NoneType, _],
     origin: c_uint,
     request: c_int,
     prev: Optional[MutExternalPointer[curl_header]],
@@ -344,7 +348,9 @@ def curl_easy_nextheader(
     return curl()._curl_easy_nextheader(easy, origin, request, prev)
 
 
-def curl_easy_escape(easy: CURL, string: ImmPointer[c_char, _], length: c_int) -> Optional[MutExternalPointer[c_char]]:
+def curl_easy_escape(
+    easy: MutPointer[NoneType, _], string: ImmPointer[c_char, _], length: c_int
+) -> Optional[MutExternalPointer[c_char]]:
     """URL-encode a string using curl easy handle.
 
     Args:
@@ -358,7 +364,7 @@ def curl_easy_escape(easy: CURL, string: ImmPointer[c_char, _], length: c_int) -
     return curl()._curl_easy_escape(easy, string, length)
 
 
-def curl_easy_duphandle(easy: CURL) -> Optional[CURL]:
+def curl_easy_duphandle(easy: MutPointer[NoneType, _]) -> Optional[CURL]:
     """Creates a new curl session handle with the same options set for the handle
     passed in. Duplicating a handle could only be a matter of cloning data and
     options, internal state info and things like persistent connections cannot
@@ -375,7 +381,7 @@ def curl_easy_duphandle(easy: CURL) -> Optional[CURL]:
     return curl()._curl_easy_duphandle(easy)
 
 
-def curl_easy_reset(easy: CURL):
+def curl_easy_reset(easy: MutPointer[NoneType, _]):
     """Re-initializes a curl handle to the default values. This puts back the
     handle to the same state as it was in when it was just created.
 
@@ -389,7 +395,7 @@ def curl_easy_reset(easy: CURL):
 
 
 def curl_easy_recv(
-    easy: CURL,
+    easy: MutPointer[NoneType, _],
     buffer: MutPointer[NoneType, _],
     buflen: c_size_t,
     n: MutPointer[c_size_t, _],
@@ -410,7 +416,7 @@ def curl_easy_recv(
 
 
 def curl_easy_send(
-    easy: CURL,
+    easy: MutPointer[NoneType, _],
     buffer: ImmPointer[NoneType, _],
     buflen: c_size_t,
     n: MutPointer[c_size_t, _],
@@ -430,7 +436,7 @@ def curl_easy_send(
     return curl()._curl_easy_send(easy, buffer, buflen, n)
 
 
-def curl_easy_upkeep(easy: CURL) -> CURLcode:
+def curl_easy_upkeep(easy: MutPointer[NoneType, _]) -> CURLcode:
     """Performs connection upkeep for the given session handle.
 
     Args:

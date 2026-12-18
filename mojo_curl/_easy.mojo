@@ -47,32 +47,50 @@ struct InnerEasy(
     def close(deinit self):
         curl_easy_cleanup(self.easy)
 
-    def set_option(self, option: Option, parameter: CStringSpan) -> Result:
-        return curl_easy_setopt(self.easy, option.value, parameter.ptr())
+    def unsafe_ptr[
+        origin: Origin, address_space: AddressSpace, //
+    ](ref[origin, address_space] self) -> Pointer[NoneType, origin, address_space=address_space]:
+        """Retrieves a pointer to the underlying memory.
 
-    def set_option(self, option: Option, parameter: Span[UInt8, _]) -> Result:
-        return curl_easy_setopt(self.easy, option.value, parameter.unsafe_ptr().unsafe_bitcast[NoneType]())
+        Parameters:
+            origin: The origin of the `InnerEasy`.
+            address_space: The `AddressSpace` of the `InnerEasy`.
 
-    def set_option_blob(self, option: Option, blob: Span[UInt8, _]) -> Result:
+        Returns:
+            The pointer to the underlying memory.
+        """
+        return (
+            self.easy.unsafe_mut_cast[origin.mut]()
+            .unsafe_origin_cast[origin]()
+            .unsafe_address_space_cast[address_space]()
+        )
+
+    def set_option(mut self, option: Option, parameter: CStringSpan) -> Result:
+        return curl_easy_setopt(self.unsafe_ptr(), option.value, parameter.ptr())
+
+    def set_option(mut self, option: Option, parameter: Span[UInt8, _]) -> Result:
+        return curl_easy_setopt(self.unsafe_ptr(), option.value, parameter.unsafe_ptr().unsafe_bitcast[NoneType]())
+
+    def set_option_blob(mut self, option: Option, blob: Span[UInt8, _]) -> Result:
         # A `*_BLOB` option takes a `struct curl_blob *`, not the bytes. With `CURL_BLOB_COPY`
         # libcurl copies the bytes during the call, so the struct can live on the stack.
         var data = blob.unsafe_ptr().unsafe_bitcast[NoneType]().unsafe_mut_cast[True]()
         var c_blob = curl_blob(data, c_size_t(len(blob)), CURL_BLOB_COPY)
-        return curl_easy_setopt(self.easy, option.value, Pointer(to=c_blob).unsafe_bitcast[NoneType]())
+        return curl_easy_setopt(self.unsafe_ptr(), option.value, Pointer(to=c_blob).unsafe_bitcast[NoneType]())
 
-    def set_option(self, option: Option, parameter: c_long) -> Result:
-        return curl_easy_setopt(self.easy, option.value, parameter)
+    def set_option(mut self, option: Option, parameter: c_long) -> Result:
+        return curl_easy_setopt(self.unsafe_ptr(), option.value, parameter)
 
-    def set_option(self, option: Option, parameter: Optional[Pointer[NoneType, _]]) -> Result:
-        return curl_easy_setopt(self.easy, option.value, parameter)
+    def set_option(mut self, option: Option, parameter: Optional[Pointer[NoneType, _]]) -> Result:
+        return curl_easy_setopt(self.unsafe_ptr(), option.value, parameter)
 
-    def set_option(self, option: Option, parameter: curl_write_callback) -> Result:
-        return curl_easy_setopt(self.easy, option.value, parameter)
+    def set_option(mut self, option: Option, parameter: curl_write_callback) -> Result:
+        return curl_easy_setopt(self.unsafe_ptr(), option.value, parameter)
 
-    def get_info(self, info: Info) raises InfoError -> CStringSpan[ImmUntrackedOrigin]:
+    def get_info(mut self, info: Info) raises InfoError -> CStringSpan[ImmUntrackedOrigin]:
         # Data is filled by data owned curl and must not be freed by the caller (this library) :)
         var data: Optional[MutExternalPointer[c_char]] = None
-        var result = curl_easy_getinfo(self.easy, info.value, Pointer(to=data))
+        var result = curl_easy_getinfo(self.unsafe_ptr(), info.value, Pointer(to=data))
         if result != 0:
             raise InfoError(CurlError(result))
 
@@ -81,25 +99,25 @@ struct InnerEasy(
 
         return CStringSpan(unsafe_from_ptr=ptr)
 
-    def get_info_long(self, info: Info) raises CurlError -> c_long:
+    def get_info_long(mut self, info: Info) raises CurlError -> c_long:
         var data: c_long = 0
-        var result = curl_easy_getinfo(self.easy, info.value, Pointer(to=data))
+        var result = curl_easy_getinfo(self.unsafe_ptr(), info.value, Pointer(to=data))
         if result != 0:
             raise CurlError(result)
 
         return data
 
-    def get_info_float(self, info: Info) raises CurlError -> Float64:
+    def get_info_float(mut self, info: Info) raises CurlError -> Float64:
         var data: Float64 = 0
-        var result = curl_easy_getinfo(self.easy, info.value, Pointer(to=data))
+        var result = curl_easy_getinfo(self.unsafe_ptr(), info.value, Pointer(to=data))
         if result != 0:
             raise CurlError(result)
 
         return data
 
-    def get_info_ptr(self, info: Info) raises InfoError -> MutExternalPointer[NoneType]:
+    def get_info_ptr(mut self, info: Info) raises InfoError -> MutExternalPointer[NoneType]:
         var data: Optional[MutExternalPointer[NoneType]] = None
-        var result = curl_easy_getinfo(self.easy, info.value, Pointer(to=data))
+        var result = curl_easy_getinfo(self.unsafe_ptr(), info.value, Pointer(to=data))
         if result != 0:
             raise InfoError(CurlError(result))
 
@@ -108,29 +126,29 @@ struct InnerEasy(
 
         return ptr
 
-    def get_info_curl_slist(self, info: Info) raises CurlError -> CurlList:
+    def get_info_curl_slist(mut self, info: Info) raises CurlError -> CurlList:
         var list = CurlList()
-        var result = curl_easy_getinfo(self.easy, info.value, Pointer(to=list.data))
+        var result = curl_easy_getinfo(self.unsafe_ptr(), info.value, Pointer(to=list.data))
         if result != 0:
             list^.free()
             raise CurlError(result)
 
         return list^
 
-    def perform(self) -> Result:
-        return curl_easy_perform(self.easy)
+    def perform(mut self) -> Result:
+        return curl_easy_perform(self.unsafe_ptr())
 
-    def reset(self):
-        curl_easy_reset(self.easy)
+    def reset(mut self):
+        curl_easy_reset(self.unsafe_ptr())
 
     def describe_error(self, code: Result) -> CStringSpan[ImmUntrackedOrigin]:
         return CStringSpan(unsafe_from_ptr=curl_easy_strerror(code.value))
 
-    def header(self, var name: String, index: Int, origin: HeaderOrigin) raises HeaderError -> String:
+    def header(mut self, var name: String, index: Int, origin: HeaderOrigin) raises HeaderError -> String:
         var found: Optional[MutExternalPointer[curl_header]] = None
         # Request -1 selects the last request, as in `headers`.
         var code = curl_easy_header(
-            self.easy, name.as_c_string_span().ptr(), c_size_t(index), origin.value, -1, Pointer(to=found)
+            self.unsafe_ptr(), name.as_c_string_span().ptr(), c_size_t(index), origin.value, -1, Pointer(to=found)
         )
         if code != CURLHE_OK:
             raise HeaderError(name^, code)
@@ -139,14 +157,14 @@ struct InnerEasy(
         # libcurl owns the header; copy the value before the next call reuses it.
         return String(unsafe_from_utf8_ptr=h[].value)
 
-    def headers(self, origin: HeaderOrigin) -> Dict[String, String]:
+    def headers(mut self, origin: HeaderOrigin) -> Dict[String, String]:
         var headers = Dict[String, String]()
         var prev: Optional[MutExternalPointer[curl_header]] = None
 
         while True:
             # Request -1 selects the last request in the transfer, so redirected
             # transfers return the final response's headers rather than the first hop's.
-            var h = curl_easy_nextheader(self.easy, origin.value, -1, prev)
+            var h = curl_easy_nextheader(self.unsafe_ptr(), origin.value, -1, prev)
             if not h:
                 break
             prev = h
@@ -154,10 +172,10 @@ struct InnerEasy(
 
         return headers^
 
-    def escape(self, mut string: String) raises OutOfMemoryError -> String:
+    def escape(mut self, mut string: String) raises OutOfMemoryError -> String:
         # Pass the length so embedded NUL bytes are encoded instead of ending the string.
         var length = c_int(string.byte_length())
-        guard case .some(data) = curl_easy_escape(self.easy, string.as_c_string_span().ptr(), length) else:
+        guard case .some(data) = curl_easy_escape(self.unsafe_ptr(), string.as_c_string_span().ptr(), length) else:
             raise OutOfMemoryError("curl_easy_escape")
 
         # libcurl allocated the result; copy it, then hand it back to libcurl to free.

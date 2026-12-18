@@ -8,15 +8,13 @@ from mojo_curl import Easy, IpResolve, Netrc
 
 def test_verbose_returns_ok() raises -> None:
     var easy = Easy()
-    easy.verbose(verbose=True)
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.verbose().url(TEST_ENDPOINT + "/get")
     easy.perform()
 
 
 def test_accept_encoding_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.accept_encoding("gzip")
+    _ = easy.url(TEST_ENDPOINT + "/get").accept_encoding("gzip")
     easy.perform()
 
 
@@ -24,76 +22,63 @@ def test_accept_encoding_returns_ok() raises -> None:
 
 def test_dns_cache_timeout_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.dns_cache_timeout(60)
+    _ = easy.url(TEST_ENDPOINT + "/get").dns_cache_timeout(60)
     easy.perform()
 
 
 def test_timeout_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.timeout(10_000)
+    _ = easy.url(TEST_ENDPOINT + "/get").timeout(10_000)
     easy.perform()
 
 
 def test_connect_timeout_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.connect_timeout(5_000)
+    _ = easy.url(TEST_ENDPOINT + "/get").connect_timeout(5_000)
     easy.perform()
 
 
 def test_ip_resolve_any_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.url(TEST_ENDPOINT + "/get")
     # CURL_IPRESOLVE_WHATEVER = 0
-    easy.ip_resolve(IpResolve.any)
+    _ = easy.ip_resolve(IpResolve.any)
     easy.perform()
 
 
-def test_tcp_keepalive_returns_ok() raises -> None:
+def test_tcp_keep_alive_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.tcp_keepalive(enable=True)
+    _ = easy.url(TEST_ENDPOINT + "/get").tcp_keep_alive(enable=True)
     easy.perform()
 
 
-def test_tcp_keepidle_returns_ok() raises -> None:
+def test_tcp_keep_idle_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.tcp_keepalive(enable=True)
-    easy.tcp_keepidle(60)
+    _ = easy.url(TEST_ENDPOINT + "/get").tcp_keep_alive(enable=True).tcp_keep_idle(60)
     easy.perform()
 
 
-def test_tcp_keepintvl_returns_ok() raises -> None:
+def test_tcp_keep_intvl_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.tcp_keepalive(enable=True)
-    easy.tcp_keepintvl(30)
+    _ = easy.url(TEST_ENDPOINT + "/get").tcp_keep_alive(enable=True).tcp_keep_intvl(30)
     easy.perform()
 
 
 def test_max_connects_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.max_connects(1)
+    _ = easy.url(TEST_ENDPOINT + "/get").max_connects(1)
     easy.perform()
 
 
 def test_set_local_port_range_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.set_local_port(0)
-    easy.local_port_range(1)
+    _ = easy.url(TEST_ENDPOINT + "/get").set_local_port(0).local_port_range(1)
     easy.perform()
 
 
 def test_max_redirections_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/redirect/1")
-    easy.follow_location()
-    easy.max_redirections(5)
+    _ = easy.url(TEST_ENDPOINT + "/redirect/1").follow_location().max_redirections(5)
     easy.perform()
 
 
@@ -117,8 +102,7 @@ def test_max_redirections_returns_ok() raises -> None:
 
 def test_range_bytes() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/range/1024")
-    easy.range("0-511")
+    _ = easy.url(TEST_ENDPOINT + "/range/1024").range("0-511")
     easy.perform()
     # Server returns 206 Partial Content for a byte-range request
     assert_equal(easy.response_code(), 206)
@@ -128,25 +112,31 @@ def test_range_bytes() raises -> None:
 
 def test_cookie_file_enables_engine() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/cookies/set?session=abc")
-    easy.follow_location()
-    easy.cookie_file(None)  # Enable the cookie engine without reading a file.
+    _ = (
+        easy.url(TEST_ENDPOINT + "/cookies/set?session=abc")
+        .follow_location()
+        .cookie_file(None)  # Enable the cookie engine without reading a file.
+    )
     easy.perform()
 
 
 def test_cookie_list_adds_cookie() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.cookie_file(None)  # Enable the cookie engine without reading a file.
-    easy.cookie_list(".httpbin.org\tTRUE\t/\tFALSE\t4102444800\tsession\tabc")
+    _ = (
+        easy.url(TEST_ENDPOINT + "/get")
+        .cookie_file(None)  # Enable the cookie engine without reading a file.
+        .cookie_list(".httpbin.org\tTRUE\t/\tFALSE\t4102444800\tsession\tabc")
+    )
     easy.perform()
 
 
 def test_cookies_returns_list() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/cookies/set?k=v")
-    easy.follow_location()
-    easy.cookie_file(None)  # Enable the cookie engine without reading a file.
+    _ = (
+        easy.url(TEST_ENDPOINT + "/cookies/set?k=v")
+        .follow_location()
+        .cookie_file(None)  # Enable the cookie engine without reading a file.
+    )
     easy.perform()
     var jar = easy.cookies()
     # The jar is valid (may or may not contain cookies depending on redirect handling)
@@ -166,9 +156,9 @@ def test_escape_encodes_spaces() raises -> None:
 
 def test_netrc_returns_ok() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.url(TEST_ENDPOINT + "/get")
     # CURL_NETRC_OPTIONAL = 1
-    easy.netrc(Netrc.optional)
+    _ = easy.netrc(Netrc.optional)
     easy.perform()
 
 

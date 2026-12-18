@@ -8,8 +8,8 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://jsonplaceholder.typicode.com/posts")
+    _ = easy.url("https://jsonplaceholder.typicode.com/posts")
     # Issue an OPTIONS request instead of the default GET
-    easy.custom_request("OPTIONS")
+    _ = easy.custom_request("OPTIONS")
 
     easy.perform()

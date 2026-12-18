@@ -8,9 +8,9 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://example.com")
+    _ = easy.url("https://example.com")
     # example.com is redirected, so we tell libcurl to follow redirection
-    easy.follow_location()
+    _ = easy.follow_location()
 
     # Perform the request; response is written to stdout by default
     easy.perform()

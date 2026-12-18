@@ -5,13 +5,13 @@ from mojo_curl import CurlList, Easy
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://httpbin.org/get")
+    _ = easy.url("https://httpbin.org/get")
 
     # Headers are passed as a dictionary
     var headers = CurlList({
         "User-Agent": "mojo-curl/1.0",
         "Accept": "application/json",
     })
-    easy.http_headers(headers^)
+    _ = easy.http_headers(headers^)
 
     easy.perform()

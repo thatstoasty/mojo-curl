@@ -8,12 +8,12 @@ def main() raises:
     var easy = Easy()
 
     # CURL_NETRC_OPTIONAL = 1: use .netrc when available, fall back to URL creds
-    easy.netrc(Netrc.optional)
+    _ = easy.netrc(Netrc.optional)
 
     # Override the default .netrc file path
     var netrc_path: String = "/home/daniel/s3cr3ts.txt"
-    easy.set_option(Option.NETRC_FILE, netrc_path.as_c_string_span())
+    _ = easy.set_option(Option.NETRC_FILE, netrc_path.as_c_string_span())
 
-    easy.url("https://curl.se/")
+    _ = easy.url("https://curl.se/")
 
     easy.perform()

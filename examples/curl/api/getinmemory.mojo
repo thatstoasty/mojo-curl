@@ -25,11 +25,9 @@ def main() raises:
     var easy = Easy()
     var chunk = List[UInt8]()
 
-    easy.url("https://www.example.com/")
-    easy.write_function(write_callback)
+    _ = easy.url("https://www.example.com/").write_function(write_callback)
     # Pass a pointer to our buffer so the callback can append data into it
-    easy.write_data(Pointer(to=chunk).unsafe_bitcast[NoneType]())
-    easy.useragent("libcurl-agent/1.0")
+    _ = easy.write_data(Pointer(to=chunk).unsafe_bitcast[NoneType]()).user_agent("libcurl-agent/1.0")
 
     easy.perform()
 

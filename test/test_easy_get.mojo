@@ -37,9 +37,11 @@ def _buffer_callback(
 def test_write_function_receives_bytes() raises -> None:
     var easy = Easy()
     var byte_count: Int = 0
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.write_function(_count_callback)
-    easy.write_data(Pointer(to=byte_count).unsafe_bitcast[NoneType]())
+    _ = (
+        easy.url(TEST_ENDPOINT + "/get")
+        .write_function(_count_callback)
+        .write_data(Pointer(to=byte_count).unsafe_bitcast[NoneType]())
+    )
     easy.perform()
     assert_true(byte_count > 0)
 
@@ -47,45 +49,47 @@ def test_write_function_receives_bytes() raises -> None:
 def test_write_function_and_write_data_fill_buffer() raises -> None:
     var easy = Easy()
     var chunk = List[UInt8]()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.write_function(_buffer_callback)
-    easy.write_data(Pointer(to=chunk).unsafe_bitcast[NoneType]())
+    _ = (
+        easy.url(TEST_ENDPOINT + "/get")
+        .write_function(_buffer_callback)
+        .write_data(Pointer(to=chunk).unsafe_bitcast[NoneType]())
+    )
     easy.perform()
     assert_true(len(chunk) > 0)
 
 
-def test_useragent_is_accepted() raises -> None:
+def test_user_agent_is_accepted() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.useragent("mojo-curl-test/1.0")
+    _ = easy.url(TEST_ENDPOINT + "/get").user_agent("mojo-curl-test/1.0")
     easy.perform()
 
 
 def test_response_code_200() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/status/200")
+    _ = easy.url(TEST_ENDPOINT + "/status/200")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_response_code_404() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/status/404")
+    _ = easy.url(TEST_ENDPOINT + "/status/404")
     easy.perform()
     assert_equal(easy.response_code(), 404)
 
 
 def test_content_type_json() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/json")
+    _ = easy.url(TEST_ENDPOINT + "/json")
     easy.perform()
+
     var ct = easy.content_type()
     assert_true("json" in ct)
 
 
 def test_effective_url_matches_request() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     var url = easy.effective_url()
     assert_true(url.startswith(TEST_ENDPOINT))
@@ -93,21 +97,21 @@ def test_effective_url_matches_request() raises -> None:
 
 def test_get_scheme_is_https() raises -> None:
     var easy = Easy()
-    easy.url("https://httpbin.org/get")
+    _ = easy.url("https://httpbin.org/get")
     easy.perform()
     assert_equal(easy.get_scheme(), "https")
 
 
 def test_header_size_is_positive() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_true(easy.header_size() > 0)
 
 
 def test_primary_ip_is_set() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
     var ip = easy.primary_ip()
     assert_true(ip.byte_length() > 0)
@@ -115,7 +119,7 @@ def test_primary_ip_is_set() raises -> None:
 
 def test_primary_port() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.url(TEST_ENDPOINT + "/get")
     easy.perform()
 
     comptime port = 443 if TEST_ENDPOINT == "https://httpbin.org" else 8080

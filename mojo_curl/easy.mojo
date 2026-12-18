@@ -13,7 +13,7 @@ from mojo_curl.result import Result
 from mojo_curl.ssl import SSLVersion
 from mojo_curl.ssl_options import SSLOption
 from std.collections.string.string import CStringSpan
-from std.ffi import c_long
+from std.ffi import ErrNo, c_long
 from std.pathlib import Path
 
 
@@ -29,7 +29,7 @@ def _c_long_bool(condition: Bool) -> c_long:
     return c_long(1) if condition else c_long(0)
 
 
-def _set_list_option(inner: InnerEasy, option: Option, list: CurlList) -> Result:
+def _set_list_option(mut inner: InnerEasy, option: Option, list: CurlList) -> Result:
     """Point a `CURLOPTTYPE_SLISTPOINT` option at `list`, or clear it if `list` is empty.
 
     libcurl does not copy the list, so `list` must outlive every transfer that uses it.
@@ -83,80 +83,115 @@ struct Easy(Movable):
         self._resolve^.free()
         self._connect_to^.free()
 
-    def set_option(self, option: Option, parameter: CStringSpan) raises CurlError:
+    def set_option[
+        origin: MutOrigin, //
+    ](ref[origin] self, option: Option, parameter: CStringSpan) raises CurlError -> ref[origin] Self:
         """Set a string option for a curl easy handle using safe wrapper.
 
         Args:
             option: The option to set.
             parameter: The string parameter to set for the option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         self.inner.set_option(option.value, parameter).raise_if_error()
+        return self
 
-    def set_option(self, option: Option, parameter: c_long) raises CurlError:
+    def set_option[
+        origin: MutOrigin, //
+    ](ref[origin] self, option: Option, parameter: c_long) raises CurlError -> ref[origin] Self:
         """Set a long/integer option for a curl easy handle using safe wrapper.
 
         Args:
             option: The option to set.
             parameter: The long/integer parameter to set for the option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         self.inner.set_option(option.value, parameter).raise_if_error()
+        return self
 
-    def set_option(self, option: Option, parameter: Optional[Pointer[NoneType, _]]) raises CurlError:
+    def set_option[
+        origin: MutOrigin, //
+    ](ref[origin] self, option: Option, parameter: Optional[Pointer[NoneType, _]]) raises CurlError -> ref[origin] Self:
         """Set a pointer option for a curl easy handle using safe wrapper.
 
         Args:
             option: The option to set.
             parameter: The pointer parameter to set for the option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         self.inner.set_option(option.value, parameter).raise_if_error()
+        return self
 
-    def set_option(self, option: Option, parameter: Span[UInt8, _]) raises CurlError:
+    def set_option[
+        origin: MutOrigin, //
+    ](ref[origin] self, option: Option, parameter: Span[UInt8, _]) raises CurlError -> ref[origin] Self:
         """Set a bytes option for a curl easy handle using safe wrapper.
 
         Args:
             option: The option to set.
             parameter: The bytes parameter to set for the option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         self.inner.set_option(option.value, parameter).raise_if_error()
+        return self
 
-    def set_option(self, option: Option, parameter: curl_write_callback) raises CurlError:
+    def set_option[
+        origin: MutOrigin, //
+    ](ref[origin] self, option: Option, parameter: curl_write_callback) raises CurlError -> ref[origin] Self:
         """Set a callback function for a curl easy handle using safe wrapper.
 
         Args:
             option: The option to set.
             parameter: The callback function to set for the option.
+
+        Returns:
+            A reference to this handle, for chaining.
 
         Raises:
             CurlError: If libcurl rejects the option.
         """
         self.inner.set_option(option, parameter).raise_if_error()
+        return self
 
-    def set_option(self, option: Option, parameter: Path) raises CurlError:
+    def set_option[
+        origin: MutOrigin, //
+    ](ref[origin] self, option: Option, parameter: Path) raises CurlError -> ref[origin] Self:
         """Set a callback function for a curl easy handle using safe wrapper.
 
         Args:
             option: The option to set.
             parameter: The callback function to set for the option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         var path = String(parameter)
-        self.set_option(option, path.as_c_string_span())
+        return self.set_option(option, path.as_c_string_span())
 
-    def get_info(self, info: Info) raises InfoError -> String:
+    def get_info(mut self, info: Info) raises InfoError -> String:
         """Get string information from the curl handle.
 
         Args:
@@ -170,7 +205,7 @@ struct Easy(Movable):
         """
         return String(self.inner.get_info(info))
 
-    def get_info_long(self, info: Info) raises CurlError -> c_long:
+    def get_info_long(mut self, info: Info) raises CurlError -> c_long:
         """Get long/integer information from the curl handle.
 
         Args:
@@ -184,7 +219,7 @@ struct Easy(Movable):
         """
         return self.inner.get_info_long(info)
 
-    def get_info_off_t(self, info: Info) raises CurlError -> Int64:
+    def get_info_off_t(mut self, info: Info) raises CurlError -> Int64:
         """Get `curl_off_t` information (the `CURLINFO_*_T` values) from the curl handle.
 
         Args:
@@ -200,7 +235,7 @@ struct Easy(Movable):
         # `pixi run cabi_check` verifies it.
         return Int64(self.inner.get_info_long(info))
 
-    def get_info_float(self, info: Info) raises CurlError -> Float64:
+    def get_info_float(mut self, info: Info) raises CurlError -> Float64:
         """Get floating-point information from the curl handle.
 
         Args:
@@ -214,7 +249,7 @@ struct Easy(Movable):
         """
         return self.inner.get_info_float(info)
 
-    def get_info_ptr(self, info: Info) raises InfoError -> MutExternalPointer[NoneType]:
+    def get_info_ptr(mut self, info: Info) raises InfoError -> MutExternalPointer[NoneType]:
         """Get pointer information from the curl handle.
 
         Args:
@@ -228,7 +263,7 @@ struct Easy(Movable):
         """
         return self.inner.get_info_ptr(info)
 
-    def get_info_curl_slist(self, info: Info) raises CurlError -> CurlList:
+    def get_info_curl_slist(mut self, info: Info) raises CurlError -> CurlList:
         """Get curl slist information from the curl handle.
 
         Args:
@@ -242,7 +277,7 @@ struct Easy(Movable):
         """
         return self.inner.get_info_curl_slist(info)
 
-    def perform(self) raises CurlError:
+    def perform(mut self) raises CurlError:
         """Perform a blocking file transfer.
 
         Raises:
@@ -275,7 +310,7 @@ struct Easy(Movable):
         return String(self.inner.describe_error(code))
 
     # Behavior options
-    def verbose(self, *, verbose: Bool = True) raises CurlError:
+    def verbose[origin: MutOrigin, //](ref[origin] self, *, verbose: Bool = True) raises CurlError -> ref[origin] Self:
         """Configures this handle to have verbose output to help debug protocol
         information.
 
@@ -288,12 +323,15 @@ struct Easy(Movable):
         Args:
             verbose: Whether to enable verbose output.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.VERBOSE, _c_long_bool(verbose))
+        return self.set_option(Option.VERBOSE, _c_long_bool(verbose))
 
-    def show_header(self, *, show: Bool = True) raises CurlError:
+    def show_header[origin: MutOrigin, //](ref[origin] self, *, show: Bool = True) raises CurlError -> ref[origin] Self:
         """Indicates whether header information is streamed to the output body of
         this request.
 
@@ -310,12 +348,17 @@ struct Easy(Movable):
         Args:
             show: Whether to show header data in the output body.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.HEADER, _c_long_bool(show))
+        return self.set_option(Option.HEADER, _c_long_bool(show))
 
-    def progress(self, *, progress: Bool = True) raises CurlError:
+    def progress[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, progress: Bool = True) raises CurlError -> ref[origin] Self:
         """Indicates whether a progress meter will be shown for requests done with
         this handle.
 
@@ -327,12 +370,15 @@ struct Easy(Movable):
         Args:
             progress: Whether to show a progress meter.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.NO_PROGRESS, _c_long_bool(not progress))
+        return self.set_option(Option.NO_PROGRESS, _c_long_bool(not progress))
 
-    def signal(self, *, signal: Bool = True) raises CurlError:
+    def signal[origin: MutOrigin, //](ref[origin] self, *, signal: Bool = True) raises CurlError -> ref[origin] Self:
         """Inform libcurl whether or not it should install signal handlers or
         attempt to use signals to perform library functions.
 
@@ -350,12 +396,17 @@ struct Easy(Movable):
         Args:
             signal: Whether to allow signal handling.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.NO_SIGNAL, _c_long_bool(not signal))
+        return self.set_option(Option.NO_SIGNAL, _c_long_bool(not signal))
 
-    def wildcard_match(self, *, enable: Bool = True) raises CurlError:
+    def wildcard_match[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Indicates whether multiple files will be transferred based on the file
         name pattern.
 
@@ -367,17 +418,22 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable wildcard matching.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.WILDCARD_MATCH, _c_long_bool(enable))
+        return self.set_option(Option.WILDCARD_MATCH, _c_long_bool(enable))
 
     # =========================================================================
     # Error options
 
     # TODO: error buffer and stderr
 
-    def fail_on_error(self, *, fail: Bool = True) raises CurlError:
+    def fail_on_error[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, fail: Bool = True) raises CurlError -> ref[origin] Self:
         """Indicates whether this library will fail on HTTP response codes >= 400.
 
         This method is not fail-safe especially when authentication is involved.
@@ -388,15 +444,18 @@ struct Easy(Movable):
         Args:
             fail: Whether to fail on HTTP errors >= 400.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.FAIL_ON_ERROR, _c_long_bool(fail))
+        return self.set_option(Option.FAIL_ON_ERROR, _c_long_bool(fail))
 
     # =========================================================================
     # Network options
 
-    def url(self, var url: String) raises CurlError:
+    def url[origin: MutOrigin, //](ref[origin] self, var url: String) raises CurlError -> ref[origin] Self:
         """Provides the URL which this handle will work with.
 
         The string provided must be URL-encoded with the format:
@@ -414,27 +473,33 @@ struct Easy(Movable):
         Args:
             url: The URL string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.URL, url.as_c_string_span())
+        return self.set_option(Option.URL, url.as_c_string_span())
 
-    def port(self, port: Int) raises CurlError:
+    def port[origin: MutOrigin, //](ref[origin] self, port: Int) raises CurlError -> ref[origin] Self:
         """Configures the port number to connect to, instead of the one specified
         in the URL or the default of the protocol.
 
         Args:
             port: The port number.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PORT, c_long(port))
+        return self.set_option(Option.PORT, c_long(port))
 
     # =========================================================================
     # Connection options
 
-    def connect_to(mut self, var list: CurlList) raises CurlError:
+    def connect_to[origin: MutOrigin, //](ref[origin] self, var list: CurlList) raises CurlError -> ref[origin] Self:
         """Connect to a specific host and port.
 
         Each single string should be written using the format
@@ -453,6 +518,9 @@ struct Easy(Movable):
                 takes ownership and frees it when the handle is closed, reset, or given another list.
                 An empty list removes the mappings set by an earlier call.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
@@ -463,8 +531,9 @@ struct Easy(Movable):
         # libcurl now points at `list`, so the previous list can be freed.
         self._connect_to^.free()
         self._connect_to = list^
+        return self
 
-    def path_as_is(self, *, as_is: Bool = True) raises CurlError:
+    def path_as_is[origin: MutOrigin, //](ref[origin] self, *, as_is: Bool = True) raises CurlError -> ref[origin] Self:
         """Indicates whether sequences of `/../` and `/./` will be squashed or not.
 
         By default this option is `false` and corresponds to
@@ -473,12 +542,15 @@ struct Easy(Movable):
         Args:
             as_is: Whether to leave the path as-is without squashing.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PATH_AS_IS, _c_long_bool(as_is))
+        return self.set_option(Option.PATH_AS_IS, _c_long_bool(as_is))
 
-    def proxy(self, var url: String) raises CurlError:
+    def proxy[origin: MutOrigin, //](ref[origin] self, var url: String) raises CurlError -> ref[origin] Self:
         """Provide the URL of a proxy to use.
 
         By default this option is not set and corresponds to `CURLOPT_PROXY`.
@@ -486,12 +558,15 @@ struct Easy(Movable):
         Args:
             url: The URL string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY, url.as_c_string_span())
+        return self.set_option(Option.PROXY, url.as_c_string_span())
 
-    def proxy_port(self, port: Int) raises CurlError:
+    def proxy_port[origin: MutOrigin, //](ref[origin] self, port: Int) raises CurlError -> ref[origin] Self:
         """Provide port number the proxy is listening on.
 
         By default this option is not set (the default port for the proxy
@@ -500,12 +575,15 @@ struct Easy(Movable):
         Args:
             port: The port number.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_PORT, c_long(port))
+        return self.set_option(Option.PROXY_PORT, c_long(port))
 
-    def no_proxy(self, var skip: String) raises CurlError:
+    def no_proxy[origin: MutOrigin, //](ref[origin] self, var skip: String) raises CurlError -> ref[origin] Self:
         """Provide a list of hosts that should not be proxied to.
 
         This string is a comma-separated list of hosts which should not use the
@@ -518,12 +596,17 @@ struct Easy(Movable):
         Args:
             skip: A comma-separated list of hosts that should not be proxied.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.NO_PROXY, skip.as_c_string_span())
+        return self.set_option(Option.NO_PROXY, skip.as_c_string_span())
 
-    def http_proxy_tunnel(self, *, tunnel: Bool = True) raises CurlError:
+    def http_proxy_tunnel[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, tunnel: Bool = True) raises CurlError -> ref[origin] Self:
         """Inform curl whether it should tunnel all operations through the proxy.
 
         This essentially means that a `CONNECT` is sent to the proxy for all
@@ -535,12 +618,15 @@ struct Easy(Movable):
         Args:
             tunnel: Whether to tunnel through the proxy.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.HTTP_PROXY_TUNNEL, _c_long_bool(tunnel))
+        return self.set_option(Option.HTTP_PROXY_TUNNEL, _c_long_bool(tunnel))
 
-    def interface(self, var interface: String) raises CurlError:
+    def interface[origin: MutOrigin, //](ref[origin] self, var interface: String) raises CurlError -> ref[origin] Self:
         """Tell curl which interface to bind to for an outgoing network interface.
 
         The interface name, IP address, or host name can be specified here.
@@ -551,12 +637,15 @@ struct Easy(Movable):
         Args:
             interface: The interface name, IP address, or host name to bind to.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.INTERFACE, interface.as_c_string_span())
+        return self.set_option(Option.INTERFACE, interface.as_c_string_span())
 
-    def set_local_port(self, port: Int) raises CurlError:
+    def set_local_port[origin: MutOrigin, //](ref[origin] self, port: Int) raises CurlError -> ref[origin] Self:
         """Indicate which port should be bound to locally for this connection.
 
         By default this option is 0 (any port) and corresponds to
@@ -565,12 +654,15 @@ struct Easy(Movable):
         Args:
             port: The port number.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.LOCAL_PORT, c_long(port))
+        return self.set_option(Option.LOCAL_PORT, c_long(port))
 
-    def local_port_range(self, range: Int) raises CurlError:
+    def local_port_range[origin: MutOrigin, //](ref[origin] self, range: Int) raises CurlError -> ref[origin] Self:
         """Indicates the number of attempts libcurl will perform to find a working
         port number.
 
@@ -580,12 +672,15 @@ struct Easy(Movable):
         Args:
             range: The number of attempts.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.LOCAL_PORT_RANGE, c_long(range))
+        return self.set_option(Option.LOCAL_PORT_RANGE, c_long(range))
 
-    def dns_servers(self, var servers: String) raises CurlError:
+    def dns_servers[origin: MutOrigin, //](ref[origin] self, var servers: String) raises CurlError -> ref[origin] Self:
         """Sets the DNS servers that will be used.
 
         Provide a comma separated list, for example: `8.8.8.8,8.8.4.4`.
@@ -597,12 +692,15 @@ struct Easy(Movable):
         Args:
             servers: A comma-separated list of DNS servers.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.DNS_SERVERS, servers.as_c_string_span())
+        return self.set_option(Option.DNS_SERVERS, servers.as_c_string_span())
 
-    def dns_cache_timeout(self, seconds: Int) raises CurlError:
+    def dns_cache_timeout[origin: MutOrigin, //](ref[origin] self, seconds: Int) raises CurlError -> ref[origin] Self:
         """Sets the timeout of how long name resolves will be kept in memory.
 
         This is distinct from DNS TTL options and is entirely speculative.
@@ -613,12 +711,15 @@ struct Easy(Movable):
         Args:
             seconds: The time in seconds.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.DNS_CACHE_TIMEOUT, c_long(seconds))
+        return self.set_option(Option.DNS_CACHE_TIMEOUT, c_long(seconds))
 
-    def doh_url(self, var url: String) raises CurlError:
+    def doh_url[origin: MutOrigin, //](ref[origin] self, var url: String) raises CurlError -> ref[origin] Self:
         """Provide the DNS-over-HTTPS URL.
 
         The parameter must be URL-encoded in the following format:
@@ -626,33 +727,38 @@ struct Easy(Movable):
 
         libcurl does not validate the syntax or use this variable until the
         transfer is issued. Even if you set a crazy value here, this method will
-        still return [`Ok`].
+        still return `Ok`.
 
         curl sends `POST` requests to the given DNS-over-HTTPS URL.
 
         To find the DoH server itself, which might be specified using a name,
         libcurl will use the default name lookup function. You can bootstrap
         that by providing the address for the DoH server with
-        [`Easy2::resolve`].
+        `Easy.resolve`.
 
-        Disable DoH use again by setting this option to [`None`].
+        Disable DoH use again by setting this option to `None`.
 
         By default this option is not set and corresponds to `CURLOPT_DOH_URL`.
 
         Args:
             url: The URL string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.DOH_URL, url.as_c_string_span())
+        return self.set_option(Option.DOH_URL, url.as_c_string_span())
 
-    def doh_ssl_verify_peer(self, *, verify: Bool = True) raises CurlError:
+    def doh_ssl_verify_peer[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, verify: Bool = True) raises CurlError -> ref[origin] Self:
         """This option tells curl to verify the authenticity of the DoH
         (DNS-over-HTTPS) server's certificate. A value of `true` means curl
         verifies; `false` means it does not.
 
-        This option is the DoH equivalent of [`Easy2::ssl_verify_peer`] and only
+        This option is the DoH equivalent of `Easy.ssl_verify_peer` and only
         affects requests to the DoH server.
 
         When negotiating a TLS or SSL connection, the server sends a certificate
@@ -662,7 +768,7 @@ struct Easy(Movable):
         signatures, rooted in certification authority (CA) certificates you
         supply. curl uses a default bundle of CA certificates (the path for that
         is determined at build time) and you can specify alternate certificates
-        with the [`Easy2::cainfo`] option or the [`Easy2::capath`] option.
+        with the `Easy.ca_info` option or the `Easy.ca_path` option.
 
         When `doh_ssl_verify_peer` is enabled, and the verification fails to
         prove that the certificate is authentic, the connection fails. When the
@@ -670,7 +776,7 @@ struct Easy(Movable):
 
         Authenticating the certificate is not enough to be sure about the
         server. You typically also want to ensure that the server is the server
-        you mean to be talking to. Use [`Easy2::doh_ssl_verify_host`] for that.
+        you mean to be talking to. Use `Easy.doh_ssl_verify_host` for that.
         The check that the host name in the certificate is valid for the host
         name you are connecting to is done independently of the
         `doh_ssl_verify_peer` option.
@@ -687,16 +793,21 @@ struct Easy(Movable):
         Args:
             verify: Whether to enable verification.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.DOH_SSL_VERIFY_PEER, _c_long_bool(verify))
+        return self.set_option(Option.DOH_SSL_VERIFY_PEER, _c_long_bool(verify))
 
-    def doh_ssl_verify_host(self, *, verify: Bool = True) raises CurlError:
+    def doh_ssl_verify_host[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, verify: Bool = True) raises CurlError -> ref[origin] Self:
         """Tells curl to verify the DoH (DNS-over-HTTPS) server's certificate name
         fields against the host name.
 
-        This option is the DoH equivalent of [`Easy2::ssl_verify_host`] and only
+        This option is the DoH equivalent of `Easy.ssl_verify_host` and only
         affects requests to the DoH server.
 
         When `doh_ssl_verify_host` is `true`, the SSL certificate provided by
@@ -711,9 +822,9 @@ struct Easy(Movable):
         regardless of the names used in the certificate. Use that ability with
         caution!
 
-        See also [`Easy2::doh_ssl_verify_peer`] to verify the digital signature
+        See also `Easy.doh_ssl_verify_peer` to verify the digital signature
         of the DoH server certificate. If libcurl is built against NSS and
-        [`Easy2::doh_ssl_verify_peer`] is `false`, `doh_ssl_verify_host` is also
+        `Easy.doh_ssl_verify_peer` is `false`, `doh_ssl_verify_host` is also
         set to `false` and cannot be overridden.
 
         By default this option is set to `true` and corresponds to
@@ -722,26 +833,34 @@ struct Easy(Movable):
         Args:
             verify: Whether to enable verification.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.DOH_SSL_VERIFY_HOST, _c_long_bool(verify))
+        return self.set_option(Option.DOH_SSL_VERIFY_HOST, _c_long_bool(verify))
 
-    def proxy_cainfo(self, var cainfo: String) raises CurlError:
+    def proxy_ca_info[
+        origin: MutOrigin, //
+    ](ref[origin] self, var ca_info: String) raises CurlError -> ref[origin] Self:
         """Set CA certificate to verify peer against for proxy.
 
         By default this value is not set and corresponds to
         `CURLOPT_PROXY_CAINFO`.
 
         Args:
-            cainfo: The path to the CA certificate bundle.
+            ca_info: The path to the CA certificate bundle.
+
+        Returns:
+            A reference to this handle, for chaining.
 
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_CAINFO, cainfo.as_c_string_span())
+        return self.set_option(Option.PROXY_CAINFO, ca_info.as_c_string_span())
 
-    def proxy_capath(self, var path: String) raises CurlError:
+    def proxy_ca_path[origin: MutOrigin, //](ref[origin] self, var path: String) raises CurlError -> ref[origin] Self:
         """Specify a directory holding CA certificates for proxy.
 
         The specified directory should hold multiple CA certificates to verify
@@ -755,12 +874,17 @@ struct Easy(Movable):
         Args:
             path: The directory path string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_CAPATH, path.as_c_string_span())
+        return self.set_option(Option.PROXY_CAPATH, path.as_c_string_span())
 
-    def proxy_sslcert(self, var sslcert: String) raises CurlError:
+    def proxy_ssl_cert[
+        origin: MutOrigin, //
+    ](ref[origin] self, var sslcert: String) raises CurlError -> ref[origin] Self:
         """Set client certificate for proxy.
 
         By default this value is not set and corresponds to
@@ -769,12 +893,17 @@ struct Easy(Movable):
         Args:
             sslcert: The client certificate string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_SSL_CERT, sslcert.as_c_string_span())
+        return self.set_option(Option.PROXY_SSL_CERT, sslcert.as_c_string_span())
 
-    def proxy_sslcert_type(self, var kind: String) raises CurlError:
+    def proxy_ssl_cert_type[
+        origin: MutOrigin, //
+    ](ref[origin] self, var kind: String) raises CurlError -> ref[origin] Self:
         """Set the type of client certificate for proxy.
 
         By default this value is not set and corresponds to
@@ -783,12 +912,15 @@ struct Easy(Movable):
         Args:
             kind: The certificate or key format type string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_SSL_CERT_TYPE, kind.as_c_string_span())
+        return self.set_option(Option.PROXY_SSL_CERT_TYPE, kind.as_c_string_span())
 
-    def proxy_sslkey(self, var sslkey: String) raises CurlError:
+    def proxy_sslkey[origin: MutOrigin, //](ref[origin] self, var sslkey: String) raises CurlError -> ref[origin] Self:
         """Set private key for HTTPS proxy.
 
         By default this value is not set and corresponds to
@@ -797,12 +929,17 @@ struct Easy(Movable):
         Args:
             sslkey: The private key file path string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_SSL_KEY, sslkey.as_c_string_span())
+        return self.set_option(Option.PROXY_SSL_KEY, sslkey.as_c_string_span())
 
-    def proxy_sslkey_type(self, var kind: String) raises CurlError:
+    def proxy_ssl_key_type[
+        origin: MutOrigin, //
+    ](ref[origin] self, var kind: String) raises CurlError -> ref[origin] Self:
         """Set type of the private key file for HTTPS proxy.
 
         The string should be the format of your private key. Supported formats
@@ -820,12 +957,17 @@ struct Easy(Movable):
         Args:
             kind: The certificate or key format type string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_SSL_KEY_TYPE, kind.as_c_string_span())
+        return self.set_option(Option.PROXY_SSL_KEY_TYPE, kind.as_c_string_span())
 
-    def proxy_key_password(self, var password: String) raises CurlError:
+    def proxy_key_password[
+        origin: MutOrigin, //
+    ](ref[origin] self, var password: String) raises CurlError -> ref[origin] Self:
         """Set passphrase to private key for HTTPS proxy.
 
         This will be used as the password required to use the `ssl_key`.
@@ -838,12 +980,15 @@ struct Easy(Movable):
         Args:
             password: The passphrase string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_KEYPASSWD, password.as_c_string_span())
+        return self.set_option(Option.PROXY_KEYPASSWD, password.as_c_string_span())
 
-    def proxy_type(self, kind: ProxyType) raises CurlError:
+    def proxy_type[origin: MutOrigin, //](ref[origin] self, kind: ProxyType) raises CurlError -> ref[origin] Self:
         """Indicates the type of proxy being used.
 
         By default this option is `ProxyType.http` and corresponds to
@@ -852,12 +997,17 @@ struct Easy(Movable):
         Args:
             kind: The proxy type value.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_TYPE, kind.code())
+        return self.set_option(Option.PROXY_TYPE, kind.code())
 
-    def doh_ssl_verify_status(self, *, verify: Bool = True) raises CurlError:
+    def doh_ssl_verify_status[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, verify: Bool = True) raises CurlError -> ref[origin] Self:
         """Pass a long as parameter set to 1 to enable or 0 to disable.
 
         This option determines whether libcurl verifies the status of the DoH
@@ -876,12 +1026,15 @@ struct Easy(Movable):
         Args:
             verify: Whether to enable verification.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.DOH_SSL_VERIFY_STATUS, _c_long_bool(verify))
+        return self.set_option(Option.DOH_SSL_VERIFY_STATUS, _c_long_bool(verify))
 
-    def buffer_size(self, size: Int) raises CurlError:
+    def buffer_size[origin: MutOrigin, //](ref[origin] self, size: Int) raises CurlError -> ref[origin] Self:
         """Specify the preferred receive buffer size, in bytes.
 
         This is treated as a request, not an order, and the main point of this
@@ -894,12 +1047,15 @@ struct Easy(Movable):
         Args:
             size: The size in bytes.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.BUFFER_SIZE, c_long(size))
+        return self.set_option(Option.BUFFER_SIZE, c_long(size))
 
-    def upload_buffer_size(self, size: Int) raises CurlError:
+    def upload_buffer_size[origin: MutOrigin, //](ref[origin] self, size: Int) raises CurlError -> ref[origin] Self:
         """Specify the preferred send buffer size, in bytes.
 
         This is treated as a request, not an order, and the main point of this
@@ -911,12 +1067,17 @@ struct Easy(Movable):
         Args:
             size: The size in bytes.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.UPLOAD_BUFFER_SIZE, c_long(size))
+        return self.set_option(Option.UPLOAD_BUFFER_SIZE, c_long(size))
 
-    def tcp_nodelay(self, *, enable: Bool = True) raises CurlError:
+    def tcp_nodelay[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Configures whether the TCP_NODELAY option is set, or Nagle's algorithm
         is disabled.
 
@@ -930,16 +1091,21 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.TCP_NODELAY, _c_long_bool(enable))
+        return self.set_option(Option.TCP_NODELAY, _c_long_bool(enable))
 
-    def tcp_keepalive(self, *, enable: Bool = True) raises CurlError:
+    def tcp_keep_alive[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Configures whether TCP keepalive probes will be sent.
 
-        The delay and frequency of these probes is controlled by `tcp_keepidle`
-        and `tcp_keepintvl`.
+        The delay and frequency of these probes is controlled by `tcp_keep_idle`
+        and `tcp_keep_intvl`.
 
         By default this option is `false` and corresponds to
         `CURLOPT_TCP_KEEPALIVE`.
@@ -947,12 +1113,15 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.TCP_KEEPALIVE, _c_long_bool(enable))
+        return self.set_option(Option.TCP_KEEPALIVE, _c_long_bool(enable))
 
-    def tcp_keepidle(self, seconds: Int) raises CurlError:
+    def tcp_keep_idle[origin: MutOrigin, //](ref[origin] self, seconds: Int) raises CurlError -> ref[origin] Self:
         """Configures the TCP keepalive idle time wait.
 
         This is the delay, after which the connection is idle, keepalive probes
@@ -963,12 +1132,15 @@ struct Easy(Movable):
         Args:
             seconds: The time in seconds.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.TCP_KEEPIDLE, c_long(seconds))
+        return self.set_option(Option.TCP_KEEPIDLE, c_long(seconds))
 
-    def tcp_keepintvl(self, seconds: Int) raises CurlError:
+    def tcp_keep_intvl[origin: MutOrigin, //](ref[origin] self, seconds: Int) raises CurlError -> ref[origin] Self:
         """Configures the delay between keepalive probes.
 
         By default this corresponds to `CURLOPT_TCP_KEEPINTVL`.
@@ -976,12 +1148,15 @@ struct Easy(Movable):
         Args:
             seconds: The time in seconds.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.TCP_KEEPINTVL, c_long(seconds))
+        return self.set_option(Option.TCP_KEEPINTVL, c_long(seconds))
 
-    def address_scope(self, scope: Int) raises CurlError:
+    def address_scope[origin: MutOrigin, //](ref[origin] self, scope: Int) raises CurlError -> ref[origin] Self:
         """Configures the scope for local IPv6 addresses.
 
         Sets the scope_id value to use when connecting to IPv6 or link-local
@@ -992,15 +1167,18 @@ struct Easy(Movable):
         Args:
             scope: The scope_id value for IPv6 addresses.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.ADDRESS_SCOPE, c_long(scope))
+        return self.set_option(Option.ADDRESS_SCOPE, c_long(scope))
 
     # =========================================================================
     # Names and passwords
 
-    def username(self, var user: String) raises CurlError:
+    def username[origin: MutOrigin, //](ref[origin] self, var user: String) raises CurlError -> ref[origin] Self:
         """Configures the username to pass as authentication for this connection.
 
         By default this value is not set and corresponds to `CURLOPT_USERNAME`.
@@ -1008,12 +1186,15 @@ struct Easy(Movable):
         Args:
             user: The username string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.USERNAME, user.as_c_string_span())
+        return self.set_option(Option.USERNAME, user.as_c_string_span())
 
-    def password(self, var password: String) raises CurlError:
+    def password[origin: MutOrigin, //](ref[origin] self, var password: String) raises CurlError -> ref[origin] Self:
         """Configures the password to pass as authentication for this connection.
 
         By default this value is not set and corresponds to `CURLOPT_PASSWORD`.
@@ -1021,12 +1202,15 @@ struct Easy(Movable):
         Args:
             password: The password string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PASSWORD, password.as_c_string_span())
+        return self.set_option(Option.PASSWORD, password.as_c_string_span())
 
-    def http_auth(self, auth: Int) raises CurlError:
+    def http_auth[origin: MutOrigin, //](ref[origin] self, auth: Int) raises CurlError -> ref[origin] Self:
         """Set HTTP server authentication methods to try.
 
         If more than one method is set, libcurl will first query the site to see
@@ -1042,12 +1226,15 @@ struct Easy(Movable):
         Args:
             auth: The authentication method bitmask.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.HTTP_AUTH, c_long(auth))
+        return self.set_option(Option.HTTP_AUTH, c_long(auth))
 
-    def aws_sigv4(self, var param: String) raises CurlError:
+    def aws_sigv4[origin: MutOrigin, //](ref[origin] self, var param: String) raises CurlError -> ref[origin] Self:
         """Provides AWS V4 signature authentication on HTTP(S) header.
 
         `param` is used to create outgoing authentication headers.
@@ -1074,12 +1261,15 @@ struct Easy(Movable):
         Args:
             param: The AWS V4 signature parameter string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.AWS_SIGV4, param.as_c_string_span())
+        return self.set_option(Option.AWS_SIGV4, param.as_c_string_span())
 
-    def proxy_username(self, var user: String) raises CurlError:
+    def proxy_username[origin: MutOrigin, //](ref[origin] self, var user: String) raises CurlError -> ref[origin] Self:
         """Configures the proxy username to pass as authentication for this
         connection.
 
@@ -1089,12 +1279,17 @@ struct Easy(Movable):
         Args:
             user: The username string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_USERNAME, user.as_c_string_span())
+        return self.set_option(Option.PROXY_USERNAME, user.as_c_string_span())
 
-    def proxy_password(self, var password: String) raises CurlError:
+    def proxy_password[
+        origin: MutOrigin, //
+    ](ref[origin] self, var password: String) raises CurlError -> ref[origin] Self:
         """Configures the proxy password to pass as authentication for this
         connection.
 
@@ -1104,12 +1299,15 @@ struct Easy(Movable):
         Args:
             password: The password string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_PASSWORD, password.as_c_string_span())
+        return self.set_option(Option.PROXY_PASSWORD, password.as_c_string_span())
 
-    def proxy_auth(self, auth: Int) raises CurlError:
+    def proxy_auth[origin: MutOrigin, //](ref[origin] self, auth: Int) raises CurlError -> ref[origin] Self:
         """Set HTTP proxy authentication methods to try.
 
         If more than one method is set, libcurl will first query the site to see
@@ -1123,12 +1321,15 @@ struct Easy(Movable):
         Args:
             auth: The authentication method bitmask.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_AUTH, c_long(auth))
+        return self.set_option(Option.PROXY_AUTH, c_long(auth))
 
-    def netrc(self, netrc: Netrc) raises CurlError:
+    def netrc[origin: MutOrigin, //](ref[origin] self, netrc: Netrc) raises CurlError -> ref[origin] Self:
         """Enable .netrc parsing.
 
         By default the .netrc file is ignored (`Netrc.ignored`). Corresponds to `CURLOPT_NETRC`.
@@ -1136,15 +1337,20 @@ struct Easy(Movable):
         Args:
             netrc: The netrc option value.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.NETRC, netrc.code())
+        return self.set_option(Option.NETRC, netrc.code())
 
     # =========================================================================
     # HTTP Options
 
-    def autoreferer(self, *, enable: Bool = True) raises CurlError:
+    def autoreferer[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Indicates whether the referer header is automatically updated.
 
         By default this option is `false` and corresponds to
@@ -1153,12 +1359,17 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.AUTO_REFERER, _c_long_bool(enable))
+        return self.set_option(Option.AUTO_REFERER, _c_long_bool(enable))
 
-    def accept_encoding(self, var encoding: String) raises CurlError:
+    def accept_encoding[
+        origin: MutOrigin, //
+    ](ref[origin] self, var encoding: String) raises CurlError -> ref[origin] Self:
         """Enables automatic decompression of HTTP downloads.
 
         Sets the contents of the Accept-Encoding header sent in an HTTP request.
@@ -1173,12 +1384,17 @@ struct Easy(Movable):
         Args:
             encoding: The Accept-Encoding header value.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.ACCEPT_ENCODING, encoding.as_c_string_span())
+        return self.set_option(Option.ACCEPT_ENCODING, encoding.as_c_string_span())
 
-    def transfer_encoding(self, *, enable: Bool = True) raises CurlError:
+    def transfer_encoding[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Request the HTTP Transfer Encoding.
 
         By default this option is `false` and corresponds to
@@ -1187,12 +1403,17 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.TRANSFER_ENCODING, _c_long_bool(enable))
+        return self.set_option(Option.TRANSFER_ENCODING, _c_long_bool(enable))
 
-    def follow_location(self, *, enable: Bool = True) raises CurlError:
+    def follow_location[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Follow HTTP 3xx redirects.
 
         Indicates whether any `Location` headers in the response should get
@@ -1204,12 +1425,17 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.FOLLOW_LOCATION, _c_long_bool(enable))
+        return self.set_option(Option.FOLLOW_LOCATION, _c_long_bool(enable))
 
-    def unrestricted_auth(self, *, enable: Bool = True) raises CurlError:
+    def unrestricted_auth[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Send credentials to hosts other than the first as well.
 
         Sends username/password credentials even when the host changes as part
@@ -1221,12 +1447,15 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.UNRESTRICTED_AUTH, _c_long_bool(enable))
+        return self.set_option(Option.UNRESTRICTED_AUTH, _c_long_bool(enable))
 
-    def max_redirections(self, max: Int) raises CurlError:
+    def max_redirections[origin: MutOrigin, //](ref[origin] self, max: Int) raises CurlError -> ref[origin] Self:
         """Set the maximum number of redirects allowed.
 
         A value of 0 will refuse any redirect.
@@ -1237,12 +1466,15 @@ struct Easy(Movable):
         Args:
             max: The maximum number.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.MAXREDIRS, c_long(max))
+        return self.set_option(Option.MAXREDIRS, c_long(max))
 
-    def post_redirections(self, redirects: Int) raises CurlError:
+    def post_redirections[origin: MutOrigin, //](ref[origin] self, redirects: Int) raises CurlError -> ref[origin] Self:
         """Set the policy for handling redirects to POST requests.
 
         By default a POST is changed to a GET when following a redirect. Setting any
@@ -1252,19 +1484,22 @@ struct Easy(Movable):
         Args:
             redirects: The redirect policy bitmask.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.POST_REDIR, c_long(redirects))
+        return self.set_option(Option.POST_REDIR, c_long(redirects))
 
-    # def put(self, *, enable: Bool = True) -> Result:
+    # def put(mut self, *, enable: Bool = True) -> Result:
     #     """Make an HTTP PUT request.
 
     #     By default this option is `false` and corresponds to `CURLOPT_PUT`.
     #     """
     #     return self.inner.set_option(Option.PUT, Int(enable=enable))
 
-    def post(self, *, enable: Bool = True) raises CurlError:
+    def post[origin: MutOrigin, //](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Make an HTTP POST request.
 
         This will also make the library use the
@@ -1278,12 +1513,17 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.POST, _c_long_bool(enable))
+        return self.set_option(Option.POST, _c_long_bool(enable))
 
-    def unsafe_post_fields(self, data: ImmSpan[UInt8, _]) raises CurlError:
+    def unsafe_post_fields[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: ImmSpan[UInt8, _]) raises CurlError -> ref[origin] Self:
         """Configures the data that will be uploaded as part of a POST, without copying it.
 
         Safety:
@@ -1311,14 +1551,18 @@ struct Easy(Movable):
         Args:
             data: The data buffer to send.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         # Without a size libcurl would `strlen` the data, reading past a buffer with no NUL byte.
-        self.post_field_size_large(len(data))
-        self.set_option(Option.POST_FIELDS, data)
+        return self.post_field_size_large(len(data)).set_option(Option.POST_FIELDS, data)
 
-    def post_fields_copy(self, data: ImmSpan[UInt8, _]) raises CurlError:
+    def post_fields_copy[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: ImmSpan[UInt8, _]) raises CurlError -> ref[origin] Self:
         """Configures the data that will be uploaded as part of a POST.
 
         Note that the data is copied into this handle and if that's not desired
@@ -1330,14 +1574,16 @@ struct Easy(Movable):
         Args:
             data: The data buffer to send.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         # libcurl copies `CURLOPT_POSTFIELDSIZE` bytes, and only `strlen` bytes if it is unset.
-        self.post_field_size_large(len(data))
-        self.set_option(Option.COPY_POST_FIELDS, data)
+        return self.post_field_size_large(len(data)).set_option(Option.COPY_POST_FIELDS, data)
 
-    def post_field_size(self, size: Int) raises CurlError:
+    def post_field_size[origin: MutOrigin, //](ref[origin] self, size: Int) raises CurlError -> ref[origin] Self:
         """Configures the size of data that's going to be uploaded as part of a
         POST operation.
 
@@ -1351,12 +1597,15 @@ struct Easy(Movable):
         Args:
             size: The size in bytes.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.POST_FIELD_SIZE, c_long(size))
+        return self.set_option(Option.POST_FIELD_SIZE, c_long(size))
 
-    def post_field_size_large(self, size: Int) raises CurlError:
+    def post_field_size_large[origin: MutOrigin, //](ref[origin] self, size: Int) raises CurlError -> ref[origin] Self:
         """Configures the size of data that's going to be uploaded as part of a
         POST operation.
 
@@ -1370,13 +1619,16 @@ struct Easy(Movable):
         Args:
             size: The size in bytes.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.POST_FIELD_SIZE_LARGE, c_long(size))
+        return self.set_option(Option.POST_FIELD_SIZE_LARGE, c_long(size))
 
     # TODO: httppost - needs Form type implementation
-    # def httppost(self, form: Form) -> Result:
+    # def httppost(mut self, form: Form) -> Result:
     #     """Tells libcurl you want a multipart/formdata HTTP POST to be made and you
     #     instruct what data to pass on to the server in the `form` argument.
     #
@@ -1386,7 +1638,7 @@ struct Easy(Movable):
     #     # TODO: Implement this when Form type is available
     #     pass
 
-    def referer(self, var referer: String) raises CurlError:
+    def referer[origin: MutOrigin, //](ref[origin] self, var referer: String) raises CurlError -> ref[origin] Self:
         """Sets the HTTP referer header.
 
         By default this option is not set and corresponds to `CURLOPT_REFERER`.
@@ -1394,26 +1646,36 @@ struct Easy(Movable):
         Args:
             referer: The HTTP referer string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.REFERER, referer.as_c_string_span())
+        return self.set_option(Option.REFERER, referer.as_c_string_span())
 
-    def useragent(self, var useragent: String) raises CurlError:
+    def user_agent[
+        origin: MutOrigin, //
+    ](ref[origin] self, var user_agent: String) raises CurlError -> ref[origin] Self:
         """Sets the HTTP user-agent header.
 
         By default this option is not set and corresponds to
         `CURLOPT_USERAGENT`.
 
         Args:
-            useragent: The HTTP user-agent string.
+            user_agent: The HTTP user-agent string.
+
+        Returns:
+            A reference to this handle, for chaining.
 
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.USERAGENT, useragent.as_c_string_span())
+        return self.set_option(Option.USERAGENT, user_agent.as_c_string_span())
 
-    def http_headers(mut self, var headers: CurlList) raises CurlError:
+    def http_headers[
+        origin: MutOrigin, //
+    ](ref[origin] self, var headers: CurlList) raises CurlError -> ref[origin] Self:
         """Add some headers to this HTTP request.
 
         If you add a header that is otherwise used internally, the value here
@@ -1433,6 +1695,9 @@ struct Easy(Movable):
             headers: The list of HTTP headers to set. The handle takes ownership and frees it
                 when the handle is closed, reset, or given another list.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
@@ -1443,8 +1708,9 @@ struct Easy(Movable):
         # libcurl now points at `headers`, so the previous list can be freed.
         self._http_headers^.free()
         self._http_headers = headers^
+        return self
 
-    def cookie(self, var cookie: String) raises CurlError:
+    def cookie[origin: MutOrigin, //](ref[origin] self, var cookie: String) raises CurlError -> ref[origin] Self:
         """Set the contents of the HTTP Cookie header.
 
         Pass a string of the form `name=contents` for one cookie value or
@@ -1459,12 +1725,15 @@ struct Easy(Movable):
         Args:
             cookie: The cookie string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.COOKIE, cookie.as_c_string_span())
+        return self.set_option(Option.COOKIE, cookie.as_c_string_span())
 
-    def cookie_file(self, path: Optional[Path]) raises CurlError:
+    def cookie_file[origin: MutOrigin, //](ref[origin] self, path: Optional[Path]) raises CurlError -> ref[origin] Self:
         """Set the file name to read cookies from.
 
         The cookie data can be in either the old Netscape / Mozilla cookie data
@@ -1485,13 +1754,16 @@ struct Easy(Movable):
         Args:
             path: The file path, or `None`.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         var file = String(path.value()) if path else ""
-        self.set_option(Option.COOKIE_FILE, file.as_c_string_span())
+        return self.set_option(Option.COOKIE_FILE, file.as_c_string_span())
 
-    def cookie_jar(self, path: Optional[Path]) raises CurlError:
+    def cookie_jar[origin: MutOrigin, //](ref[origin] self, path: Optional[Path]) raises CurlError -> ref[origin] Self:
         """Set the file name to store cookies to.
 
         This will make libcurl write all internally known cookies to the file
@@ -1510,13 +1782,18 @@ struct Easy(Movable):
         Args:
             path: The file path, or `None`.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         var file = String(path.value()) if path else "-"
-        self.set_option(Option.COOKIEJAR, file.as_c_string_span())
+        return self.set_option(Option.COOKIEJAR, file.as_c_string_span())
 
-    def cookie_session(self, *, session: Bool = True) raises CurlError:
+    def cookie_session[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, session: Bool = True) raises CurlError -> ref[origin] Self:
         """Start a new cookie session.
 
         Marks this as a new cookie "session". It will force libcurl to ignore
@@ -1532,12 +1809,15 @@ struct Easy(Movable):
         Args:
             session: Whether to start a new cookie session.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.COOKIE_SESSION, _c_long_bool(session))
+        return self.set_option(Option.COOKIE_SESSION, _c_long_bool(session))
 
-    def cookie_list(self, var cookie: String) raises CurlError:
+    def cookie_list[origin: MutOrigin, //](ref[origin] self, var cookie: String) raises CurlError -> ref[origin] Self:
         """Add to or manipulate cookies held in memory.
 
         Such a cookie can be either a single line in Netscape / Mozilla format
@@ -1567,12 +1847,15 @@ struct Easy(Movable):
         Args:
             cookie: The cookie string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.COOKIE_LIST, cookie.as_c_string_span())
+        return self.set_option(Option.COOKIE_LIST, cookie.as_c_string_span())
 
-    def cookies(self) raises CurlError -> CurlList:
+    def cookies(mut self) raises CurlError -> CurlList:
         """Get all known cookies.
 
         Returns a linked-list of all cookies cURL knows (expired ones, too).
@@ -1587,7 +1870,7 @@ struct Easy(Movable):
         """
         return self.get_info_curl_slist(Info.COOKIE_LIST)
 
-    def get(self, *, enable: Bool = True) raises CurlError:
+    def get[origin: MutOrigin, //](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Ask for a HTTP GET request.
 
         By default this option is `false` and corresponds to `CURLOPT_HTTPGET`.
@@ -1595,18 +1878,23 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.HTTPGET, _c_long_bool(enable))
+        return self.set_option(Option.HTTPGET, _c_long_bool(enable))
 
     # # Ask for a HTTP GET request.
     # #
     # # By default this option is `false` and corresponds to `CURLOPT_HTTPGET`.
-    # def http_version(self, vers: String) -> Result:
+    # def http_version(mut self, vers: String) -> Result:
     #     pass
 
-    def ignore_content_length(self, *, ignore: Bool = True) raises CurlError:
+    def ignore_content_length[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, ignore: Bool = True) raises CurlError -> ref[origin] Self:
         """Ignore the content-length header.
 
         By default this option is `false` and corresponds to
@@ -1615,12 +1903,17 @@ struct Easy(Movable):
         Args:
             ignore: Whether to ignore the content length.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.IGNORE_CONTENT_LENGTH, _c_long_bool(ignore))
+        return self.set_option(Option.IGNORE_CONTENT_LENGTH, _c_long_bool(ignore))
 
-    def http_content_decoding(self, *, enable: Bool = True) raises CurlError:
+    def http_content_decoding[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Enable or disable HTTP content decoding.
 
         By default this option is `true` and corresponds to
@@ -1629,12 +1922,17 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.HTTP_CONTENT_DECODING, _c_long_bool(enable))
+        return self.set_option(Option.HTTP_CONTENT_DECODING, _c_long_bool(enable))
 
-    def http_transfer_decoding(self, *, enable: Bool = True) raises CurlError:
+    def http_transfer_decoding[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Enable or disable HTTP transfer decoding.
 
         By default this option is `true` and corresponds to
@@ -1643,15 +1941,18 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.HTTP_TRANSFER_DECODING, _c_long_bool(enable))
+        return self.set_option(Option.HTTP_TRANSFER_DECODING, _c_long_bool(enable))
 
     # =========================================================================
     # Protocol Options
 
-    def range(self, var range: String) raises CurlError:
+    def range[origin: MutOrigin, //](ref[origin] self, var range: String) raises CurlError -> ref[origin] Self:
         """Indicates the range that this request should retrieve.
 
         The string provided should be of the form `N-M` where either `N` or `M`
@@ -1663,12 +1964,15 @@ struct Easy(Movable):
         Args:
             range: The byte range string in the format `N-M`.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.RANGE, range.as_c_string_span())
+        return self.set_option(Option.RANGE, range.as_c_string_span())
 
-    def resume_from(self, from_byte: Int) raises CurlError:
+    def resume_from[origin: MutOrigin, //](ref[origin] self, from_byte: Int) raises CurlError -> ref[origin] Self:
         """Set a point to resume transfer from.
 
         Specify the offset in bytes you want the transfer to start from.
@@ -1679,12 +1983,17 @@ struct Easy(Movable):
         Args:
             from_byte: The byte offset to resume from.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.RESUME_FROM_LARGE, c_long(from_byte))
+        return self.set_option(Option.RESUME_FROM_LARGE, c_long(from_byte))
 
-    def custom_request(self, var request: String) raises CurlError:
+    def custom_request[
+        origin: MutOrigin, //
+    ](ref[origin] self, var request: String) raises CurlError -> ref[origin] Self:
         """Set a custom request string.
 
         Specifies that a custom request will be made (e.g. a custom HTTP
@@ -1697,12 +2006,17 @@ struct Easy(Movable):
         Args:
             request: The custom request method string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.CUSTOM_REQUEST, request.as_c_string_span())
+        return self.set_option(Option.CUSTOM_REQUEST, request.as_c_string_span())
 
-    def fetch_filetime(self, *, fetch: Bool = True) raises CurlError:
+    def fetch_file_time[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, fetch: Bool = True) raises CurlError -> ref[origin] Self:
         """Get the modification time of the remote resource.
 
         If true, libcurl will attempt to get the modification time of the
@@ -1716,12 +2030,15 @@ struct Easy(Movable):
         Args:
             fetch: Whether to fetch the remote file time.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.FILE_TIME, _c_long_bool(fetch))
+        return self.set_option(Option.FILE_TIME, _c_long_bool(fetch))
 
-    def nobody(self, *, enable: Bool = True) raises CurlError:
+    def nobody[origin: MutOrigin, //](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Indicate whether to download the request without getting the body.
 
         This is useful, for example, for doing a HEAD request.
@@ -1731,12 +2048,15 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.NO_BODY, _c_long_bool(enable))
+        return self.set_option(Option.NO_BODY, _c_long_bool(enable))
 
-    def read_file_size(self, size: Int) raises CurlError:
+    def read_file_size[origin: MutOrigin, //](ref[origin] self, size: Int) raises CurlError -> ref[origin] Self:
         """Set the size of the input file to send off.
 
         By default this option is not set and corresponds to
@@ -1745,12 +2065,15 @@ struct Easy(Movable):
         Args:
             size: The size in bytes.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.IN_FILE_SIZE_LARGE, c_long(size))
+        return self.set_option(Option.IN_FILE_SIZE_LARGE, c_long(size))
 
-    def upload(self, *, enable: Bool = True) raises CurlError:
+    def upload[origin: MutOrigin, //](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Enable or disable data upload.
 
         This means that a PUT request will be made for HTTP and probably wants
@@ -1762,12 +2085,15 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.UPLOAD, _c_long_bool(enable))
+        return self.set_option(Option.UPLOAD, _c_long_bool(enable))
 
-    def max_filesize(self, size: Int) raises CurlError:
+    def max_file_size[origin: MutOrigin, //](ref[origin] self, size: Int) raises CurlError -> ref[origin] Self:
         """Configure the maximum file size to download.
 
         By default this option is not set and corresponds to
@@ -1776,12 +2102,17 @@ struct Easy(Movable):
         Args:
             size: The size in bytes.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.MAX_FILE_SIZE_LARGE, c_long(size))
+        return self.set_option(Option.MAX_FILE_SIZE_LARGE, c_long(size))
 
-    def time_condition(self, cond: TimeCondition) raises CurlError:
+    def time_condition[
+        origin: MutOrigin, //
+    ](ref[origin] self, cond: TimeCondition) raises CurlError -> ref[origin] Self:
         """Selects a condition for a time request.
 
         This value indicates how the `time_value` option is interpreted.
@@ -1792,12 +2123,15 @@ struct Easy(Movable):
         Args:
             cond: The time condition value.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.TIME_CONDITION, cond.code())
+        return self.set_option(Option.TIME_CONDITION, cond.code())
 
-    def time_value(self, val: Int) raises CurlError:
+    def time_value[origin: MutOrigin, //](ref[origin] self, val: Int) raises CurlError -> ref[origin] Self:
         """Sets the time value for a conditional request.
 
         The value here should be the number of seconds elapsed since January 1,
@@ -1809,15 +2143,18 @@ struct Easy(Movable):
         Args:
             val: The time value as seconds since January 1, 1970.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.TIME_VALUE, c_long(val))
+        return self.set_option(Option.TIME_VALUE, c_long(val))
 
     # =========================================================================
     # Connection Options
 
-    def timeout(self, timeout_ms: Int) raises CurlError:
+    def timeout[origin: MutOrigin, //](ref[origin] self, timeout_ms: Int) raises CurlError -> ref[origin] Self:
         """Set maximum time the request is allowed to take.
 
         Normally, name lookups can take a considerable time and limiting
@@ -1843,12 +2180,15 @@ struct Easy(Movable):
         Args:
             timeout_ms: The timeout in milliseconds.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.TIMEOUT_MS, c_long(timeout_ms))
+        return self.set_option(Option.TIMEOUT_MS, c_long(timeout_ms))
 
-    def low_speed_limit(self, limit: Int) raises CurlError:
+    def low_speed_limit[origin: MutOrigin, //](ref[origin] self, limit: Int) raises CurlError -> ref[origin] Self:
         """Set the low speed limit in bytes per second.
 
         This specifies the average transfer speed in bytes per second that the
@@ -1861,12 +2201,15 @@ struct Easy(Movable):
         Args:
             limit: The speed limit in bytes per second.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.LOW_SPEED_LIMIT, c_long(limit))
+        return self.set_option(Option.LOW_SPEED_LIMIT, c_long(limit))
 
-    def low_speed_time(self, seconds: Int) raises CurlError:
+    def low_speed_time[origin: MutOrigin, //](ref[origin] self, seconds: Int) raises CurlError -> ref[origin] Self:
         """Set the low speed time period.
 
         Specifies the window of time for which if the transfer rate is below
@@ -1878,12 +2221,15 @@ struct Easy(Movable):
         Args:
             seconds: The time in seconds.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.LOW_SPEED_TIME, c_long(seconds))
+        return self.set_option(Option.LOW_SPEED_TIME, c_long(seconds))
 
-    def max_send_speed(self, speed: Int) raises CurlError:
+    def max_send_speed[origin: MutOrigin, //](ref[origin] self, speed: Int) raises CurlError -> ref[origin] Self:
         """Rate limit data upload speed.
 
         If an upload exceeds this speed (counted in bytes per second) on
@@ -1896,12 +2242,15 @@ struct Easy(Movable):
         Args:
             speed: The speed limit in bytes per second.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.MAX_SEND_SPEED_LARGE, c_long(speed))
+        return self.set_option(Option.MAX_SEND_SPEED_LARGE, c_long(speed))
 
-    def max_recv_speed(self, speed: Int) raises CurlError:
+    def max_recv_speed[origin: MutOrigin, //](ref[origin] self, speed: Int) raises CurlError -> ref[origin] Self:
         """Rate limit data download speed.
 
         If a download exceeds this speed (counted in bytes per second) on
@@ -1914,12 +2263,15 @@ struct Easy(Movable):
         Args:
             speed: The speed limit in bytes per second.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.MAX_RECV_SPEED_LARGE, c_long(speed))
+        return self.set_option(Option.MAX_RECV_SPEED_LARGE, c_long(speed))
 
-    def max_connects(self, max: Int) raises CurlError:
+    def max_connects[origin: MutOrigin, //](ref[origin] self, max: Int) raises CurlError -> ref[origin] Self:
         """Set the maximum connection cache size.
 
         The set amount will be the maximum number of simultaneously open
@@ -1938,12 +2290,17 @@ struct Easy(Movable):
         Args:
             max: The maximum number.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.MAX_CONNECTS, c_long(max))
+        return self.set_option(Option.MAX_CONNECTS, c_long(max))
 
-    def maxage_conn(self, max_age_seconds: Int) raises CurlError:
+    def max_age_conn[
+        origin: MutOrigin, //
+    ](ref[origin] self, max_age_seconds: Int) raises CurlError -> ref[origin] Self:
         """Set the maximum idle time allowed for a connection.
 
         This configuration sets the maximum time that a connection inside of the connection cache
@@ -1955,12 +2312,17 @@ struct Easy(Movable):
         Args:
             max_age_seconds: The maximum age in seconds.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.MAX_AGE_CONN, c_long(max_age_seconds))
+        return self.set_option(Option.MAX_AGE_CONN, c_long(max_age_seconds))
 
-    def fresh_connect(self, *, enable: Bool = True) raises CurlError:
+    def fresh_connect[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Force a new connection to be used.
 
         Makes the next transfer use a new (fresh) connection by force instead of
@@ -1974,12 +2336,17 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.FRESH_CONNECT, _c_long_bool(enable))
+        return self.set_option(Option.FRESH_CONNECT, _c_long_bool(enable))
 
-    def forbid_reuse(self, *, enable: Bool = True) raises CurlError:
+    def forbid_reuse[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Make connection get closed at once after use.
 
         Makes libcurl explicitly close the connection when done with the
@@ -1994,12 +2361,15 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.FORBID_REUSE, _c_long_bool(enable))
+        return self.set_option(Option.FORBID_REUSE, _c_long_bool(enable))
 
-    def connect_timeout(self, timeout_ms: Int) raises CurlError:
+    def connect_timeout[origin: MutOrigin, //](ref[origin] self, timeout_ms: Int) raises CurlError -> ref[origin] Self:
         """Timeout for the connect phase.
 
         This is the maximum time that you allow the connection phase to the
@@ -2012,12 +2382,15 @@ struct Easy(Movable):
         Args:
             timeout_ms: The timeout in milliseconds.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.CONNECT_TIMEOUT_MS, c_long(timeout_ms))
+        return self.set_option(Option.CONNECT_TIMEOUT_MS, c_long(timeout_ms))
 
-    def ip_resolve(self, resolve: IpResolve) raises CurlError:
+    def ip_resolve[origin: MutOrigin, //](ref[origin] self, resolve: IpResolve) raises CurlError -> ref[origin] Self:
         """Specify which IP protocol version to use.
 
         Allows an application to select what kind of IP addresses to use when
@@ -2029,12 +2402,15 @@ struct Easy(Movable):
         Args:
             resolve: The IP resolve preference value.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.IP_RESOLVE, resolve.code())
+        return self.set_option(Option.IP_RESOLVE, resolve.code())
 
-    def resolve(mut self, var list: CurlList) raises CurlError:
+    def resolve[origin: MutOrigin, //](ref[origin] self, var list: CurlList) raises CurlError -> ref[origin] Self:
         """Specify custom host name to IP address resolves.
 
         Allows specifying hostname to IP mappings to use before trying the
@@ -2047,6 +2423,9 @@ struct Easy(Movable):
                 when the handle is closed, reset, or given another list. An empty list
                 removes the mappings set by an earlier call.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
@@ -2057,8 +2436,11 @@ struct Easy(Movable):
         # libcurl now points at `list`, so the previous list can be freed.
         self._resolve^.free()
         self._resolve = list^
+        return self
 
-    def connect_only(self, *, enable: Bool = True) raises CurlError:
+    def connect_only[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Configure whether to stop when connected to target server.
 
         When enabled it tells the library to perform all the required proxy
@@ -2073,15 +2455,18 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.CONNECT_ONLY, _c_long_bool(enable))
+        return self.set_option(Option.CONNECT_ONLY, _c_long_bool(enable))
 
     # =========================================================================
     # SSL/Security Options
 
-    def ssl_cert(self, cert: Path) raises CurlError:
+    def ssl_cert[origin: MutOrigin, //](ref[origin] self, cert: Path) raises CurlError -> ref[origin] Self:
         """Sets the SSL client certificate.
 
         The string should be the file name of your client certificate. The
@@ -2102,12 +2487,17 @@ struct Easy(Movable):
         Args:
             cert: The path to the client certificate file.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.SSL_CERT, cert)
+        return self.set_option(Option.SSL_CERT, cert)
 
-    def ssl_cert_blob(self, blob: ImmSpan[UInt8, _]) raises CurlError:
+    def ssl_cert_blob[
+        origin: MutOrigin, //
+    ](ref[origin] self, blob: ImmSpan[UInt8, _]) raises CurlError -> ref[origin] Self:
         """Set the SSL client certificate using an in-memory blob.
 
         The specified byte buffer should contain the binary content of your
@@ -2120,12 +2510,16 @@ struct Easy(Movable):
         Args:
             blob: The byte buffer containing the client certificate.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         self.inner.set_option_blob(Option.SSL_CERT_BLOB, blob).raise_if_error()
+        return self
 
-    def ssl_cert_type(self, var kind: String) raises CurlError:
+    def ssl_cert_type[origin: MutOrigin, //](ref[origin] self, var kind: String) raises CurlError -> ref[origin] Self:
         """Specify type of the client SSL certificate.
 
         The string should be the format of your certificate. Supported formats
@@ -2139,12 +2533,15 @@ struct Easy(Movable):
         Args:
             kind: The certificate or key format type string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.SSL_CERT_TYPE, kind.as_c_string_span())
+        return self.set_option(Option.SSL_CERT_TYPE, kind.as_c_string_span())
 
-    def ssl_key(self, key: Path) raises CurlError:
+    def ssl_key[origin: MutOrigin, //](ref[origin] self, key: Path) raises CurlError -> ref[origin] Self:
         """Specify private keyfile for TLS and SSL client cert.
 
         The string should be the file name of your private key. The default
@@ -2159,12 +2556,17 @@ struct Easy(Movable):
         Args:
             key: The path to the private key file.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.SSL_KEY, key)
+        return self.set_option(Option.SSL_KEY, key)
 
-    def ssl_key_blob(self, blob: ImmSpan[UInt8, _]) raises CurlError:
+    def ssl_key_blob[
+        origin: MutOrigin, //
+    ](ref[origin] self, blob: ImmSpan[UInt8, _]) raises CurlError -> ref[origin] Self:
         """Specify an SSL private key using an in-memory blob.
 
         The specified byte buffer should contain the binary content of your
@@ -2177,12 +2579,16 @@ struct Easy(Movable):
         Args:
             blob: The byte buffer containing the private key.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         self.inner.set_option_blob(Option.SSL_KEY_BLOB, blob).raise_if_error()
+        return self
 
-    def ssl_key_type(self, var kind: String) raises CurlError:
+    def ssl_key_type[origin: MutOrigin, //](ref[origin] self, var kind: String) raises CurlError -> ref[origin] Self:
         """Set type of the private key file.
 
         The string should be the format of your private key. Supported formats
@@ -2200,12 +2606,17 @@ struct Easy(Movable):
         Args:
             kind: The certificate or key format type string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.SSL_KEY_TYPE, kind.as_c_string_span())
+        return self.set_option(Option.SSL_KEY_TYPE, kind.as_c_string_span())
 
-    def key_password(self, var password: String) raises CurlError:
+    def key_password[
+        origin: MutOrigin, //
+    ](ref[origin] self, var password: String) raises CurlError -> ref[origin] Self:
         """Set passphrase to private key.
 
         This will be used as the password required to use the `ssl_key`.
@@ -2218,12 +2629,17 @@ struct Easy(Movable):
         Args:
             password: The passphrase string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.KEY_PASSWD, password.as_c_string_span())
+        return self.set_option(Option.KEY_PASSWD, password.as_c_string_span())
 
-    def ssl_cainfo_blob(self, blob: ImmSpan[UInt8, _]) raises CurlError:
+    def ssl_ca_info_blob[
+        origin: MutOrigin, //
+    ](ref[origin] self, blob: ImmSpan[UInt8, _]) raises CurlError -> ref[origin] Self:
         """Set the SSL Certificate Authorities using an in-memory blob.
 
         The specified byte buffer should contain the binary content of one
@@ -2236,12 +2652,18 @@ struct Easy(Movable):
         Args:
             blob: A byte span containing the PEM-encoded CA certificates.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         self.inner.set_option_blob(Option.CAINFO_BLOB, blob).raise_if_error()
+        return self
 
-    def proxy_ssl_cainfo_blob(self, blob: ImmSpan[UInt8, _]) raises CurlError:
+    def proxy_ssl_ca_info_blob[
+        origin: MutOrigin, //
+    ](ref[origin] self, blob: ImmSpan[UInt8, _]) raises CurlError -> ref[origin] Self:
         """Set the SSL Certificate Authorities for HTTPS proxies using an in-memory
         blob.
 
@@ -2255,12 +2677,16 @@ struct Easy(Movable):
         Args:
             blob: A byte span containing the PEM-encoded CA certificates.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         self.inner.set_option_blob(Option.PROXY_CAINFO_BLOB, blob).raise_if_error()
+        return self
 
-    def ssl_engine(self, var engine: String) raises CurlError:
+    def ssl_engine[origin: MutOrigin, //](ref[origin] self, var engine: String) raises CurlError -> ref[origin] Self:
         """Set the SSL engine identifier.
 
         This will be used as the identifier for the crypto engine you want to
@@ -2272,12 +2698,17 @@ struct Easy(Movable):
         Args:
             engine: The SSL engine identifier string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.SSL_ENGINE, engine.as_c_string_span())
+        return self.set_option(Option.SSL_ENGINE, engine.as_c_string_span())
 
-    def ssl_engine_default(self, *, enable: Bool = True) raises CurlError:
+    def ssl_engine_default[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Make this handle's SSL engine the default.
 
         By default this option is not set and corresponds to
@@ -2286,12 +2717,17 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.SSL_ENGINE_DEFAULT, _c_long_bool(enable))
+        return self.set_option(Option.SSL_ENGINE_DEFAULT, _c_long_bool(enable))
 
-    def http_version(self, version: HTTPVersion) raises CurlError:
+    def http_version[
+        origin: MutOrigin, //
+    ](ref[origin] self, version: HTTPVersion) raises CurlError -> ref[origin] Self:
         """Set preferred HTTP version.
 
         By default this option is not set and corresponds to
@@ -2300,12 +2736,15 @@ struct Easy(Movable):
         Args:
             version: The version value.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.HTTP_VERSION, version.code())
+        return self.set_option(Option.HTTP_VERSION, version.code())
 
-    def ssl_version(self, version: SSLVersion) raises CurlError:
+    def ssl_version[origin: MutOrigin, //](ref[origin] self, version: SSLVersion) raises CurlError -> ref[origin] Self:
         """Set preferred TLS/SSL version.
 
         By default this option is not set and corresponds to
@@ -2314,12 +2753,17 @@ struct Easy(Movable):
         Args:
             version: The version value.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.SSL_VERSION, version.code())
+        return self.set_option(Option.SSL_VERSION, version.code())
 
-    def proxy_ssl_version(self, version: SSLVersion) raises CurlError:
+    def proxy_ssl_version[
+        origin: MutOrigin, //
+    ](ref[origin] self, version: SSLVersion) raises CurlError -> ref[origin] Self:
         """Set preferred TLS/SSL version when connecting to an HTTPS proxy.
 
         By default this option is not set and corresponds to
@@ -2328,12 +2772,17 @@ struct Easy(Movable):
         Args:
             version: The version value.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_SSL_VERSION, version.code())
+        return self.set_option(Option.PROXY_SSL_VERSION, version.code())
 
-    def ssl_min_max_version(self, min_version: SSLVersion, max_version: SSLVersion) raises CurlError:
+    def ssl_min_max_version[
+        origin: MutOrigin, //
+    ](ref[origin] self, min_version: SSLVersion, max_version: SSLVersion) raises CurlError -> ref[origin] Self:
         """Set preferred TLS/SSL version with minimum version and maximum version.
 
         By default this option is not set and corresponds to
@@ -2343,13 +2792,18 @@ struct Easy(Movable):
             min_version: The minimum TLS/SSL version.
             max_version: The maximum TLS/SSL version; `SSLVersion.default` means no maximum.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         var version = min_version.code() | (max_version.code() << 16)
-        self.set_option(Option.SSL_VERSION, version)
+        return self.set_option(Option.SSL_VERSION, version)
 
-    def proxy_ssl_min_max_version(self, min_version: SSLVersion, max_version: SSLVersion) raises CurlError:
+    def proxy_ssl_min_max_version[
+        origin: MutOrigin, //
+    ](ref[origin] self, min_version: SSLVersion, max_version: SSLVersion) raises CurlError -> ref[origin] Self:
         """Set preferred TLS/SSL version with minimum version and maximum version
         when connecting to an HTTPS proxy.
 
@@ -2360,13 +2814,18 @@ struct Easy(Movable):
             min_version: The minimum TLS/SSL version.
             max_version: The maximum TLS/SSL version; `SSLVersion.default` means no maximum.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         var version = min_version.code() | (max_version.code() << 16)
-        self.set_option(Option.PROXY_SSL_VERSION, version)
+        return self.set_option(Option.PROXY_SSL_VERSION, version)
 
-    def ssl_verify_host(self, *, verify: Bool = True) raises CurlError:
+    def ssl_verify_host[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, verify: Bool = True) raises CurlError -> ref[origin] Self:
         """Verify the certificate's name against host.
 
         This should be disabled with great caution! It basically disables the
@@ -2378,13 +2837,18 @@ struct Easy(Movable):
         Args:
             verify: Whether to enable verification.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         var val: c_long = 2 if verify else 0
-        self.set_option(Option.SSL_VERIFY_HOST, val)
+        return self.set_option(Option.SSL_VERIFY_HOST, val)
 
-    def proxy_ssl_verify_host(self, *, verify: Bool = True) raises CurlError:
+    def proxy_ssl_verify_host[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, verify: Bool = True) raises CurlError -> ref[origin] Self:
         """Verify the certificate's name against host for HTTPS proxy.
 
         This should be disabled with great caution! It basically disables the
@@ -2396,13 +2860,18 @@ struct Easy(Movable):
         Args:
             verify: Whether to enable verification.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         var val: c_long = 2 if verify else 0
-        self.set_option(Option.PROXY_SSL_VERIFYHOST, val)
+        return self.set_option(Option.PROXY_SSL_VERIFYHOST, val)
 
-    def ssl_verify_peer(self, *, verify: Bool = True) raises CurlError:
+    def ssl_verify_peer[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, verify: Bool = True) raises CurlError -> ref[origin] Self:
         """Verify the peer's SSL certificate.
 
         This should be disabled with great caution! It basically disables the
@@ -2414,12 +2883,17 @@ struct Easy(Movable):
         Args:
             verify: Whether to enable verification.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.SSL_VERIFYPEER, _c_long_bool(verify))
+        return self.set_option(Option.SSL_VERIFYPEER, _c_long_bool(verify))
 
-    def proxy_ssl_verify_peer(self, *, verify: Bool = True) raises CurlError:
+    def proxy_ssl_verify_peer[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, verify: Bool = True) raises CurlError -> ref[origin] Self:
         """Verify the peer's SSL certificate for HTTPS proxy.
 
         This should be disabled with great caution! It basically disables the
@@ -2431,12 +2905,15 @@ struct Easy(Movable):
         Args:
             verify: Whether to enable verification.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_SSL_VERIFYPEER, _c_long_bool(verify))
+        return self.set_option(Option.PROXY_SSL_VERIFYPEER, _c_long_bool(verify))
 
-    def cainfo(self, path: Path) raises CurlError:
+    def ca_info[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
         """The file referenced should hold one or more certificates to verify the
         peer with.
 
@@ -2452,12 +2929,15 @@ struct Easy(Movable):
         Args:
             path: The path to the CA certificate file.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.CAINFO, path)
+        return self.set_option(Option.CAINFO, path)
 
-    def issuer_cert(self, path: Path) raises CurlError:
+    def issuer_cert[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
         """Specifies a file holding a CA certificate in PEM format. If the option
         is set, an additional check against the peer certificate is performed to
         verify the issuer is indeed the one associated with the certificate
@@ -2475,12 +2955,15 @@ struct Easy(Movable):
         Args:
             path: The path to the issuer certificate file.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.ISSUER_CERT, path)
+        return self.set_option(Option.ISSUER_CERT, path)
 
-    def proxy_issuer_cert(self, path: Path) raises CurlError:
+    def proxy_issuer_cert[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
         """Specifies a file holding a CA certificate in PEM format. If the option
         is set, an additional check against the peer certificate is performed to
         verify the issuer is indeed the one associated with the certificate
@@ -2498,12 +2981,17 @@ struct Easy(Movable):
         Args:
             path: The path to the issuer certificate file for HTTPS proxy.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_ISSUER_CERT, path)
+        return self.set_option(Option.PROXY_ISSUER_CERT, path)
 
-    def issuer_cert_blob(self, blob: ImmSpan[UInt8, _]) raises CurlError:
+    def issuer_cert_blob[
+        origin: MutOrigin, //
+    ](ref[origin] self, blob: ImmSpan[UInt8, _]) raises CurlError -> ref[origin] Self:
         """The specified byte buffer should contain the binary content of a CA
         certificate in the PEM format. The certificate will be copied into the
         handle.
@@ -2514,12 +3002,18 @@ struct Easy(Movable):
         Args:
             blob: The byte buffer containing the issuer certificate.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         self.inner.set_option_blob(Option.ISSUER_CERT_BLOB, blob).raise_if_error()
+        return self
 
-    def proxy_issuer_cert_blob(self, blob: ImmSpan[UInt8, _]) raises CurlError:
+    def proxy_issuer_cert_blob[
+        origin: MutOrigin, //
+    ](ref[origin] self, blob: ImmSpan[UInt8, _]) raises CurlError -> ref[origin] Self:
         """The specified byte buffer should contain the binary content of a CA
         certificate in the PEM format. The certificate will be copied into the
         handle.
@@ -2530,12 +3024,16 @@ struct Easy(Movable):
         Args:
             blob: The byte buffer containing the issuer certificate for HTTPS proxy.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
         self.inner.set_option_blob(Option.PROXY_ISSUER_CERT_BLOB, blob).raise_if_error()
+        return self
 
-    def capath(self, path: Path) raises CurlError:
+    def ca_path[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
         """Names a directory holding multiple CA certificates to verify the peer
         with. If libcurl is built against OpenSSL, the certificate directory
         must be prepared using the openssl c_rehash utility. This makes sense
@@ -2546,12 +3044,15 @@ struct Easy(Movable):
         Args:
             path: The path to the directory containing CA certificates.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.CAPATH, path)
+        return self.set_option(Option.CAPATH, path)
 
-    def crlfile(self, path: Path) raises CurlError:
+    def crlfile[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
         """Names a file with the concatenation of CRL (in PEM format) to use in the
         certificate validation that occurs during the SSL exchange.
 
@@ -2575,12 +3076,15 @@ struct Easy(Movable):
         Args:
             path: The path to the CRL file.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.CRL_FILE, path)
+        return self.set_option(Option.CRL_FILE, path)
 
-    def proxy_crlfile(self, path: Path) raises CurlError:
+    def proxy_crl_file[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
         """Names a file with the concatenation of CRL (in PEM format) to use in the
         certificate validation that occurs during the SSL exchange.
 
@@ -2599,12 +3103,15 @@ struct Easy(Movable):
         Args:
             path: The path to the proxy CRL file.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_CRL_FILE, path)
+        return self.set_option(Option.PROXY_CRL_FILE, path)
 
-    def certinfo(self, *, enable: Bool = True) raises CurlError:
+    def cert_info[origin: MutOrigin, //](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Request SSL certificate information.
 
         Enable libcurl's certificate chain info gatherer. With this enabled,
@@ -2617,12 +3124,17 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.CERT_INFO, _c_long_bool(enable))
+        return self.set_option(Option.CERT_INFO, _c_long_bool(enable))
 
-    def pinned_public_key(self, var pubkey: String) raises CurlError:
+    def pinned_public_key[
+        origin: MutOrigin, //
+    ](ref[origin] self, var pubkey: String) raises CurlError -> ref[origin] Self:
         """Set pinned public key.
 
         Pass a pointer to a zero terminated string as parameter. The string can
@@ -2641,12 +3153,15 @@ struct Easy(Movable):
         Args:
             pubkey: The pinned public key string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PINNED_PUBLIC_KEY, pubkey.as_c_string_span())
+        return self.set_option(Option.PINNED_PUBLIC_KEY, pubkey.as_c_string_span())
 
-    def random_file(self, path: Path) raises CurlError:
+    def random_file[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
         """The file will be used to read from to seed the random engine for SSL and
         more.
 
@@ -2656,12 +3171,15 @@ struct Easy(Movable):
         Args:
             path: The path to the random file.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.RANDOM_FILE, path)
+        return self.set_option(Option.RANDOM_FILE, path)
 
-    def egd_socket(self, path: Path) raises CurlError:
+    def egd_socket[origin: MutOrigin, //](ref[origin] self, path: Path) raises CurlError -> ref[origin] Self:
         """Indicates the path name to the Entropy Gathering Daemon socket. It will
         be used to seed the random engine for SSL.
 
@@ -2671,12 +3189,17 @@ struct Easy(Movable):
         Args:
             path: The path to the EGD socket.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.EGD_SOCKET, path)
+        return self.set_option(Option.EGD_SOCKET, path)
 
-    def ssl_cipher_list(self, var ciphers: String) raises CurlError:
+    def ssl_cipher_list[
+        origin: MutOrigin, //
+    ](ref[origin] self, var ciphers: String) raises CurlError -> ref[origin] Self:
         """Specify ciphers to use for TLS.
 
         Holds the list of ciphers to use for the SSL connection. The list must
@@ -2702,12 +3225,17 @@ struct Easy(Movable):
         Args:
             ciphers: The cipher list string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.SSL_CIPHER_LIST, ciphers.as_c_string_span())
+        return self.set_option(Option.SSL_CIPHER_LIST, ciphers.as_c_string_span())
 
-    def proxy_ssl_cipher_list(self, var ciphers: String) raises CurlError:
+    def proxy_ssl_cipher_list[
+        origin: MutOrigin, //
+    ](ref[origin] self, var ciphers: String) raises CurlError -> ref[origin] Self:
         """Specify ciphers to use for TLS for an HTTPS proxy.
 
         Holds the list of ciphers to use for the SSL connection. The list must
@@ -2733,12 +3261,17 @@ struct Easy(Movable):
         Args:
             ciphers: The cipher list string.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_SSL_CIPHER_LIST, ciphers.as_c_string_span())
+        return self.set_option(Option.PROXY_SSL_CIPHER_LIST, ciphers.as_c_string_span())
 
-    def ssl_sessionid_cache(self, *, enable: Bool = True) raises CurlError:
+    def ssl_session_id_cache[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, enable: Bool = True) raises CurlError -> ref[origin] Self:
         """Enable or disable use of the SSL session-ID cache.
 
         By default all transfers are done using the cache enabled. While nothing
@@ -2751,12 +3284,15 @@ struct Easy(Movable):
         Args:
             enable: Whether to enable this option.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.SSL_SESSIONID_CACHE, _c_long_bool(enable))
+        return self.set_option(Option.SSL_SESSIONID_CACHE, _c_long_bool(enable))
 
-    def ssl_options(self, option: SSLOption) raises CurlError:
+    def ssl_options[origin: MutOrigin, //](ref[origin] self, option: SSLOption) raises CurlError -> ref[origin] Self:
         """Inform libcurl about SSL specific behaviors.
 
         This corresponds to the `CURLOPT_SSL_OPTIONS` option.
@@ -2764,12 +3300,17 @@ struct Easy(Movable):
         Args:
             option: The SSL option to set.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.SSL_OPTIONS, option.bits)
+        return self.set_option(Option.SSL_OPTIONS, option.bits)
 
-    def proxy_ssl_options(self, option: SSLOption) raises CurlError:
+    def proxy_ssl_options[
+        origin: MutOrigin, //
+    ](ref[origin] self, option: SSLOption) raises CurlError -> ref[origin] Self:
         """Inform libcurl about SSL specific behaviors.
 
         This corresponds to the `CURLOPT_PROXY_SSL_OPTIONS` option.
@@ -2777,12 +3318,17 @@ struct Easy(Movable):
         Args:
             option: The SSL option to set for HTTPS proxy.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PROXY_SSL_OPTIONS, option.bits)
+        return self.set_option(Option.PROXY_SSL_OPTIONS, option.bits)
 
-    def expect_100_timeout(self, timeout_ms: Int) raises CurlError:
+    def expect_100_timeout[
+        origin: MutOrigin, //
+    ](ref[origin] self, timeout_ms: Int) raises CurlError -> ref[origin] Self:
         """Curl has internal heuristics that trigger the use of a Expect
         header for large enough request bodies where the client first sends the
         request header along with an Expect: 100-continue header. The server
@@ -2807,12 +3353,15 @@ struct Easy(Movable):
         Args:
             timeout_ms: The timeout in milliseconds.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.EXPECT_100_TIMEOUT_MS, c_long(timeout_ms))
+        return self.set_option(Option.EXPECT_100_TIMEOUT_MS, c_long(timeout_ms))
 
-    def effective_url(self) raises InfoError -> String:
+    def effective_url(mut self) raises InfoError -> String:
         """Get the last used effective URL.
 
         By default this option is not set and corresponds to
@@ -2826,7 +3375,7 @@ struct Easy(Movable):
         """
         return self.get_info(Info.EFFECTIVE_URL)
 
-    def response_code(self) raises CurlError -> c_long:
+    def response_code(mut self) raises CurlError -> c_long:
         """Get the last response code.
 
         By default this option is not set and corresponds to
@@ -2840,7 +3389,7 @@ struct Easy(Movable):
         """
         return self.get_info_long(Info.RESPONSE_CODE)
 
-    def http_connectcode(self) raises CurlError -> c_long:
+    def http_connect_code(mut self) raises CurlError -> c_long:
         """Get the CONNECT response code.
 
         By default this option is not set and corresponds to
@@ -2854,7 +3403,7 @@ struct Easy(Movable):
         """
         return self.get_info_long(Info.HTTP_CONNECT_CODE)
 
-    def file_time(self) raises CurlError -> c_long:
+    def file_time(mut self) raises CurlError -> c_long:
         """Get the remote time of the retrieved document.
 
         By default this option is not set and corresponds to
@@ -2868,7 +3417,7 @@ struct Easy(Movable):
         """
         return self.get_info_long(Info.FILE_TIME)
 
-    def redirect_count(self) raises CurlError -> c_long:
+    def redirect_count(mut self) raises CurlError -> c_long:
         """Get the number of redirects.
 
         By default this option is not set and corresponds to
@@ -2882,7 +3431,7 @@ struct Easy(Movable):
         """
         return self.get_info_long(Info.REDIRECT_COUNT)
 
-    def redirect_url(self) raises InfoError -> String:
+    def redirect_url(mut self) raises InfoError -> String:
         """Get the URL a redirect would go to.
 
         By default this option is not set and corresponds to
@@ -2896,7 +3445,7 @@ struct Easy(Movable):
         """
         return self.get_info(Info.REDIRECT_URL)
 
-    def header_size(self) raises CurlError -> c_long:
+    def header_size(mut self) raises CurlError -> c_long:
         """Get the number of bytes of all headers received.
 
         By default this option is not set and corresponds to
@@ -2910,7 +3459,7 @@ struct Easy(Movable):
         """
         return self.get_info_long(Info.HEADER_SIZE)
 
-    def request_size(self) raises CurlError -> c_long:
+    def request_size(mut self) raises CurlError -> c_long:
         """Get the number of bytes sent in the request.
 
         By default this option is not set and corresponds to
@@ -2924,7 +3473,7 @@ struct Easy(Movable):
         """
         return self.get_info_long(Info.REQUEST_SIZE)
 
-    def content_type(self) raises InfoError -> String:
+    def content_type(mut self) raises InfoError -> String:
         """Get the content-type of the downloaded object.
 
         By default this option is not set and corresponds to
@@ -2938,7 +3487,7 @@ struct Easy(Movable):
         """
         return self.get_info(Info.CONTENT_TYPE)
 
-    def os_errno(self) raises CurlError -> c_long:
+    def os_errno(mut self) raises CurlError -> ErrNo:
         """Get errno number from last connect failure.
 
         The value can be nonzero even when the transfer succeeded: libcurl keeps the errno
@@ -2954,9 +3503,9 @@ struct Easy(Movable):
         Raises:
             CurlError: If libcurl fails to read it.
         """
-        return self.get_info_long(Info.OS_ERRNO)
+        return ErrNo(Int(self.get_info_long(Info.OS_ERRNO)))
 
-    def primary_ip(self) raises InfoError -> String:
+    def primary_ip(mut self) raises InfoError -> String:
         """Get the IP address of the most recent connection.
 
         By default this option is not set and corresponds to
@@ -2970,7 +3519,7 @@ struct Easy(Movable):
         """
         return self.get_info(Info.PRIMARY_IP)
 
-    def primary_port(self) raises CurlError -> c_long:
+    def primary_port(mut self) raises CurlError -> c_long:
         """Get the destination port of the most recent connection.
 
         By default this option is not set and corresponds to
@@ -2984,7 +3533,7 @@ struct Easy(Movable):
         """
         return self.get_info_long(Info.PRIMARY_PORT)
 
-    def local_ip(self) raises InfoError -> String:
+    def local_ip(mut self) raises InfoError -> String:
         """Get the local IP address of the most recent connection.
 
         By default this option is not set and corresponds to
@@ -2998,7 +3547,7 @@ struct Easy(Movable):
         """
         return self.get_info(Info.LOCAL_IP)
 
-    def local_port(self) raises CurlError -> c_long:
+    def local_port(mut self) raises CurlError -> c_long:
         """Get the local port of the most recent connection.
 
         By default this option is not set and corresponds to
@@ -3012,7 +3561,7 @@ struct Easy(Movable):
         """
         return self.get_info_long(Info.LOCAL_PORT)
 
-    def time_condition_unmet(self) raises CurlError -> c_long:
+    def time_condition_unmet(mut self) raises CurlError -> c_long:
         """Check if a time conditional was met.
 
         By default this option is not set and corresponds to
@@ -3026,7 +3575,7 @@ struct Easy(Movable):
         """
         return self.get_info_long(Info.CONDITION_UNMET)
 
-    def download_size(self) raises CurlError -> Int64:
+    def download_size(mut self) raises CurlError -> Int64:
         """Get the content-length of the download.
 
         This is the value read from the Content-Length field, or -1 if the size is unknown.
@@ -3042,7 +3591,7 @@ struct Easy(Movable):
         """
         return self.get_info_off_t(Info.CONTENT_LENGTH_DOWNLOAD_T)
 
-    def upload_size(self) raises CurlError -> Int64:
+    def upload_size(mut self) raises CurlError -> Int64:
         """Get the specified size of the upload.
 
         By default this option is not set and corresponds to
@@ -3056,7 +3605,7 @@ struct Easy(Movable):
         """
         return self.get_info_off_t(Info.CONTENT_LENGTH_UPLOAD_T)
 
-    def total_time(self) raises CurlError -> Float64:
+    def total_time(mut self) raises CurlError -> Float64:
         """Get the total time of the previous transfer in seconds.
 
         By default this option is not set and corresponds to
@@ -3070,7 +3619,7 @@ struct Easy(Movable):
         """
         return self.get_info_float(Info.TOTAL_TIME)
 
-    def namelookup_time(self) raises CurlError -> Float64:
+    def name_lookup_time(mut self) raises CurlError -> Float64:
         """Get the name lookup time in seconds.
 
         By default this option is not set and corresponds to
@@ -3084,7 +3633,7 @@ struct Easy(Movable):
         """
         return self.get_info_float(Info.NAME_LOOKUP_TIME)
 
-    def connect_time(self) raises CurlError -> Float64:
+    def connect_time(mut self) raises CurlError -> Float64:
         """Get the time until connect in seconds.
 
         By default this option is not set and corresponds to
@@ -3098,7 +3647,7 @@ struct Easy(Movable):
         """
         return self.get_info_float(Info.CONNECT_TIME)
 
-    def appconnect_time(self) raises CurlError -> Float64:
+    def app_connect_time(mut self) raises CurlError -> Float64:
         """Get the time until the SSL/SSH handshake is completed in seconds.
 
         By default this option is not set and corresponds to
@@ -3112,7 +3661,7 @@ struct Easy(Movable):
         """
         return self.get_info_float(Info.APP_CONNECT_TIME)
 
-    def pretransfer_time(self) raises CurlError -> Float64:
+    def pre_transfer_time(mut self) raises CurlError -> Float64:
         """Get the time until the file transfer start in seconds.
 
         By default this option is not set and corresponds to
@@ -3126,7 +3675,7 @@ struct Easy(Movable):
         """
         return self.get_info_float(Info.PRE_TRANSFER_TIME)
 
-    def starttransfer_time(self) raises CurlError -> Float64:
+    def start_transfer_time(mut self) raises CurlError -> Float64:
         """Get the time until the first byte is received in seconds.
 
         By default this option is not set and corresponds to
@@ -3140,7 +3689,7 @@ struct Easy(Movable):
         """
         return self.get_info_float(Info.START_TRANSFER_TIME)
 
-    def redirect_time(self) raises CurlError -> Float64:
+    def redirect_time(mut self) raises CurlError -> Float64:
         """Get the time for all redirection steps in seconds.
 
         By default this option is not set and corresponds to
@@ -3154,7 +3703,7 @@ struct Easy(Movable):
         """
         return self.get_info_float(Info.REDIRECT_TIME)
 
-    def speed_download(self) raises CurlError -> Int64:
+    def speed_download(mut self) raises CurlError -> Int64:
         """Get the average download speed in bytes per second.
 
         By default this option is not set and corresponds to
@@ -3168,7 +3717,7 @@ struct Easy(Movable):
         """
         return self.get_info_off_t(Info.SPEED_DOWNLOAD_T)
 
-    def speed_upload(self) raises CurlError -> Int64:
+    def speed_upload(mut self) raises CurlError -> Int64:
         """Get the average upload speed in bytes per second.
 
         By default this option is not set and corresponds to
@@ -3182,7 +3731,7 @@ struct Easy(Movable):
         """
         return self.get_info_off_t(Info.SPEED_UPLOAD_T)
 
-    def pipewait(self, *, wait: Bool = True) raises CurlError:
+    def pipe_wait[origin: MutOrigin, //](ref[origin] self, *, wait: Bool = True) raises CurlError -> ref[origin] Self:
         """Wait for pipelining/multiplexing.
 
         Set wait to True to tell libcurl to prefer to wait for a connection to
@@ -3214,12 +3763,17 @@ struct Easy(Movable):
         Args:
             wait: Whether to wait for pipelining/multiplexing.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.PIPE_WAIT, _c_long_bool(wait))
+        return self.set_option(Option.PIPE_WAIT, _c_long_bool(wait))
 
-    def http_09_allowed(self, *, allow: Bool = True) raises CurlError:
+    def http_09_allowed[
+        origin: MutOrigin, //
+    ](ref[origin] self, *, allow: Bool = True) raises CurlError -> ref[origin] Self:
         """Allow HTTP/0.9 compliant responses.
 
         Set allow to True to tell libcurl to allow HTTP/0.9 responses. A HTTP/0.9
@@ -3231,15 +3785,20 @@ struct Easy(Movable):
         Args:
             allow: Whether to allow this behavior.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.HTTP09_ALLOWED, _c_long_bool(allow))
+        return self.set_option(Option.HTTP09_ALLOWED, _c_long_bool(allow))
 
     # =========================================================================
     # Callback options
 
-    def write_function(self, callback: curl_write_callback) raises CurlError:
+    def write_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_write_callback) raises CurlError -> ref[origin] Self:
         """Set callback for writing received data.
 
         This callback function gets called by libcurl as soon as there is data
@@ -3270,12 +3829,17 @@ struct Easy(Movable):
         Args:
             callback: The callback function.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.WRITE_FUNCTION, callback)
+        return self.set_option(Option.WRITE_FUNCTION, callback)
 
-    def write_data(self, data: MutPointer[NoneType, _]) raises CurlError:
+    def write_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: MutPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
         """Set custom pointer to pass to write callback.
 
         By default this option is not set and corresponds to
@@ -3284,12 +3848,17 @@ struct Easy(Movable):
         Args:
             data: The pointer to custom user data.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.WRITE_DATA, data)
+        return self.set_option(Option.WRITE_DATA, data)
 
-    def read_function(self, callback: curl_read_callback) raises CurlError:
+    def read_function[
+        origin: MutOrigin, //
+    ](ref[origin] self, callback: curl_read_callback) raises CurlError -> ref[origin] Self:
         """Set callback for reading data to upload.
 
         This callback function gets called by libcurl when it needs to read
@@ -3310,12 +3879,17 @@ struct Easy(Movable):
         Args:
             callback: The callback function.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.READ_FUNCTION, callback)
+        return self.set_option(Option.READ_FUNCTION, callback)
 
-    def read_data(self, data: ImmPointer[NoneType, _]) raises CurlError:
+    def read_data[
+        origin: MutOrigin, //
+    ](ref[origin] self, data: ImmPointer[NoneType, _]) raises CurlError -> ref[origin] Self:
         """Set custom pointer to pass to read callback.
 
         By default this option is not set and corresponds to
@@ -3324,13 +3898,16 @@ struct Easy(Movable):
         Args:
             data: The pointer to custom user data.
 
+        Returns:
+            A reference to this handle, for chaining.
+
         Raises:
             CurlError: If libcurl rejects the option.
         """
-        self.set_option(Option.READ_DATA, data)
+        return self.set_option(Option.READ_DATA, data)
 
     def header(
-        self, var name: String, index: Int = 0, origin: HeaderOrigin = HeaderOrigin.HEADER
+        mut self, var name: String, index: Int = 0, origin: HeaderOrigin = HeaderOrigin.HEADER
     ) raises HeaderError -> String:
         """Get one header from the last response of the most recent transfer.
 
@@ -3353,7 +3930,7 @@ struct Easy(Movable):
         """
         return self.inner.header(name^, index, origin)
 
-    def headers(self, origin: HeaderOrigin = HeaderOrigin.HEADER) -> Dict[String, String]:
+    def headers(mut self, origin: HeaderOrigin = HeaderOrigin.HEADER) -> Dict[String, String]:
         """Get every header of the last response of the most recent transfer.
 
         After redirects, the final response's headers are returned. If a response sent
@@ -3369,7 +3946,7 @@ struct Easy(Movable):
         """
         return self.inner.headers(origin)
 
-    def get_scheme(self) raises InfoError -> String:
+    def get_scheme(mut self) raises InfoError -> String:
         """Get URL scheme used in transfer.
 
         Corresponds to `CURLINFO_SCHEME`.
@@ -3382,7 +3959,7 @@ struct Easy(Movable):
         """
         return self.get_info(Info.SCHEME)
 
-    def escape(self, var string: String) raises OutOfMemoryError -> String:
+    def escape(mut self, var string: String) raises OutOfMemoryError -> String:
         """URL-encode the given string.
 
         This function returns a new string that is the URL-encoded version of

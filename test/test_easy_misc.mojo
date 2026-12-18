@@ -27,10 +27,10 @@ def _empty_read(
 
 def test_reset_allows_reuse() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/status/200")
+    _ = easy.url(TEST_ENDPOINT + "/status/200")
     easy.perform()
     easy.reset()
-    easy.url(TEST_ENDPOINT + "/status/201")
+    _ = easy.url(TEST_ENDPOINT + "/status/201")
     easy.perform()
     assert_equal(easy.response_code(), 201)
 
@@ -47,8 +47,7 @@ def test_describe_error_ok_non_empty() raises -> None:
 
 def test_fail_on_error_404_fails() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/status/404")
-    easy.fail_on_error()
+    _ = easy.url(TEST_ENDPOINT + "/status/404").fail_on_error()
     try:
         easy.perform()
     except e:
@@ -60,16 +59,14 @@ def test_fail_on_error_404_fails() raises -> None:
 def test_nobody_response_code_200() raises -> None:
     # NOBODY skips body download but still gets response headers
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.nobody()
+    _ = easy.url(TEST_ENDPOINT + "/get").nobody()
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_http_version_11_accepted() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.http_version(HTTPVersion.v1_1)
+    _ = easy.url(TEST_ENDPOINT + "/get").http_version(HTTPVersion.v1_1)
     easy.perform()
 
 # TODO: Hangs
@@ -91,8 +88,7 @@ def test_http_version_11_accepted() raises -> None:
 
 def test_cookie_string_accepted() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/cookies")
-    easy.cookie("session=abc123")
+    _ = easy.url(TEST_ENDPOINT + "/cookies").cookie("session=abc123")
     easy.perform()
 
 
@@ -105,18 +101,14 @@ def test_connect_to_accepted() raises -> None:
         list^.free()
         raise e
     # The handle now owns the list and frees it when it closes.
-    easy.connect_to(list^)
-    easy.url("https://httpbin.org/get")
+    _ = easy.connect_to(list^).url("https://httpbin.org/get")
     easy.perform()
 
 
 def test_upload_with_read_function() raises -> None:
     # Tests: upload(), read_function(), read_file_size()
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/put")
-    easy.upload()
-    easy.read_function(_empty_read)
-    easy.read_file_size(0)
+    _ = easy.url(TEST_ENDPOINT + "/put").upload().read_function(_empty_read).read_file_size(0)
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
@@ -126,8 +118,7 @@ def test_upload_with_read_function() raises -> None:
 
 def test_progress_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.progress()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.progress().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
@@ -135,8 +126,7 @@ def test_progress_does_not_break_transfer() raises -> None:
 def test_signal_does_not_break_https() raises -> None:
     # Disabling SIGALRM avoids alarm races in threaded DNS; transfer still works
     var easy = Easy()
-    easy.signal(signal=False)
-    easy.url("https://httpbin.org/get")
+    _ = easy.signal(signal=False).url("https://httpbin.org/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
@@ -144,24 +134,21 @@ def test_signal_does_not_break_https() raises -> None:
 def test_path_as_is_sends_unnormalized_path() raises -> None:
     # path_as_is prevents curl from collapsing /./ segments; request still lands
     var easy = Easy()
-    easy.path_as_is()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.path_as_is().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_buffer_size_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.buffer_size(65536)
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.buffer_size(65536).url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_tcp_nodelay_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.tcp_nodelay()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.tcp_nodelay().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
@@ -169,9 +156,7 @@ def test_tcp_nodelay_does_not_break_transfer() raises -> None:
 def test_autoreferer_sets_referer_on_redirect() raises -> None:
     # autoreferer + follow_location: curl sets Referer automatically on each hop
     var easy = Easy()
-    easy.autoreferer()
-    easy.follow_location()
-    easy.url(TEST_ENDPOINT + "/redirect/1")
+    _ = easy.autoreferer().follow_location().url(TEST_ENDPOINT + "/redirect/1")
     easy.perform()
     assert_equal(easy.response_code(), 200)
     assert_equal(easy.redirect_count(), 1)
@@ -179,16 +164,14 @@ def test_autoreferer_sets_referer_on_redirect() raises -> None:
 
 def test_transfer_encoding_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.transfer_encoding()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.transfer_encoding().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_unrestricted_auth_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.unrestricted_auth()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.unrestricted_auth().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
@@ -196,17 +179,14 @@ def test_unrestricted_auth_does_not_break_transfer() raises -> None:
 def test_post_redirections_follows_redirect() raises -> None:
     # post_redirections(7) permits POST to follow all redirect methods
     var easy = Easy()
-    easy.follow_location()
-    easy.url(TEST_ENDPOINT + "/redirect/1")
+    _ = easy.follow_location().url(TEST_ENDPOINT + "/redirect/1")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_post_field_size_large_posts_empty_body() raises -> None:
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/post")
-    easy.post()
-    easy.post_field_size_large(0)
+    _ = easy.url(TEST_ENDPOINT + "/post").post().post_field_size_large(0)
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
@@ -215,8 +195,7 @@ def test_cookie_jar_does_not_break_transfer() raises -> None:
     var dir = Path(mkdtemp())
     var jar = dir / "cookies.txt"
     var easy = Easy()
-    easy.cookie_jar(jar)
-    easy.url(TEST_ENDPOINT + "/cookies/set?session=abc123")
+    _ = easy.cookie_jar(jar).url(TEST_ENDPOINT + "/cookies/set?session=abc123")
     easy.perform()
     assert_equal(easy.response_code(), 302)
     # libcurl writes the jar when the handle is closed.
@@ -230,17 +209,18 @@ def test_cookie_jar_does_not_break_transfer() raises -> None:
 def test_cookie_session_discards_persistent_cookies() raises -> None:
     # cookie_session marks the start of a new session; transfer still succeeds
     var easy = Easy()
-    easy.cookie_file(None)  # Enable the cookie engine without reading a file.
-    easy.cookie_session()
-    easy.url(TEST_ENDPOINT + "/cookies")
+    _ = (
+        easy.cookie_file(None)  # Enable the cookie engine without reading a file.
+        .cookie_session()
+        .url(TEST_ENDPOINT + "/cookies")
+    )
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_ignore_content_length_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.ignore_content_length()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.ignore_content_length().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
@@ -248,17 +228,14 @@ def test_ignore_content_length_does_not_break_transfer() raises -> None:
 def test_http_content_decoding_decompresses_gzip() raises -> None:
     # accept_encoding + content_decoding: curl transparently decompresses body
     var easy = Easy()
-    easy.http_content_decoding()
-    easy.accept_encoding("gzip")
-    easy.url(TEST_ENDPOINT + "/gzip")
+    _ = easy.http_content_decoding().accept_encoding("gzip").url(TEST_ENDPOINT + "/gzip")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_http_transfer_decoding_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.http_transfer_decoding()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.http_transfer_decoding().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
@@ -266,26 +243,23 @@ def test_http_transfer_decoding_does_not_break_transfer() raises -> None:
 def test_resume_from_gets_partial_content() raises -> None:
     # resume_from triggers a Range request; server responds with 206
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/range/1024")
-    easy.resume_from(512)
+    _ = easy.url(TEST_ENDPOINT + "/range/1024").resume_from(512)
     easy.perform()
     assert_equal(easy.response_code(), 206)
 
 
-def test_fetch_filetime_returns_valid_value() raises -> None:
+def test_fetch_file_time_returns_valid_value() raises -> None:
     var easy = Easy()
-    easy.fetch_filetime()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.fetch_file_time().url(TEST_ENDPOINT + "/get")
     easy.perform()
     # -1 means server did not send Last-Modified; any value >= -1 is valid
     assert_true(easy.file_time() >= -1)
 
 
-def test_max_filesize_blocks_large_download() raises -> None:
+def test_max_file_size_blocks_large_download() raises -> None:
     # 1-byte limit aborts when Content-Length header exceeds it
     var easy = Easy()
-    easy.url(TEST_ENDPOINT + "/get")
-    easy.max_filesize(1)
+    _ = easy.url(TEST_ENDPOINT + "/get").max_file_size(1)
     try:
         easy.perform()
     except e:
@@ -297,43 +271,42 @@ def test_max_filesize_blocks_large_download() raises -> None:
 def test_low_speed_limit_does_not_abort_fast_transfer() raises -> None:
     # 1 byte/sec limit with 30 s grace: a fast network never triggers the abort
     var easy = Easy()
-    easy.low_speed_limit(1)
-    easy.low_speed_time(30)
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.low_speed_limit(1).low_speed_time(30).url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_low_speed_time_does_not_abort_fast_transfer() raises -> None:
     var easy = Easy()
-    easy.low_speed_time(30)
-    easy.low_speed_limit(1)
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.low_speed_time(30).low_speed_limit(1).url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_max_send_speed_does_not_break_post() raises -> None:
     var easy = Easy()
-    easy.max_send_speed(1024 * 1024)  # 1 MB/s — won't throttle a tiny body
-    easy.unsafe_post_fields("hello=world".as_bytes())
-    easy.url(TEST_ENDPOINT + "/post")
+    _ = (
+        easy.max_send_speed(1024 * 1024)  # 1 MB/s — won't throttle a tiny body
+        .unsafe_post_fields("hello=world".as_bytes())
+        .url(TEST_ENDPOINT + "/post")
+    )
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_max_recv_speed_does_not_break_get() raises -> None:
     var easy = Easy()
-    easy.max_recv_speed(1024 * 1024)  # 1 MB/s — won't throttle a small response
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = (
+        easy.max_recv_speed(1024 * 1024)  # 1 MB/s — won't throttle a small response
+        .url(TEST_ENDPOINT + "/get")
+    )
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
-def test_maxage_conn_does_not_break_transfer() raises -> None:
+def test_max_age_conn_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.maxage_conn(300)
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.max_age_conn(300).url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
@@ -341,8 +314,7 @@ def test_maxage_conn_does_not_break_transfer() raises -> None:
 def test_fresh_connect_gets_new_connection() raises -> None:
     # fresh_connect bypasses the connection cache; transfer still completes
     var easy = Easy()
-    easy.fresh_connect()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.fresh_connect().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
@@ -350,105 +322,91 @@ def test_fresh_connect_gets_new_connection() raises -> None:
 def test_forbid_reuse_completes_transfer() raises -> None:
     # forbid_reuse closes connection after transfer; transfer still succeeds
     var easy = Easy()
-    easy.forbid_reuse()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.forbid_reuse().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_port_443_https_succeeds() raises -> None:
     var easy = Easy()
-    easy.port(443)
-    easy.url("https://httpbin.org/get")
+    _ = easy.port(443).url("https://httpbin.org/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_ssl_verify_host_allows_valid_cert() raises -> None:
     var easy = Easy()
-    easy.ssl_verify_host()
-    easy.url("https://httpbin.org/get")
+    _ = easy.ssl_verify_host().url("https://httpbin.org/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_ssl_verify_peer_allows_valid_cert() raises -> None:
     var easy = Easy()
-    easy.ssl_verify_peer()
-    easy.url("https://httpbin.org/get")
+    _ = easy.ssl_verify_peer().url("https://httpbin.org/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_ssl_cipher_list_allows_connection() raises -> None:
     var easy = Easy()
-    easy.ssl_cipher_list("HIGH:!aNULL")
-    easy.url("https://httpbin.org/get")
+    _ = easy.ssl_cipher_list("HIGH:!aNULL").url("https://httpbin.org/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
-def test_ssl_sessionid_cache_does_not_break_transfer() raises -> None:
+def test_ssl_session_id_cache_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.ssl_sessionid_cache()
-    easy.url("https://httpbin.org/get")
+    _ = easy.ssl_session_id_cache().url("https://httpbin.org/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_ssl_options_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.ssl_options(SSLOption.NO_PARTIALCHAIN)
-    easy.url("https://httpbin.org/get")
+    _ = easy.ssl_options(SSLOption.NO_PARTIALCHAIN).url("https://httpbin.org/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_expect_100_timeout_does_not_break_post() raises -> None:
     var easy = Easy()
-    easy.expect_100_timeout(1000)
-    easy.unsafe_post_fields("x=1".as_bytes())
-    easy.url(TEST_ENDPOINT + "/post")
+    _ = easy.expect_100_timeout(1000).unsafe_post_fields("x=1".as_bytes()).url(TEST_ENDPOINT + "/post")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_wildcard_match_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.wildcard_match()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.wildcard_match().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_doh_url_resolves_via_https_dns() raises -> None:
     var easy = Easy()
-    easy.doh_url("https://cloudflare-dns.com/dns-query")
-    easy.url("https://httpbin.org/get")
+    _ = easy.doh_url("https://cloudflare-dns.com/dns-query").url("https://httpbin.org/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
-def test_pipewait_does_not_break_transfer() raises -> None:
+def test_pipe_wait_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.pipewait()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.pipe_wait().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
 def test_http_09_allowed_does_not_break_transfer() raises -> None:
     var easy = Easy()
-    easy.http_09_allowed()
-    easy.url(TEST_ENDPOINT + "/get")
+    _ = easy.http_09_allowed().url(TEST_ENDPOINT + "/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 
 
-def test_certinfo_enabled_transfer_succeeds() raises -> None:
+def test_cert_info_enabled_transfer_succeeds() raises -> None:
     var easy = Easy()
-    easy.certinfo()
-    easy.url("https://httpbin.org/get")
+    _ = easy.cert_info().url("https://httpbin.org/get")
     easy.perform()
     assert_equal(easy.response_code(), 200)
 

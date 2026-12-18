@@ -8,7 +8,7 @@ from mojo_curl import Easy
 def main() raises:
     var easy = Easy()
 
-    easy.url("https://example.com")
+    _ = easy.url("https://example.com")
     # Do not automatically follow the redirect; we want to inspect it
 
     easy.perform()

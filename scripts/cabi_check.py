@@ -80,7 +80,7 @@ STRUCTS = [
     Struct("curl_blob", "struct curl_blob", mojo_type="curl_blob[origin=MutAnyOrigin]"),
     Struct("curl_forms", "struct curl_forms"),
     Struct("curl_slist", "struct curl_slist"),
-    Struct("curl_certinfo", "struct curl_certinfo"),
+    Struct("curl_cert_info", "struct curl_cert_info"),
     Struct("curl_tlssessioninfo", "struct curl_tlssessioninfo"),
     Struct("curl_version_info_data", "struct curl_version_info_data"),
     Struct("CURLMsg", "struct CURLMsg"),

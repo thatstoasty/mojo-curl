@@ -17,12 +17,10 @@ def main() raises:
         host^.free()
         raise e^
     # The handle now owns the list and frees it when it closes.
-    easy.connect_to(host^)
-    easy.verbose()
-    easy.url("https://curl.se/")
+    _ = easy.connect_to(host^).verbose().url("https://curl.se/")
 
     # The TLS certificate belongs to example.com, not curl.se — disable host
     # name verification so the connection succeeds despite the mismatch.
-    easy.ssl_verify_host(verify=False)
+    _ = easy.ssl_verify_host(verify=False)
 
     easy.perform()
