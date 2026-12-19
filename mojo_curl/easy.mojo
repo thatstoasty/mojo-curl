@@ -2,7 +2,20 @@
 
 from mojo_curl._easy import InnerEasy
 from mojo_curl.auth import Auth, GSSAPIDelegation, HTTPSigAlgorithm, SSHAuth
-from mojo_curl.callbacks import WriteCallback, _discard_body, _write_trampoline, _WriteState
+from mojo_curl.callbacks import (
+    TransferHandler,
+    WriteCallback,
+    _body_trampoline,
+    _ClosureHandler,
+    _debug_trampoline,
+    _discard_body,
+    _HandlerState,
+    _header_trampoline,
+    _progress_trampoline,
+    _read_trampoline,
+    _refuse_read,
+    _seek_trampoline,
+)
 from mojo_curl.curl.types import (
     CURL_ERROR_SIZE,
     CURLOPTTYPE_FUNCTIONPOINT,
@@ -535,21 +548,123 @@ struct Easy(Movable):
             TransferError: `callback` with the closure's own error if it raised, or `curl` if the
                 transfer failed for another reason.
         """
-        var state = _WriteState(callback)
+        var handler = _ClosureHandler(callback)
+        self.perform_with(handler)
+
+    def perform_with[H: TransferHandler](mut self, mut handler: H) raises TransferError:
+        """Perform a blocking file transfer, passing its callbacks to a handler.
+
+        Use this when more than one callback is needed. They share state through the handler's
+        fields, which stays alive until the transfer ends:
+
+        ```mojo
+        from mojo_curl import Easy, TransferHandler
+
+        struct Download(TransferHandler):
+            comptime wants_header = True
+            var lines: Int
+            var bytes: Int
+
+            def __init__(out self):
+                self.lines = 0
+                self.bytes = 0
+
+            def on_header(mut self, line: Span[UInt8, _]) raises:
+                self.lines += 1
+
+            def on_body(mut self, chunk: Span[UInt8, _]) raises:
+                self.bytes += len(chunk)
+
+        def main() raises:
+            var download = Download()
+            var easy = Easy()
+            _ = easy.url("https://httpbin.org/get")
+            easy.perform_with(download)
+            print(download.lines, "header lines,", download.bytes, "bytes")
+        ```
+
+        This replaces the matching callbacks and data pointers set on the handle: always the write
+        callback, and the others the handler asks for with its `wants_*` constants. Afterwards they
+        are not set. Until they are set again, or the handle is `reset`, a plain `perform()` discards
+        the body, and fails an upload whose data came from `on_read` with
+        `Result.ABORTED_BY_CALLBACK`. `wants_progress` and `wants_debug` also turn on `progress` and
+        `verbose` for the transfer, and turn them off afterwards.
+
+        If `header_data` is set without `header_function`, and the handler does not set
+        `wants_header`, libcurl passes headers and that pointer to the write callback, which would
+        misread it. Set both or neither.
+
+        Parameters:
+            H: The handler's type.
+
+        Args:
+            handler: The handler that receives the callbacks.
+
+        Raises:
+            TransferError: `callback` with the handler's own error if it raised, or `curl` if the
+                transfer failed for another reason.
+        """
+        comptime origin = origin_of(handler)
+        var state = _HandlerState(handler)
+        var data = Optional(Pointer(to=state).unsafe_bitcast[NoneType]())
         try:
-            _ = self.set_callback[Option.WRITE_FUNCTION](_write_trampoline[F, origin_of(callback)])
-            _ = self.set_option(Option.WRITE_DATA, Optional(Pointer(to=state).unsafe_bitcast[NoneType]()))
+            _ = self.set_callback[Option.WRITE_FUNCTION](_body_trampoline[H, origin])
+            _ = self.set_option(Option.WRITE_DATA, data)
+            comptime if H.wants_header:
+                _ = self.set_callback[Option.HEADER_FUNCTION](_header_trampoline[H, origin])
+                _ = self.set_option(Option.HEADER_DATA, data)
+            comptime if H.wants_read:
+                _ = self.set_callback[Option.READ_FUNCTION](_read_trampoline[H, origin])
+                _ = self.set_option(Option.READ_DATA, data)
+                _ = self.set_callback[Option.SEEK_FUNCTION](_seek_trampoline[H, origin])
+                _ = self.set_option(Option.SEEK_DATA, data)
+            comptime if H.wants_progress:
+                _ = self.set_callback[Option.XFER_INFO_FUNCTION](_progress_trampoline[H, origin])
+                _ = self.set_option(Option.XFER_INFO_DATA, data)
+                _ = self.progress()
+            comptime if H.wants_debug:
+                _ = self.set_callback[Option.DEBUG_FUNCTION](_debug_trampoline[H, origin])
+                _ = self.set_option(Option.DEBUG_DATA, data)
+                _ = self.verbose()
             self.perform()
         except e:
-            if state.error:
-                raise TransferError.callback(state.error.take())
-            raise TransferError.curl(e^)
+            if not state.error:
+                raise TransferError.curl(e^)
         finally:
-            # `state` is about to be destroyed, so libcurl must not keep a pointer to it. Setting
-            # the function to null would bring back libcurl's `fwrite`, which crashes on null data.
-            # These options only store a pointer, so they cannot fail.
-            _ = self.inner.set_callback(Option.WRITE_FUNCTION, _discard_body)
-            _ = self.inner.set_option(Option.WRITE_DATA, Optional[MutExternalPointer[NoneType]](None))
+            self._clear_handler[H]()
+        # An error from `on_debug` does not fail the transfer, so check even if it succeeded.
+        if state.error:
+            raise TransferError.callback(state.error.take())
+
+    def _clear_handler[H: TransferHandler](mut self):
+        """Make libcurl forget the callbacks and data that `perform_with` set for a handler.
+
+        These options only store a value, so they cannot fail.
+
+        Parameters:
+            H: The handler's type.
+        """
+        comptime null = Optional[MutExternalPointer[NoneType]](None)
+        # Setting the write or read function to null would bring back libcurl's `fwrite` or `fread`,
+        # which crash on null data.
+        _ = self.inner.set_callback(Option.WRITE_FUNCTION, _discard_body)
+        _ = self.inner.set_option(Option.WRITE_DATA, null)
+        comptime if H.wants_header:
+            _ = self.inner.set_option(Option.HEADER_FUNCTION, null)
+            _ = self.inner.set_option(Option.HEADER_DATA, null)
+        comptime if H.wants_read:
+            _ = self.inner.set_callback(Option.READ_FUNCTION, _refuse_read)
+            _ = self.inner.set_option(Option.READ_DATA, null)
+            _ = self.inner.set_option(Option.SEEK_FUNCTION, null)
+            _ = self.inner.set_option(Option.SEEK_DATA, null)
+        comptime if H.wants_progress:
+            _ = self.inner.set_option(Option.NO_PROGRESS, _c_long_bool(True))
+            _ = self.inner.set_option(Option.XFER_INFO_FUNCTION, null)
+            _ = self.inner.set_option(Option.XFER_INFO_DATA, null)
+        comptime if H.wants_debug:
+            _ = self.inner.set_option(Option.VERBOSE, _c_long_bool(False))
+            _ = self.inner.set_option(Option.DEBUG_FUNCTION, null)
+            _ = self.inner.set_option(Option.DEBUG_DATA, null)
 
     def upkeep(mut self) raises CurlError:
         """Send keep-alive messages on this handle's idle connections, if any are due.

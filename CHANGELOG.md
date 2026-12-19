@@ -14,6 +14,10 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   a Mojo closure. There is no user data pointer to cast, and what the closure
   captures stays alive until the transfer ends. It raises the new
   `TransferError`, which holds either a `CurlError` or the closure's own error.
+- `TransferHandler`, a trait for `Easy.perform_with(handler)` whose methods
+  receive the body, headers, progress and debug output of a transfer, and provide
+  and rewind the data of an upload. They share state through the handler's
+  fields. `TransferProgress`, `DebugKind` and `SeekResult` are the types they use.
 - `Mime` and `MimePart`, with `Easy.new_mime` and `Easy.mime_post`, for
   multipart (`multipart/form-data`) bodies such as form fields and file uploads.
   `MimePart.encoder` takes a `MimeEncoding`, such as `MimeEncoding.base64`.

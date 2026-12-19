@@ -1,7 +1,7 @@
 """`libcurl` bindings for Mojo!"""
 
 from mojo_curl.auth import Auth, GSSAPIDelegation, HTTPSigAlgorithm, SSHAuth
-from mojo_curl.callbacks import WriteCallback
+from mojo_curl.callbacks import DebugKind, SeekResult, TransferHandler, TransferProgress, WriteCallback
 from mojo_curl.easy import Easy
 from mojo_curl.error import (
     CurlError,

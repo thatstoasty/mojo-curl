@@ -138,6 +138,52 @@ def main() raises:
 If the closure raises, `perform_with` raises `TransferError.callback` with that
 error; if libcurl fails, it raises `TransferError.curl`.
 
+When you need more than one callback, pass a `TransferHandler` instead. Its
+methods share state through its fields:
+
+```mojo
+from mojo_curl import Easy, TransferHandler, TransferProgress
+
+struct Download(TransferHandler):
+    # Every method except `on_body` is only called if it is switched on.
+    comptime wants_header = True
+    comptime wants_progress = True
+    var headers: String
+    var body: List[UInt8]
+
+    def __init__(out self):
+        self.headers = String()
+        self.body = List[UInt8]()
+
+    def on_header(mut self, line: Span[UInt8, _]) raises:
+        self.headers += String(from_utf8_lossy=line)
+
+    def on_body(mut self, chunk: Span[UInt8, _]) raises:
+        self.body.extend(chunk)
+
+    def on_progress(mut self, progress: TransferProgress) raises:
+        if progress.downloaded > 1_000_000:
+            raise Error("the response is too large")
+
+def main() raises:
+    var download = Download()
+    var easy = Easy()
+    _ = easy.url("https://httpbin.org/get")
+    easy.perform_with(download)
+    print(download.headers, len(download.body), "bytes")
+```
+
+| Method | Switched on by | Called to |
+| --- | --- | --- |
+| `on_body` | Always on | Receive a piece of the response body |
+| `on_header` | `wants_header` | Receive one response header line |
+| `on_read`, `on_seek` | `wants_read` | Provide the data of an upload, and rewind it |
+| `on_progress` | `wants_progress` | Report the bytes moved so far |
+| `on_debug` | `wants_debug` | Receive libcurl's verbose output |
+
+Each method has a default, so define only those you need, with exactly the
+signature in `TransferHandler`: a method that differs is never called.
+
 `write_function` takes a C callback instead, with the same signature as in
 libcurl. Nothing checks the type or the lifetime of the pointer given to
 `write_data`, so prefer `perform_with` when the callback needs data of its own:
