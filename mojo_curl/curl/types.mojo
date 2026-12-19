@@ -2210,6 +2210,10 @@ comptime CURLPAUSE_SEND: c_int = 1 << 2
 """Pause sending data."""
 comptime CURLPAUSE_SEND_CONT: c_int = 0
 """Continue sending data."""
+comptime CURLPAUSE_ALL: c_int = CURLPAUSE_RECV | CURLPAUSE_SEND
+"""Pause both directions."""
+comptime CURLPAUSE_CONT: c_int = CURLPAUSE_RECV_CONT | CURLPAUSE_SEND_CONT
+"""Continue both directions."""
 
 comptime CURLM = MutExternalPointer[NoneType]
 """Opaque pointer type for CURL multi handles."""

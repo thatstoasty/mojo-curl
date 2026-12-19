@@ -17,12 +17,14 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `CancelledTransfer` are the other types it uses. `Multi()` without a type of
   handler keeps the callbacks set on each handle, such as with `write_function`.
   `handler(id)` and `info(id)` look inside a running transfer, and `poll` can also
-  wait for other sockets, given as `WaitSocket`.
+  wait for other sockets, given as `WaitSocket`. `pause(id)` and `resume(id)` hold
+  a transfer back. `waker()` returns a `MultiWaker`, which makes `poll` return
+  early from another thread.
 - `TransferHandler.wants_body`, which can be set to `False` to keep the handle's
   own write callback, and `NoHandler`, which sets no callbacks at all.
-- In `mojo_curl.curl.functions`, the `curl_multi_*` functions `Multi` uses, and
-  `curl_multi_wakeup`. In `mojo_curl.curl.types`, the missing `CURLM_*`,
-  `CURLMOPT_*` and `CURLMNWC_*` constants.
+- In `mojo_curl.curl.functions`, `curl_easy_pause` and the `curl_multi_*`
+  functions `Multi` uses. In `mojo_curl.curl.types`, the missing `CURLM_*`,
+  `CURLMOPT_*`, `CURLMNWC_*` and `CURLPAUSE_*` constants.
 
 ### Changed
 

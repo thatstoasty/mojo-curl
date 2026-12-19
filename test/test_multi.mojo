@@ -2,6 +2,7 @@ from harness import TEST_ENDPOINT, run_suite
 from mojo_curl.curl.types import CURLM_BAD_FUNCTION_ARGUMENT, CURLM_INTERNAL_ERROR, MutExternalPointer, curl_socket_t
 from std.ffi import c_char, c_int, c_size_t, external_call
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
+from std.time import perf_counter_ns, sleep
 
 from mojo_curl import (
     CurlList,
@@ -10,6 +11,8 @@ from mojo_curl import (
     FinishedTransfer,
     HTTPVersion,
     Multi,
+    MultiHandler,
+    MultiWaker,
     NoHandler,
     Result,
     SeekResult,
@@ -582,6 +585,218 @@ def test_poll_waits_for_other_sockets() raises -> None:
     assert_false(sockets[0].can_read)
     _ = external_call["close", c_int](pipe[0])
     _ = external_call["close", c_int](pipe[1])
+
+
+struct _SlowUpload(Movable, TransferHandler):
+    """Uploads `size` bytes in small pieces."""
+
+    comptime wants_read = True
+    var size: Int
+    var sent: Int
+    var body: List[UInt8]
+
+    def __init__(out self, size: Int):
+        self.size = size
+        self.sent = 0
+        self.body = List[UInt8]()
+
+    def on_body(mut self, chunk: Span[UInt8, _]) raises:
+        self.body.extend(chunk)
+
+    def on_read(mut self, buffer: Span[mut=True, UInt8, _]) raises -> Int:
+        var count = min(100, len(buffer), self.size - self.sent)
+        for i in range(count):
+            buffer[i] = UInt8(ord("x"))
+        self.sent += count
+        return count
+
+
+def _perform_for[H: MultiHandler](mut multi: Multi[H], seconds: Float64) raises:
+    var end = perf_counter_ns() + Int(seconds * 1e9)
+    while perf_counter_ns() < end:
+        _ = multi.perform()
+        _ = multi.poll(50)
+
+
+def test_pause_and_resume() raises -> None:
+    var multi = Multi[_Collector]()
+    # Sends 1 byte about every 0.2 seconds.
+    var id = multi.add(_easy("/drip?numbytes=5&duration=1&delay=0"), _Collector())
+    assert_false(multi.pause(id), "it has no connection yet")
+    while len(multi.handler(id).value()[].body) == 0:
+        _ = multi.perform()
+        _ = multi.poll(50)
+    assert_true(multi.pause(id))
+    var seen = len(multi.handler(id).value()[].body)
+    assert_true(seen < 5)
+
+    # Another transfer is not held back.
+    var other = multi.add(_easy("/bytes/10"), _Collector())
+    _perform_for(multi, 1.2)
+    assert_equal(len(multi.handler(id).value()[].body), seen)
+    var done = multi.next_finished()
+    assert_true(done.value().id == other)
+    assert_equal(_describe(done.value()), "ok")
+    assert_false(Bool(multi.next_finished()))
+    assert_false(multi.resume(other), "it is not part of the `Multi` any more")
+
+    assert_true(multi.resume(id))
+    var size = 0
+
+    def on_finished(mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]) raises {mut size}:
+        assert_equal(_describe(done), "ok")
+        size = len(done.handler.body)
+
+    multi.run(on_finished)
+    assert_equal(size, 5)
+
+
+def test_pause_upload() raises -> None:
+    comptime SIZE = 100_000
+    var multi = Multi[_SlowUpload]()
+    var easy = _easy("/put")
+    _ = easy.upload().read_file_size(SIZE)
+    var id = multi.add(easy^, _SlowUpload(SIZE))
+    while multi.handler(id).value()[].sent == 0:
+        _ = multi.perform()
+        _ = multi.poll(10)
+    assert_true(multi.pause(id, receive=False))
+    var sent = multi.handler(id).value()[].sent
+    assert_true(sent < SIZE, "the upload is still running")
+    _perform_for(multi, 0.2)
+    assert_equal(multi.handler(id).value()[].sent, sent)
+    assert_true(multi.resume(id))
+    var finished = 0
+
+    def on_finished(mut multi: Multi[_SlowUpload], var done: FinishedTransfer[_SlowUpload]) raises {mut finished}:
+        done.raise_if_error()
+        assert_equal(done.easy.response_code(), 200)
+        assert_equal(done.handler.sent, SIZE)
+        finished += 1
+
+    multi.run(on_finished)
+    assert_equal(finished, 1)
+
+
+def test_resume_after_handler_error_or_timeout() raises -> None:
+    var multi = Multi[_Collector]()
+    var refused = multi.add(_easy("/drip?numbytes=5&duration=1&delay=0"), _Collector())
+    var easy = _easy("/drip?numbytes=5&duration=1&delay=0")
+    _ = easy.timeout(300)
+    var late = multi.add(easy^, _Collector())
+    while len(multi.handler(refused).value()[].body) == 0 or len(multi.handler(late).value()[].body) == 0:
+        _ = multi.perform()
+        _ = multi.poll(10)
+    assert_true(multi.pause(refused))
+    assert_true(multi.pause(late))
+    # The timeout counts while a transfer is paused.
+    _perform_for(multi, 0.5)
+    assert_false(multi.resume(late), "it has finished")
+    multi.handler(refused).value()[].refuse = True
+    assert_true(multi.resume(refused))
+    var outcomes = List[String]()
+
+    def on_finished(
+        mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]
+    ) raises {mut outcomes, imm late}:
+        outcomes.append(String("late " if done.id == late else "refused ", _describe(done)))
+
+    multi.run(on_finished)
+    assert_equal(len(outcomes), 2)
+    # libcurl does not promise an order.
+    assert_true(String("late curl ", Result.OPERATION_TIMEDOUT.value) in outcomes)
+    assert_true("refused callback refused" in outcomes)
+
+
+comptime _ThreadData = Optional[MutExternalPointer[NoneType]]
+
+
+struct _Wakeups(Movable):
+    """What a thread started with `_start_thread` uses."""
+
+    var waker: MultiWaker
+    var succeeded: Int
+    var failed: Bool
+
+    def __init__(out self, waker: MultiWaker):
+        self.waker = waker
+        self.succeeded = 0
+        self.failed = False
+
+
+def _wake_once(data: _ThreadData) abi("C") -> _ThreadData:
+    """Wake up after a moment, when the main thread is waiting."""
+    ref wakeups = data.value().unsafe_bitcast[_Wakeups]()[]
+    sleep(0.1)
+    try:
+        wakeups.succeeded += Int(wakeups.waker.wakeup())
+    except:
+        wakeups.failed = True
+    return None
+
+
+def _wake_until_destroyed(data: _ThreadData) abi("C") -> _ThreadData:
+    ref wakeups = data.value().unsafe_bitcast[_Wakeups]()[]
+    try:
+        while wakeups.waker.wakeup():
+            wakeups.succeeded += 1
+    except:
+        wakeups.failed = True
+    return None
+
+
+def _start_thread(function: def(_ThreadData) thin abi("C") -> _ThreadData, mut data: _Wakeups) raises -> UInt:
+    var thread: UInt = 0
+    var pointer = Pointer(to=data).unsafe_bitcast[NoneType]()
+    assert_equal(external_call["pthread_create", c_int](Pointer(to=thread), _ThreadData(None), function, pointer), 0)
+    return thread
+
+
+def _join(thread: UInt) raises:
+    assert_equal(external_call["pthread_join", c_int](thread, _ThreadData(None)), 0)
+
+
+def test_waker_on_same_thread() raises -> None:
+    var multi = Multi()
+    var waker = multi.waker()
+    # The next `poll` returns at once, or the test times out.
+    assert_true(waker.wakeup())
+    assert_true(waker.wakeup())
+    assert_equal(multi.poll(1_000_000), 0)
+    # Several wakeups count as one.
+    var start = perf_counter_ns()
+    _ = multi.poll(50)
+    assert_true(perf_counter_ns() - start > 30_000_000)
+    _ = multi^
+    assert_false(waker.wakeup())
+
+
+def test_waker_from_another_thread() raises -> None:
+    var multi = Multi()
+    var wakeups = _Wakeups(multi.waker())
+    var start = perf_counter_ns()
+    var thread = _start_thread(_wake_once, wakeups)
+    _ = multi.poll(1_000_000)
+    var waited = perf_counter_ns() - start
+    _join(thread)
+    assert_false(wakeups.failed)
+    assert_equal(wakeups.succeeded, 1)
+    assert_true(waited > 50_000_000, "`poll` was waiting")
+
+
+def test_waker_while_multi_is_destroyed() raises -> None:
+    for _ in range(100):
+        var multi = Multi()
+        var first = _Wakeups(multi.waker())
+        var second = _Wakeups(multi.waker())
+        var threads = (_start_thread(_wake_until_destroyed, first), _start_thread(_wake_until_destroyed, second))
+        _ = multi.poll(1000)
+        _ = multi^
+        _join(threads[0])
+        _join(threads[1])
+        assert_false(first.failed or second.failed)
+        # Something woke `poll`, so at least one wakeup came before the end.
+        assert_true(first.succeeded + second.succeeded > 0)
 
 
 def main() raises -> None:

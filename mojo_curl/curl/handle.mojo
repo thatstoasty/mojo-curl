@@ -120,6 +120,8 @@ struct curl_handle(Movable):
     """`curl_easy_setopt`."""
     var _curl_easy_getinfo: _DLCallable[CURLcode, ImmUntrackedOrigin]
     """`curl_easy_getinfo`."""
+    var _curl_easy_pause: _DLCallable[CURLcode, ImmUntrackedOrigin]
+    """`curl_easy_pause`."""
     var _curl_easy_perform: _DLCallable[CURLcode, ImmUntrackedOrigin]
     """`curl_easy_perform`."""
     var _curl_easy_cleanup: _DLCallable[NoneType, ImmUntrackedOrigin]
@@ -226,6 +228,7 @@ struct curl_handle(Movable):
             self._curl_easy_init = _resolve[Optional[CURL]](self.lib, "curl_easy_init")
             self._curl_easy_setopt = _resolve[CURLcode](self.lib, "curl_easy_setopt")
             self._curl_easy_getinfo = _resolve[CURLcode](self.lib, "curl_easy_getinfo")
+            self._curl_easy_pause = _resolve[CURLcode](self.lib, "curl_easy_pause")
             self._curl_easy_perform = _resolve[CURLcode](self.lib, "curl_easy_perform")
             self._curl_easy_cleanup = _resolve[NoneType](self.lib, "curl_easy_cleanup")
             self._curl_easy_strerror = _resolve[ImmExternalPointer[c_char]](self.lib, "curl_easy_strerror")

@@ -259,6 +259,14 @@ To do other work in between, write the loop yourself with `perform`, `next_finis
 [`examples/multi.mojo`](examples/multi.mojo). `poll` can also wait for your own sockets:
 pass it a list of `WaitSocket`.
 
+`pause(id)` holds a transfer back without closing its connection, for example while
+its handler cannot take more data, and `resume(id)` continues it. A transfer's
+`timeout` keeps counting while it is paused.
+
+Use a `Multi` from one thread at a time. Another thread can still interrupt `poll`,
+for example after it put work in a queue: give it a copy of `multi.waker()`, and call
+`wakeup()` on it. That is safe even if the `Multi` is already destroyed.
+
 To use callbacks set with `write_function` instead, leave out the type of handler
 and call `add(easy)`. As with `Easy`, nothing keeps the pointer given to
 `write_data` valid, and here it must stay valid until the transfer has ended:

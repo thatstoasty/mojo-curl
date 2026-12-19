@@ -25,6 +25,7 @@ from mojo_curl.multi import (
     Multi,
     MultiError,
     MultiHandler,
+    MultiWaker,
     TransferId,
     TransferInfo,
     WaitSocket,

@@ -295,6 +295,19 @@ def curl_easy_perform(easy: MutPointer[NoneType, _]) -> CURLcode:
     return curl()._curl_easy_perform(easy)
 
 
+def curl_easy_pause(easy: MutPointer[NoneType, _], action: c_int) -> CURLcode:
+    """Pause or continue a transfer. This may call its callbacks.
+
+    Args:
+        easy: The curl easy handle.
+        action: The directions to pause, such as `CURLPAUSE_RECV`. The others continue.
+
+    Returns:
+        CURLcode result code.
+    """
+    return curl()._curl_easy_pause(easy, action)
+
+
 def curl_easy_cleanup(easy: MutPointer[NoneType, _]):
     """End a libcurl easy handle.
 

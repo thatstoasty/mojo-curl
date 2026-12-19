@@ -2,6 +2,7 @@
 
 from mojo_curl.callbacks import NoHandler, TransferHandler, TransferProgress, _HandlerState
 from mojo_curl.curl.functions import (
+    curl_easy_pause,
     curl_multi_add_handle,
     curl_multi_cleanup,
     curl_multi_info_read,
@@ -11,6 +12,7 @@ from mojo_curl.curl.functions import (
     curl_multi_remove_handle,
     curl_multi_setopt,
     curl_multi_strerror,
+    curl_multi_wakeup,
 )
 from mojo_curl.curl.types import (
     CURL_WAIT_POLLIN,
@@ -23,6 +25,9 @@ from mojo_curl.curl.types import (
     CURLMOPT_MAXCONNECTS,
     CURLMOPT_PIPELINING,
     CURLMSG_DONE,
+    CURLPAUSE_CONT,
+    CURLPAUSE_RECV,
+    CURLPAUSE_SEND,
     CURLPIPE_MULTIPLEX,
     CURLPIPE_NOTHING,
     CURLMcode,
@@ -33,9 +38,11 @@ from mojo_curl.curl.types import (
 from mojo_curl.easy import Easy
 from mojo_curl.error import CurlError, OutOfMemoryError, TransferError
 from mojo_curl.result import Result
+from std.atomic import Atomic
 from std.collections.string.string import CStringSpan
 from std.ffi import c_int, c_long, c_short, c_uint
-from std.memory import OwnedPointer
+from std.memory import ArcPointer, OwnedPointer
+from std.utils.lock import SpinWaiter
 
 
 comptime MultiHandler = TransferHandler & Movable & Deinitable
@@ -275,6 +282,92 @@ struct _Attached[H: MultiHandler](Movable):
         return CancelledTransfer[Self.H](self.easy^, self.handler^.into_inner())
 
 
+struct _WakeTarget(Movable):
+    """The multi handle its wakers wake up, shared by all of them and the `Multi`.
+
+    This counts the wakeups in progress instead of using a lock. With a lock, threads that keep waking the
+    `Multi` up could keep it from being destroyed for a long time.
+    """
+
+    comptime CLOSED: Int64 = 1 << 32
+    """Added to `state` once the `Multi` is being destroyed."""
+
+    var handle: CURLM
+    """The multi handle. Only valid until `close`."""
+    var state: Atomic[Int64]
+    """How many wakeups are in progress, plus `CLOSED`."""
+
+    def __init__(out self, handle: CURLM):
+        """Creates the target.
+
+        Args:
+            handle: The multi handle.
+        """
+        self.handle = handle
+        self.state = Atomic[Int64](0)
+
+    def wakeup(mut self) -> Optional[CURLMcode]:
+        """Wake the multi handle up.
+
+        Returns:
+            The result, or `None` if the handle is gone.
+        """
+        var result: Optional[CURLMcode] = None
+        # SAFETY: either this sees `CLOSED`, or `close` sees this wakeup and waits for it.
+        if self.state.fetch_add(1) < Self.CLOSED:
+            result = curl_multi_wakeup(self.handle)
+        _ = self.state.fetch_sub(1)
+        return result
+
+    def close(mut self):
+        """Turn new wakeups away, and wait for those in progress. None uses the handle afterwards."""
+        _ = self.state.fetch_add(Self.CLOSED)
+        # A wakeup only writes to a non-blocking socket or pipe, so this does not take long.
+        var waiter = SpinWaiter()
+        while self.state.load() != Self.CLOSED:
+            waiter.wait()
+
+
+struct MultiWaker(ImplicitlyCopyable, Movable):
+    """Makes `Multi.poll` return early, from any thread. `Multi.waker` creates it.
+
+    Unlike the `Multi`, this can be copied, and each copy can be given to another thread. It may outlive
+    the `Multi`.
+    """
+
+    var _target: ArcPointer[_WakeTarget]
+    """What to wake up."""
+
+    def __init__(out self, *, _target: ArcPointer[_WakeTarget]):
+        """Creates a waker.
+
+        Args:
+            _target: What to wake up.
+        """
+        self._target = _target
+
+    def wakeup(self) raises MultiError -> Bool:
+        """Make the current call to `poll` return, or the next one if there is none.
+
+        Several calls before `poll` returns may count as one. This does not carry any data, so put
+        what the other thread needs to know somewhere it can read safely before calling this.
+
+        Do not call this from a signal handler.
+
+        This corresponds to `curl_multi_wakeup`.
+
+        Returns:
+            Whether the `Multi` still exists. If not, this did nothing.
+
+        Raises:
+            MultiError: If libcurl cannot wake it up, such as `CURLM_WAKEUP_FAILURE`.
+        """
+        guard case .some(code) = self._target[].wakeup() else:
+            return False
+        _check(code)
+        return True
+
+
 struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
     """Runs many transfers at once on one thread.
 
@@ -319,7 +412,8 @@ struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
     `add(easy)`.
 
     Everything happens inside the calls to this type, on the calling thread, so a slow handler holds
-    up every transfer. Use a `Multi` from one thread at a time.
+    up every transfer. Use a `Multi` from one thread at a time. Other threads can interrupt `poll` with
+    a `waker`.
 
     Transfers added to the same `Multi` share its connections and DNS cache. Connections stay open after a
     transfer ends, so that later ones can reuse them, until the `Multi` is destroyed.
@@ -344,6 +438,8 @@ struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
     """The ID of the next transfer."""
     var _failure: CURLMcode
     """The error that stopped `perform`, or `CURLM_OK`."""
+    var _wake_target: ArcPointer[_WakeTarget]
+    """What this shares with its wakers."""
 
     def __init__(out self) raises OutOfMemoryError:
         """Creates a `Multi` with no transfers.
@@ -358,11 +454,14 @@ struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
         self._ids = Dict[Int, Int]()
         self._next_id = 0
         self._failure = CURLM_OK
+        self._wake_target = ArcPointer(_WakeTarget(handle))
 
     def __deinit__(deinit self):
         """Stop every transfer and free the multi handle."""
         # libcurl requires this order: remove the easy handles, close them, then free the multi handle.
         _remove_all(self._handle, self._transfers)
+        # A waker on another thread must not use the handle from here on.
+        self._wake_target[].close()
         _ = curl_multi_cleanup(self._handle)
 
     def __len__(self) -> Int:
@@ -467,8 +566,9 @@ struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
     def poll(mut self, timeout_ms: Int) raises MultiError -> Int:
         """Wait until a transfer has something to do, or the timeout passes.
 
-        This returns earlier when libcurl has something to do before that, such as a retry. If there is
-        nothing to wait for, it waits for the whole timeout. Call `perform` afterwards.
+        This returns earlier when libcurl has something to do before that, such as a retry, or when a
+        `waker` is used. If there is nothing to wait for, it waits for the whole timeout. Call `perform`
+        afterwards.
 
         This corresponds to `curl_multi_poll`.
 
@@ -476,7 +576,7 @@ struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
             timeout_ms: The longest time to wait, in milliseconds. It must not be negative.
 
         Returns:
-            How many file descriptors had activity. 0 means the time passed.
+            How many file descriptors had activity. 0 means the time passed, or a `waker` was used.
 
         Raises:
             MultiError: If libcurl cannot wait, for example `CURLM_BAD_FUNCTION_ARGUMENT` for a negative
@@ -574,6 +674,86 @@ struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
             uploaded=easy.bytes_uploaded(),
         )
         return TransferInfo(Int(easy.response_code()), progress, easy.total_time())
+
+    def pause(mut self, id: TransferId, *, receive: Bool = True, send: Bool = True) raises CurlError -> Bool:
+        """Stop moving a transfer's data until `resume`.
+
+        For example, when its handler has more data than it can deal with for now. The other transfers go
+        on. The connection stays open, and the transfer's `timeout` keeps counting.
+
+        Each call replaces the one before: a direction that is not paused by this call goes on.
+
+        `run` does not return while a transfer is paused. Resume or cancel it in the closure, or write
+        the loop yourself.
+
+        This corresponds to `curl_easy_pause`.
+
+        Args:
+            id: The ID `add` returned.
+            receive: Whether to pause receiving.
+            send: Whether to pause sending.
+
+        Returns:
+            Whether this had an effect. It has none if the transfer has no connection yet, has finished,
+            or is not part of this `Multi` any more.
+
+        Raises:
+            CurlError: If libcurl fails to pause it.
+        """
+        return self._pause(id, (CURLPAUSE_RECV if receive else 0) | (CURLPAUSE_SEND if send else 0))
+
+    def resume(mut self, id: TransferId) raises CurlError -> Bool:
+        """Continue a transfer stopped with `pause`, in both directions.
+
+        This may call the handler at once, with data that arrived in the meantime. If the handler raises,
+        the transfer fails as usual, and `next_finished` returns the error. Call `perform` before the next
+        `poll`.
+
+        This corresponds to `curl_easy_pause` with `CURLPAUSE_CONT`.
+
+        Args:
+            id: The ID `add` returned.
+
+        Returns:
+            Whether this had an effect. It has none if the transfer has no connection yet, has finished,
+            or is not part of this `Multi` any more.
+
+        Raises:
+            CurlError: If libcurl fails to continue it.
+        """
+        return self._pause(id, CURLPAUSE_CONT)
+
+    def _pause(mut self, id: TransferId, action: c_int) raises CurlError -> Bool:
+        """Set which directions of a transfer are paused."""
+        guard case .some(attached) = self._find(id) else:
+            return False
+        var code = Result(curl_easy_pause(attached[].easy.inner.easy, action))
+        # The handle and the action are valid, so this means that the transfer has no connection.
+        if code == Result.BAD_FUNCTION_ARGUMENT:
+            return False
+        # An error of the handler is reported when the transfer ends.
+        if code != Result.OK and not attached[].state[].error:
+            raise CurlError(code, attached[].easy._error_detail())
+        return True
+
+    def waker(self) -> MultiWaker:
+        """Create a waker, which makes `poll` return early from any thread.
+
+        For example, to tell this thread that there are more transfers to add:
+
+        ```mojo
+        var waker = multi.waker()
+        # On another thread, after putting work in a queue:
+        _ = waker.wakeup()
+        ```
+
+        `run` polls too, but a wakeup does not make it call its closure. To react to wakeups, write the
+        loop yourself.
+
+        Returns:
+            The waker. It can be copied, and stays safe to use after this `Multi` is destroyed.
+        """
+        return MultiWaker(_target=self._wake_target)
 
     def next_finished(mut self) -> Optional[FinishedTransfer[Self.H]]:
         """Take the next finished transfer out of this `Multi`.
