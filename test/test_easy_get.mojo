@@ -12,10 +12,10 @@ def _count_callback(
     ptr: MutExternalPointer[c_char],
     size: c_size_t,
     nmemb: c_size_t,
-    userdata: MutExternalPointer[NoneType],
+    userdata: Optional[MutExternalPointer[NoneType]],
 ) abi("C") -> c_size_t:
     var total = size * nmemb
-    var counter = userdata.unsafe_bitcast[Int]()
+    var counter = userdata.value().unsafe_bitcast[Int]()
     counter[] += Int(total)
     return total
 
@@ -24,10 +24,10 @@ def _buffer_callback(
     contents: MutExternalPointer[c_char],
     size: c_size_t,
     nmemb: c_size_t,
-    userdata: MutExternalPointer[NoneType],
+    userdata: Optional[MutExternalPointer[NoneType]],
 ) abi("C") -> c_size_t:
     var realsize = size * nmemb
-    var buf = userdata.unsafe_bitcast[List[UInt8]]()
+    var buf = userdata.value().unsafe_bitcast[List[UInt8]]()
     buf[].extend(Span(unsafe_ptr=contents.unsafe_bitcast[UInt8](), length=Int(realsize)))
     return realsize
 

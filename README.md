@@ -32,7 +32,7 @@ There's two ways to build `mojo-curl` from source: directly from the Git reposit
 Run the following commands in your terminal:
 
 ```bash
-pixi add mojo-curl --git "https://github.com/thatstoasty/mojo-curl.git" --tag "v0.5.0" && pixi install
+pixi add mojo-curl --git "https://github.com/thatstoasty/mojo-curl.git" --tag "v0.6.0" && pixi install
 ```
 
 #### Building from source: Local
@@ -115,7 +115,78 @@ def main() raises:
 
 ### Using a write callback
 
-Define a callback function to handle received data instead of printing to stdout:
+To handle received data instead of printing it to stdout, pass a closure to
+`perform_with`. It is called with each piece of the body as it arrives, and
+captures whatever it needs:
+
+```mojo
+from mojo_curl import Easy
+
+def main() raises:
+    var body = List[UInt8]()
+
+    # Mark the closure `raises`. Raising an error aborts the transfer.
+    def on_body(chunk: Span[UInt8, _]) raises {mut body}:
+        body.extend(chunk)
+
+    var easy = Easy()
+    _ = easy.url("https://httpbin.org/get")
+    easy.perform_with(on_body)
+    print(String(from_utf8_lossy=body))
+```
+
+If the closure raises, `perform_with` raises `TransferError.callback` with that
+error; if libcurl fails, it raises `TransferError.curl`.
+
+When you need more than one callback, pass a `TransferHandler` instead. Its
+methods share state through its fields:
+
+```mojo
+from mojo_curl import Easy, TransferHandler, TransferProgress
+
+struct Download(TransferHandler):
+    # Every method except `on_body` is only called if it is switched on.
+    comptime wants_header = True
+    comptime wants_progress = True
+    var headers: String
+    var body: List[UInt8]
+
+    def __init__(out self):
+        self.headers = String()
+        self.body = List[UInt8]()
+
+    def on_header(mut self, line: Span[UInt8, _]) raises:
+        self.headers += String(from_utf8_lossy=line)
+
+    def on_body(mut self, chunk: Span[UInt8, _]) raises:
+        self.body.extend(chunk)
+
+    def on_progress(mut self, progress: TransferProgress) raises:
+        if progress.downloaded > 1_000_000:
+            raise Error("the response is too large")
+
+def main() raises:
+    var download = Download()
+    var easy = Easy()
+    _ = easy.url("https://httpbin.org/get")
+    easy.perform_with(download)
+    print(download.headers, len(download.body), "bytes")
+```
+
+| Method | Switched on by | Called to |
+| --- | --- | --- |
+| `on_body` | Always on | Receive a piece of the response body |
+| `on_header` | `wants_header` | Receive one response header line |
+| `on_read`, `on_seek` | `wants_read` | Provide the data of an upload, and rewind it |
+| `on_progress` | `wants_progress` | Report the bytes moved so far |
+| `on_debug` | `wants_debug` | Receive libcurl's verbose output |
+
+Each method has a default, so define only those you need, with exactly the
+signature in `TransferHandler`: a method that differs is never called.
+
+`write_function` takes a C callback instead, with the same signature as in
+libcurl. Nothing checks the type or the lifetime of the pointer given to
+`write_data`, so prefer `perform_with` when the callback needs data of its own:
 
 ```mojo
 from std.ffi import c_char, c_size_t
@@ -127,7 +198,7 @@ def write_callback(
     ptr: MutExternalPointer[c_char],
     size: c_size_t,
     nmemb: c_size_t,
-    userdata: MutExternalPointer[NoneType],
+    userdata: Optional[MutExternalPointer[NoneType]],
 ) abi("C") -> c_size_t:
     # The data is not NUL-terminated, so read exactly `size * nmemb` bytes.
     var data = Span(unsafe_ptr=ptr.unsafe_bitcast[UInt8](), length=Int(size * nmemb))

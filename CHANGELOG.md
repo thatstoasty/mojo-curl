@@ -8,8 +8,18 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
 
 ## [Unreleased]
 
+## [0.6.0] - Unreleased
+
 ### Added
 
+- `Easy.perform_with(closure)`, which performs a transfer and passes the body to
+  a Mojo closure. There is no user data pointer to cast, and what the closure
+  captures stays alive until the transfer ends. It raises the new
+  `TransferError`, which holds either a `CurlError` or the closure's own error.
+- `TransferHandler`, a trait for `Easy.perform_with(handler)` whose methods
+  receive the body, headers, progress and debug output of a transfer, and provide
+  and rewind the data of an upload. They share state through the handler's
+  fields. `TransferProgress`, `DebugKind` and `SeekResult` are the types they use.
 - `Mime` and `MimePart`, with `Easy.new_mime` and `Easy.mime_post`, for
   multipart (`multipart/form-data`) bodies such as form fields and file uploads.
   `MimePart.encoder` takes a `MimeEncoding`, such as `MimeEncoding.base64`.
@@ -135,6 +145,9 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `HTTPVersion.from_code`.
 - In `mojo_curl.curl.types`, `curl_certinfo`, `CURLproxycode` and the `CURLPX_*`
   constants. `curl_tlssessioninfo` can now be constructed and copied.
+- In `mojo_curl.curl.types`, the remaining callback return codes:
+  `CURL_WRITEFUNC_ERROR`, `CURL_PROGRESSFUNC_CONTINUE`, `CURL_PUSH_OK`,
+  `CURL_PUSH_DENY` and `CURL_PUSH_ERROROUT`.
 
 ### Changed
 
@@ -142,6 +155,17 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `MutExternalPointer[NoneType]`, matching C's `void *clientp`, so a progress
   callback can write through it. Callbacks declared with
   `ImmExternalPointer[NoneType]` need that parameter changed.
+- **Breaking:** in `mojo_curl.curl.types`, the user data argument of every
+  callback type is now `Optional[MutExternalPointer[NoneType]]`, because libcurl
+  passes null when no data pointer is set. So are the first two arguments of
+  `curl_resolver_start_callback` and the per-socket pointer of
+  `curl_socket_callback`. The known key of `curl_sshkeycallback` is now
+  `Optional[ImmExternalPointer[curl_khkey]]`, and is null when the host is not in
+  the known hosts file. Callbacks need the same change in their signatures. When
+  unset, a write callback gets C's `stdout` and a read callback gets C's `stdin`,
+  not null.
+- **Breaking:** the `perm`, `user`, `group` and `target` fields of
+  `curl_fileinfo.strings` are now `Optional`, because libcurl can leave them null.
 - **Breaking:** `Easy.http_auth` and `Easy.proxy_auth` take `Auth` instead of
   `Int`. Replace `easy.http_auth(Int(CURLAUTH_BASIC | CURLAUTH_DIGEST))` with
   `easy.http_auth(Auth.BASIC | Auth.DIGEST)`.
@@ -336,5 +360,6 @@ changes; see **Migrating from 0.4.x** below.
 - **Breaking:** the `Int` constructors on `HTTPVersion`, `SSLVersion` and
   `CurlHeaderResult`.
 
-[Unreleased]: https://github.com/thatstoasty/mojo-curl/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/thatstoasty/mojo-curl/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/thatstoasty/mojo-curl/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/thatstoasty/mojo-curl/compare/v0.4.7...v0.5.0

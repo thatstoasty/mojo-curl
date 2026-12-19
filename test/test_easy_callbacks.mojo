@@ -10,10 +10,10 @@ def _collect_callback(
     contents: MutExternalPointer[c_char],
     size: c_size_t,
     nmemb: c_size_t,
-    userdata: MutExternalPointer[NoneType],
+    userdata: Optional[MutExternalPointer[NoneType]],
 ) abi("C") -> c_size_t:
     var realsize = size * nmemb
-    var buf = userdata.unsafe_bitcast[List[UInt8]]()
+    var buf = userdata.value().unsafe_bitcast[List[UInt8]]()
     buf[].extend(Span(unsafe_ptr=contents.unsafe_bitcast[UInt8](), length=Int(realsize)))
     return realsize
 
@@ -22,7 +22,7 @@ def _discard_callback(
     contents: MutExternalPointer[c_char],
     size: c_size_t,
     nmemb: c_size_t,
-    userdata: MutExternalPointer[NoneType],
+    userdata: Optional[MutExternalPointer[NoneType]],
 ) abi("C") -> c_size_t:
     return size * nmemb
 
@@ -32,11 +32,11 @@ def _debug_callback(
     kind: c_int,
     data: MutExternalPointer[c_char],
     size: c_size_t,
-    userdata: MutExternalPointer[NoneType],
+    userdata: Optional[MutExternalPointer[NoneType]],
 ) abi("C") -> c_int:
     # Keep only the request headers libcurl sends.
     if kind == CURLINFO_HEADER_OUT:
-        var buf = userdata.unsafe_bitcast[List[UInt8]]()
+        var buf = userdata.value().unsafe_bitcast[List[UInt8]]()
         buf[].extend(Span(unsafe_ptr=data.unsafe_bitcast[UInt8](), length=Int(size)))
     return 0
 

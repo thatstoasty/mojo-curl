@@ -5,7 +5,7 @@ from mojo_curl import CurlList, Easy
 
 
 def write_callback(
-    ptr: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: MutExternalPointer[NoneType]
+    ptr: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: Optional[MutExternalPointer[NoneType]]
 ) abi("C") -> c_size_t:
     print("write callback called with size:", size * nmemb)
     # The data is not NUL-terminated, so read exactly `size * nmemb` bytes.

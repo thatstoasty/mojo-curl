@@ -17,7 +17,7 @@ def _discard(
     contents: MutExternalPointer[c_char],
     size: c_size_t,
     nmemb: c_size_t,
-    userdata: MutExternalPointer[NoneType],
+    userdata: Optional[MutExternalPointer[NoneType]],
 ) abi("C") -> c_size_t:
     return size * nmemb
 
@@ -26,7 +26,7 @@ def _empty_read(
     buf: MutExternalPointer[c_char],
     size: c_size_t,
     nmemb: c_size_t,
-    userdata: MutExternalPointer[NoneType],
+    userdata: Optional[MutExternalPointer[NoneType]],
 ) abi("C") -> c_size_t:
     return 0  # EOF — empty body
 

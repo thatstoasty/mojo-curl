@@ -50,9 +50,9 @@ struct _Upload(Movable):
 
 
 def _read_upload(
-    buffer: MutExternalPointer[c_char], size: c_size_t, nitems: c_size_t, userdata: MutExternalPointer[NoneType]
+    buffer: MutExternalPointer[c_char], size: c_size_t, nitems: c_size_t, userdata: Optional[MutExternalPointer[NoneType]]
 ) abi("C") -> c_size_t:
-    var upload = userdata.unsafe_bitcast[_Upload]()
+    var upload = userdata.value().unsafe_bitcast[_Upload]()
     var count = min(Int(size * nitems), len(upload[].data) - upload[].position)
     for i in range(count):
         buffer.unsafe_offset(i)[] = c_char(upload[].data[upload[].position + i])
@@ -61,7 +61,7 @@ def _read_upload(
 
 
 def _discard(
-    contents: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: MutExternalPointer[NoneType]
+    contents: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: Optional[MutExternalPointer[NoneType]]
 ) abi("C") -> c_size_t:
     return size * nmemb
 
@@ -149,16 +149,16 @@ def test_mail_options_accepted() raises -> None:
 
 def _ssh_key(
     easy: CURL,
-    known: ImmExternalPointer[curl_khkey],
+    known: Optional[ImmExternalPointer[curl_khkey]],
     found: ImmExternalPointer[curl_khkey],
     key_match: curl_khmatch,
-    clientp: MutExternalPointer[NoneType],
+    clientp: Optional[MutExternalPointer[NoneType]],
 ) abi("C") -> c_int:
     return CURLKHSTAT_FINE
 
 
 def _ssh_host_key(
-    clientp: MutExternalPointer[NoneType], key_type: c_int, key: ImmExternalPointer[c_char], key_len: c_size_t
+    clientp: Optional[MutExternalPointer[NoneType]], key_type: c_int, key: ImmExternalPointer[c_char], key_len: c_size_t
 ) abi("C") -> c_int:
     return CURLKHMATCH_OK
 

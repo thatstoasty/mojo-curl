@@ -58,9 +58,13 @@ comptime time_t = Int64
 """Type alias for time type used in curl, typically representing seconds since the Unix epoch."""
 
 
-comptime curl_xferinfo_callback = def(MutExternalPointer[NoneType], curl_off_t, curl_off_t, curl_off_t, curl_off_t) abi(
-    "C"
-) thin -> c_int
+comptime CURL_PROGRESSFUNC_CONTINUE: c_int = 0x10000001
+"""This is a return code for the progress callback that, when returned,
+will signal libcurl to continue and run its default progress function."""
+
+comptime curl_xferinfo_callback = def(
+    Optional[MutExternalPointer[NoneType]], curl_off_t, curl_off_t, curl_off_t, curl_off_t
+) abi("C") thin -> c_int
 """This is the XFERINFOFUNCTION callback prototype. It was introduced
 in 7.32.0, avoids the use of floating point numbers and provides more
 detailed information."""
@@ -68,10 +72,13 @@ detailed information."""
 comptime CURL_WRITEFUNC_PAUSE: c_size_t = 0x10000001
 """This is a return code for the write callback that, when returned,
 will signal libcurl to pause receiving on the current transfer."""
+comptime CURL_WRITEFUNC_ERROR: c_size_t = 0xFFFFFFFF
+"""This is a return code for the write callback that, when returned,
+will signal an error from the callback and abort the transfer."""
 
-comptime curl_write_callback = def(MutExternalPointer[c_char], c_size_t, c_size_t, MutExternalPointer[NoneType]) abi(
-    "C"
-) thin -> c_size_t
+comptime curl_write_callback = def(
+    MutExternalPointer[c_char], c_size_t, c_size_t, Optional[MutExternalPointer[NoneType]]
+) abi("C") thin -> c_size_t
 """This is the prototype for the write callback function used by curl. It matches the `CURLOPT_WRITEFUNCTION` prototype and can also be used where a generic read/write signature is needed."""
 
 comptime curlfiletype = c_int
@@ -116,13 +123,13 @@ comptime CURLFINFOFLAG_KNOWN_HLINKCOUNT: c_uint = 1 << 7
 struct _fileinfo_strings:
     var time: MutExternalPointer[c_char]
     """Modification time of the file as a string."""
-    var perm: MutExternalPointer[c_char]
+    var perm: Optional[MutExternalPointer[c_char]]
     """Permissions of the file as a string."""
-    var user: MutExternalPointer[c_char]
+    var user: Optional[MutExternalPointer[c_char]]
     """User name of the file owner."""
-    var group: MutExternalPointer[c_char]
+    var group: Optional[MutExternalPointer[c_char]]
     """Group name of the file owner."""
-    var target: MutExternalPointer[c_char]
+    var target: Optional[MutExternalPointer[c_char]]
     """Pointer to the target file name of a symlink, if this file is a symlink."""
 
 
@@ -200,7 +207,7 @@ comptime CURL_CHUNK_BGN_FUNC_FAIL: c_long = 1
 comptime CURL_CHUNK_BGN_FUNC_SKIP: c_long = 2
 """Skip this chunk over. Note that if this is returned, then the CHUNK_END_FUNCTION callback will not be called for this chunk."""
 
-comptime curl_chunk_bgn_callback = def(ImmExternalPointer[NoneType], MutExternalPointer[NoneType], c_int) abi(
+comptime curl_chunk_bgn_callback = def(ImmExternalPointer[NoneType], Optional[MutExternalPointer[NoneType]], c_int) abi(
     "C"
 ) thin -> c_long
 """If splitting of data transfer is enabled, this callback is called before
@@ -213,7 +220,7 @@ comptime CURL_CHUNK_END_FUNC_OK: c_long = 0
 comptime CURL_CHUNK_END_FUNC_FAIL: c_long = 1
 """Indicates that the chunk processing should be aborted and the transfer should end with an error."""
 
-comptime curl_chunk_end_callback = def(MutExternalPointer[NoneType]) abi("C") thin -> c_long
+comptime curl_chunk_end_callback = def(Optional[MutExternalPointer[NoneType]]) abi("C") thin -> c_long
 """If splitting of data transfer is enabled this callback is called after
 download of an individual chunk finished.
 Note! After this callback was set then it have to be called FOR ALL chunks.
@@ -230,7 +237,7 @@ comptime CURL_FNMATCHFUNC_FAIL: c_int = 2
 """An error occurred."""
 
 comptime curl_fnmatch_callback = def(
-    MutExternalPointer[NoneType], ImmExternalPointer[c_char], ImmExternalPointer[c_char]
+    Optional[MutExternalPointer[NoneType]], ImmExternalPointer[c_char], ImmExternalPointer[c_char]
 ) abi("C") thin -> c_int
 """Callback type for wildcard downloading pattern matching. If the
 string matches the pattern, return CURL_FNMATCHFUNC_MATCH value, etc."""
@@ -245,7 +252,7 @@ comptime CURL_SEEKFUNC_CANTSEEK: c_int = 2
 """This is a return code for the seek callback that, when returned, will signal
 libcurl that seeking cannot be done, so libcurl might try other means instead."""
 
-comptime curl_seek_callback = def(MutExternalPointer[NoneType], curl_off_t, c_int) abi("C") thin -> c_int
+comptime curl_seek_callback = def(Optional[MutExternalPointer[NoneType]], curl_off_t, c_int) abi("C") thin -> c_int
 """This callback will be called when libcurl needs to seek in the input stream."""
 
 comptime CURL_READFUNC_ABORT: c_size_t = 0x10000000
@@ -254,9 +261,9 @@ will signal libcurl to abort the current transfer."""
 comptime CURL_READFUNC_PAUSE: c_size_t = 0x10000001
 """This is a return code for the read callback that, when returned,
 will signal libcurl to pause sending data on the current transfer."""
-comptime curl_read_callback = def(MutExternalPointer[c_char], c_size_t, c_size_t, MutExternalPointer[NoneType]) abi(
-    "C"
-) thin -> c_size_t
+comptime curl_read_callback = def(
+    MutExternalPointer[c_char], c_size_t, c_size_t, Optional[MutExternalPointer[NoneType]]
+) abi("C") thin -> c_size_t
 """This is the prototype for the read callback function used by curl. It matches the `CURLOPT_READFUNCTION` prototype, where the first argument is a writable buffer that the callback must fill."""
 
 comptime CURL_TRAILERFUNC_OK: c_int = 0
@@ -276,7 +283,9 @@ comptime CURL_SOCKOPT_ERROR: c_int = 1
 comptime CURL_SOCKOPT_ALREADY_CONNECTED: c_int = 2
 """Indicates that the socket is already connected."""
 
-comptime curl_sockopt_callback = def(MutExternalPointer[NoneType], curl_socket_t, curlsocktype) abi("C") thin -> c_int
+comptime curl_sockopt_callback = def(Optional[MutExternalPointer[NoneType]], curl_socket_t, curlsocktype) abi(
+    "C"
+) thin -> c_int
 """This callback will be called immediately after a socket is created by libcurl, and allows the application to set custom options on the socket. The callback should return CURL_SOCKOPT_OK if the options were set successfully, CURL_SOCKOPT_ERROR if there was an error and the transfer should be aborted, or CURL_SOCKOPT_ALREADY_CONNECTED if the socket is already connected."""
 
 
@@ -315,9 +324,9 @@ comptime CURLINFO_SSL_DATA_IN: curl_infotype = 5
 comptime CURLINFO_SSL_DATA_OUT: curl_infotype = 6
 """SSL data sent to the server."""
 
-comptime curl_debug_callback = def(CURL, c_int, MutExternalPointer[c_char], c_size_t, MutExternalPointer[NoneType]) abi(
-    "C"
-) thin -> c_int
+comptime curl_debug_callback = def(
+    CURL, c_int, MutExternalPointer[c_char], c_size_t, Optional[MutExternalPointer[NoneType]]
+) abi("C") thin -> c_int
 """This is the prototype for the debug callback function used by curl. It is used for `CURLOPT_DEBUGFUNCTION`."""
 
 comptime CURLE_OK: CURLcode = 0
@@ -509,16 +518,18 @@ comptime CURLE_HTTP2_STREAM: CURLcode = 92
 comptime CURLE_RECURSIVE_API_CALL: CURLcode = 93
 """Recursive API call."""
 
-comptime curl_ssl_ctx_callback = def(CURL, MutExternalPointer[NoneType], MutExternalPointer[NoneType]) abi(
+comptime curl_ssl_ctx_callback = def(CURL, MutExternalPointer[NoneType], Optional[MutExternalPointer[NoneType]]) abi(
     "C"
 ) thin -> CURLcode
 """Callback function for SSL context customization."""
 
-comptime curl_closesocket_callback = def(MutExternalPointer[NoneType], curl_socket_t) abi("C") thin -> c_int
+comptime curl_closesocket_callback = def(Optional[MutExternalPointer[NoneType]], curl_socket_t) abi("C") thin -> c_int
 """Callback for `CURLOPT_CLOSESOCKETFUNCTION`: close the socket, then return 0, or 1 on failure."""
 
 comptime curl_resolver_start_callback = def(
-    MutExternalPointer[NoneType], MutExternalPointer[NoneType], MutExternalPointer[NoneType]
+    Optional[MutExternalPointer[NoneType]],
+    Optional[MutExternalPointer[NoneType]],
+    Optional[MutExternalPointer[NoneType]],
 ) abi("C") thin -> c_int
 """Callback for `CURLOPT_RESOLVER_START_FUNCTION`, called before each name resolution starts.
 
@@ -526,7 +537,7 @@ Return 0 to continue, or any other value to abort the resolution.
 """
 
 comptime curl_prereq_callback = def(
-    MutExternalPointer[NoneType], MutExternalPointer[c_char], MutExternalPointer[c_char], c_int, c_int
+    Optional[MutExternalPointer[NoneType]], MutExternalPointer[c_char], MutExternalPointer[c_char], c_int, c_int
 ) abi("C") thin -> c_int
 """Callback for `CURLOPT_PREREQFUNCTION`, called after the connection is made and before the request is sent.
 
@@ -538,7 +549,7 @@ comptime CURL_PREREQFUNC_ABORT: c_int = 1
 """Returned by the prereq callback to abort the transfer."""
 
 comptime curl_trailer_callback = def(
-    MutExternalPointer[Optional[MutExternalPointer[curl_slist]]], MutExternalPointer[NoneType]
+    MutExternalPointer[Optional[MutExternalPointer[curl_slist]]], Optional[MutExternalPointer[NoneType]]
 ) abi("C") thin -> c_int
 """Callback for `CURLOPT_TRAILERFUNCTION`, which appends trailing headers to the list it is given.
 
@@ -580,13 +591,13 @@ struct curl_index:
     """The total number of entries to save."""
 
 
-comptime curl_hstsread_callback = def(CURL, MutExternalPointer[curl_hstsentry], MutExternalPointer[NoneType]) abi(
-    "C"
-) thin -> CURLSTScode
+comptime curl_hstsread_callback = def(
+    CURL, MutExternalPointer[curl_hstsentry], Optional[MutExternalPointer[NoneType]]
+) abi("C") thin -> CURLSTScode
 """Callback for `CURLOPT_HSTSREADFUNCTION`, which fills in one HSTS entry to load into libcurl's cache."""
 
 comptime curl_hstswrite_callback = def(
-    CURL, MutExternalPointer[curl_hstsentry], MutExternalPointer[curl_index], MutExternalPointer[NoneType]
+    CURL, MutExternalPointer[curl_hstsentry], MutExternalPointer[curl_index], Optional[MutExternalPointer[NoneType]]
 ) abi("C") thin -> CURLSTScode
 """Callback for `CURLOPT_HSTSWRITEFUNCTION`, called once for each HSTS cache entry to save."""
 
@@ -640,16 +651,20 @@ struct curl_khkey:
 
 
 comptime curl_sshkeycallback = def(
-    CURL, ImmExternalPointer[curl_khkey], ImmExternalPointer[curl_khkey], curl_khmatch, MutExternalPointer[NoneType]
+    CURL,
+    Optional[ImmExternalPointer[curl_khkey]],
+    ImmExternalPointer[curl_khkey],
+    curl_khmatch,
+    Optional[MutExternalPointer[NoneType]],
 ) abi("C") thin -> c_int
 """Callback for `CURLOPT_SSH_KEYFUNCTION`, which decides whether to accept the server's host key.
 
 Return one of the `CURLKHSTAT_*` values.
 """
 
-comptime curl_sshhostkeycallback = def(MutExternalPointer[NoneType], c_int, ImmExternalPointer[c_char], c_size_t) abi(
-    "C"
-) thin -> c_int
+comptime curl_sshhostkeycallback = def(
+    Optional[MutExternalPointer[NoneType]], c_int, ImmExternalPointer[c_char], c_size_t
+) abi("C") thin -> c_int
 """Callback for `CURLOPT_SSH_HOSTKEYFUNCTION`, which checks the server's host key.
 
 Return `CURLKHMATCH_OK` to accept the key, or any other value to reject it.
@@ -1874,11 +1889,13 @@ comptime CURL_LOCK_ACCESS_SHARED: curl_lock_access = 1
 comptime CURL_LOCK_ACCESS_SINGLE: curl_lock_access = 2
 """Single lock access."""
 
-comptime curl_lock_function = def(CURL, curl_lock_data, curl_lock_access, MutExternalPointer[NoneType]) abi(
+comptime curl_lock_function = def(CURL, curl_lock_data, curl_lock_access, Optional[MutExternalPointer[NoneType]]) abi(
     "C"
 ) thin -> NoneType
 """Callback function for locking shared resources."""
-comptime curl_unlock_function = def(CURL, curl_lock_data, MutExternalPointer[NoneType]) abi("C") thin -> NoneType
+comptime curl_unlock_function = def(CURL, curl_lock_data, Optional[MutExternalPointer[NoneType]]) abi(
+    "C"
+) thin -> NoneType
 """Callback function for unlocking shared resources."""
 
 comptime CURLSH = MutExternalPointer[NoneType]
@@ -2276,11 +2293,19 @@ comptime CURL_SOCKET_TIMEOUT: curl_socket_t = CURL_SOCKET_BAD
 """Socket timeout value."""
 
 comptime curl_socket_callback = def(
-    CURL, curl_socket_t, c_int, MutExternalPointer[NoneType], MutExternalPointer[NoneType]
+    CURL, curl_socket_t, c_int, Optional[MutExternalPointer[NoneType]], Optional[MutExternalPointer[NoneType]]
 ) abi("C") thin -> c_int
 """Callback function for socket event notifications in the multi interface."""
-comptime curl_multi_timer_callback = def(CURLM, c_long, MutExternalPointer[NoneType]) abi("C") thin -> c_int
+comptime curl_multi_timer_callback = def(CURLM, c_long, Optional[MutExternalPointer[NoneType]]) abi("C") thin -> c_int
 """Callback function for timer events in the multi interface."""
+
+# Return codes for CURLMOPT_PUSHFUNCTION
+comptime CURL_PUSH_OK: c_int = 0
+"""Accept the pushed HTTP/2 stream."""
+comptime CURL_PUSH_DENY: c_int = 1
+"""Deny the pushed HTTP/2 stream."""
+comptime CURL_PUSH_ERROROUT: c_int = 2
+"""Deny the pushed HTTP/2 stream and fail the whole connection."""
 
 comptime CURLMoption = c_int
 """Enumeration of multi interface options."""
@@ -2329,7 +2354,7 @@ comptime CURL_ERROR_SIZE: UInt = 256
 """Size of error message buffer."""
 
 comptime curl_opensocket_callback = def(
-    MutExternalPointer[NoneType], curlsocktype, MutExternalPointer[curl_sockaddr]
+    Optional[MutExternalPointer[NoneType]], curlsocktype, MutExternalPointer[curl_sockaddr]
 ) abi("C") thin -> curl_socket_t
 """Callback function for opening sockets."""
 comptime curlsocktype = c_int
