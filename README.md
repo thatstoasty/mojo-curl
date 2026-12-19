@@ -32,7 +32,7 @@ There's two ways to build `mojo-curl` from source: directly from the Git reposit
 Run the following commands in your terminal:
 
 ```bash
-pixi add mojo-curl --git "https://github.com/thatstoasty/mojo-curl.git" --tag "v0.6.0" && pixi install
+pixi add mojo-curl --git "https://github.com/thatstoasty/mojo-curl.git" --tag "v0.7.0" && pixi install
 ```
 
 #### Building from source: Local
@@ -175,9 +175,11 @@ def main() raises:
 
 | Method | Switched on by | Called to |
 | --- | --- | --- |
-| `on_body` | Always on | Receive a piece of the response body |
+| `on_body` | On unless `wants_body` is `False` | Receive a piece of the response body |
+| `ready_to_receive` | Like `on_body` | Ask whether `on_body` can take more data, or pause (only with `Multi`) |
 | `on_header` | `wants_header` | Receive one response header line |
 | `on_read`, `on_seek` | `wants_read` | Provide the data of an upload, and rewind it |
+| `ready_to_send` | `wants_read` | Ask whether `on_read` has data yet, or pause (only with `Multi`) |
 | `on_progress` | `wants_progress` | Report the bytes moved so far |
 | `on_debug` | `wants_debug` | Receive libcurl's verbose output |
 
@@ -210,6 +212,106 @@ def main() raises:
     _ = easy.url("https://httpbin.org/get").write_function(write_callback)
     easy.perform()
 ```
+
+### Running many transfers at once
+
+`Multi` runs any number of transfers at the same time on one thread. Give it each
+`Easy` with a `TransferHandler`, and it owns both until the transfer ends. `run`
+then passes each finished transfer to a closure:
+
+```mojo
+from mojo_curl import Easy, FinishedTransfer, Multi, TransferHandler
+
+struct Download(Movable, TransferHandler):
+    var body: List[UInt8]
+
+    def __init__(out self):
+        self.body = List[UInt8]()
+
+    def on_body(mut self, chunk: Span[UInt8, _]) raises:
+        self.body.extend(chunk)
+
+def main() raises:
+    var multi = Multi[Download]()
+    # Optional: transfers over the limit wait for a connection.
+    _ = multi.max_host_connections(4)
+    for path in ["get", "uuid", "ip"]:
+        var easy = Easy()
+        _ = easy.url(String("https://httpbin.org/", path))
+        _ = multi.add(easy^, Download())
+
+    def on_finished(mut multi: Multi[Download], var done: FinishedTransfer[Download]) raises:
+        if case .some(error) = done.error:
+            print("Transfer", done.id, "failed:", error)
+        else:
+            print(done.easy.effective_url(), done.easy.response_code(), len(done.handler.body), "bytes")
+
+    multi.run(on_finished)
+```
+
+One transfer failing, or its handler raising, does not affect the others. All
+transfers in a `Multi` use the same type of handler, and a slow handler holds up
+every transfer.
+
+The closure also gets the `Multi`, so it can `add` more transfers, such as a retry,
+or `cancel` others. While a transfer runs, `info(id)` tells how far it has come, with
+its times, addresses and sizes, and `handler(id)` gives access to its handler.
+
+To do other work in between, write the loop yourself with `perform`, `next_finished` and `poll`, as shown in
+[`examples/multi.mojo`](examples/multi.mojo). `poll` can also wait for your own sockets:
+pass it a list of `WaitSocket`.
+
+`pause(id)` holds a transfer back without closing its connection, and `resume(id)`
+continues it. A handler can also pause its own transfer: return `False` from
+`ready_to_receive` while it cannot take more data, or from `ready_to_send` while it
+has none to upload. libcurl keeps the data, and asks again after `resume(id)`. A
+transfer's `timeout` keeps counting while it is paused.
+
+Use a `Multi` from one thread at a time. Another thread can still interrupt `poll`,
+for example after it put work in a queue: give it a copy of `multi.waker()`, and call
+`wakeup()` on it. That is safe even if the `Multi` is already destroyed.
+
+To use callbacks set with `write_function` instead, leave out the type of handler
+and call `add(easy)`. As with `Easy`, nothing keeps the pointer given to
+`write_data` valid, and here it must stay valid until the transfer has ended:
+
+```mojo
+from std.ffi import c_char, c_size_t
+
+from mojo_curl import Easy, FinishedTransfer, Multi, NoHandler
+from mojo_curl.curl.types import MutExternalPointer
+
+def append(
+    ptr: MutExternalPointer[c_char],
+    size: c_size_t,
+    nmemb: c_size_t,
+    userdata: Optional[MutExternalPointer[NoneType]],
+) abi("C") -> c_size_t:
+    var data = Span(unsafe_ptr=ptr.unsafe_bitcast[UInt8](), length=Int(size * nmemb))
+    userdata.value().unsafe_bitcast[List[UInt8]]()[].extend(data)
+    return size * nmemb
+
+def main() raises:
+    var body = List[UInt8]()
+    var multi = Multi()
+    var easy = Easy()
+    _ = easy.url("https://httpbin.org/get").write_function(append)
+    _ = easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    _ = multi.add(easy^)
+
+    def on_finished(mut multi: Multi[NoHandler], var done: FinishedTransfer[NoHandler]) raises:
+        done.raise_if_error()
+
+    multi.run(on_finished)
+    # Using `body` after `run` keeps it alive while the transfer runs.
+    print(String(from_utf8_lossy=body))
+```
+
+Two parts of libcurl's multi interface are not supported yet, and may be added later:
+
+- **Event loops:** driving a `Multi` from your own event loop, such as epoll or
+  kqueue, with `curl_multi_socket_action` and the socket and timer callbacks.
+- **Mixed handlers:** transfers with different types of handler in one `Multi`.
 
 ### Setting custom HTTP headers
 
@@ -374,6 +476,7 @@ mojo-curl reports failures by raising typed errors, all exported from `mojo_curl
 | `CurlError` | `perform()`, every option setter, and numeric info getters such as `response_code()` and `total_time()` | libcurl returned an error code. `.code` is the `Result` (libcurl's `CURLcode`), such as `Result.COULDNT_CONNECT`, and printing the error includes libcurl's description. |
 | `InfoError` | string info getters such as `effective_url()`, `redirect_url()`, `content_type()` | Either `.curl(CurlError)`, or `.unavailable(InfoUnavailableError)` when libcurl has no value, for example `redirect_url()` without a redirect. |
 | `HeaderError` | `header()` | The header is missing, `index` is out of range, or libcurl failed. `.result()` gives the `CurlHeaderResult`. |
+| `MultiError` | `Multi` methods | The `Multi` itself failed. How each transfer ended is in `FinishedTransfer.error`. |
 | `OutOfMemoryError` | `CurlList.append()`, the `CurlList` constructors, `escape()` | libcurl could not allocate memory. |
 
 All of them are `Writable`, so a function declared plain `raises` can call these

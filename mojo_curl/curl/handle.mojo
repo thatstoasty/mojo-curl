@@ -3,10 +3,13 @@
 from mojo_curl.curl.error import LibraryLoadError, LibraryOpenError, LibraryPathNotSetError, SymbolNotFoundError
 from mojo_curl.curl.types import (
     CURL,
+    CURLM,
     CURLSH,
     CURLU,
     CURLcode,
     CURLHcode,
+    CURLMcode,
+    CURLMsg,
     CURLSHcode,
     CURLUcode,
     ImmExternalPointer,
@@ -117,6 +120,8 @@ struct curl_handle(Movable):
     """`curl_easy_setopt`."""
     var _curl_easy_getinfo: _DLCallable[CURLcode, ImmUntrackedOrigin]
     """`curl_easy_getinfo`."""
+    var _curl_easy_pause: _DLCallable[CURLcode, ImmUntrackedOrigin]
+    """`curl_easy_pause`."""
     var _curl_easy_perform: _DLCallable[CURLcode, ImmUntrackedOrigin]
     """`curl_easy_perform`."""
     var _curl_easy_cleanup: _DLCallable[NoneType, ImmUntrackedOrigin]
@@ -173,6 +178,26 @@ struct curl_handle(Movable):
     """`curl_share_cleanup`."""
     var _curl_share_strerror: _DLCallable[ImmExternalPointer[c_char], ImmUntrackedOrigin]
     """`curl_share_strerror`."""
+    var _curl_multi_init: _DLCallable[Optional[CURLM], ImmUntrackedOrigin]
+    """`curl_multi_init`."""
+    var _curl_multi_cleanup: _DLCallable[CURLMcode, ImmUntrackedOrigin]
+    """`curl_multi_cleanup`."""
+    var _curl_multi_add_handle: _DLCallable[CURLMcode, ImmUntrackedOrigin]
+    """`curl_multi_add_handle`."""
+    var _curl_multi_remove_handle: _DLCallable[CURLMcode, ImmUntrackedOrigin]
+    """`curl_multi_remove_handle`."""
+    var _curl_multi_perform: _DLCallable[CURLMcode, ImmUntrackedOrigin]
+    """`curl_multi_perform`."""
+    var _curl_multi_poll: _DLCallable[CURLMcode, ImmUntrackedOrigin]
+    """`curl_multi_poll`."""
+    var _curl_multi_wakeup: _DLCallable[CURLMcode, ImmUntrackedOrigin]
+    """`curl_multi_wakeup`."""
+    var _curl_multi_info_read: _DLCallable[Optional[MutExternalPointer[CURLMsg]], ImmUntrackedOrigin]
+    """`curl_multi_info_read`."""
+    var _curl_multi_setopt: _DLCallable[CURLMcode, ImmUntrackedOrigin]
+    """`curl_multi_setopt`."""
+    var _curl_multi_strerror: _DLCallable[ImmExternalPointer[c_char], ImmUntrackedOrigin]
+    """`curl_multi_strerror`."""
     var _curl_url: _DLCallable[Optional[CURLU], ImmUntrackedOrigin]
     """`curl_url`."""
     var _curl_url_cleanup: _DLCallable[NoneType, ImmUntrackedOrigin]
@@ -203,6 +228,7 @@ struct curl_handle(Movable):
             self._curl_easy_init = _resolve[Optional[CURL]](self.lib, "curl_easy_init")
             self._curl_easy_setopt = _resolve[CURLcode](self.lib, "curl_easy_setopt")
             self._curl_easy_getinfo = _resolve[CURLcode](self.lib, "curl_easy_getinfo")
+            self._curl_easy_pause = _resolve[CURLcode](self.lib, "curl_easy_pause")
             self._curl_easy_perform = _resolve[CURLcode](self.lib, "curl_easy_perform")
             self._curl_easy_cleanup = _resolve[NoneType](self.lib, "curl_easy_cleanup")
             self._curl_easy_strerror = _resolve[ImmExternalPointer[c_char]](self.lib, "curl_easy_strerror")
@@ -235,6 +261,18 @@ struct curl_handle(Movable):
             self._curl_share_setopt = _resolve[CURLSHcode](self.lib, "curl_share_setopt")
             self._curl_share_cleanup = _resolve[CURLSHcode](self.lib, "curl_share_cleanup")
             self._curl_share_strerror = _resolve[ImmExternalPointer[c_char]](self.lib, "curl_share_strerror")
+            self._curl_multi_init = _resolve[Optional[CURLM]](self.lib, "curl_multi_init")
+            self._curl_multi_cleanup = _resolve[CURLMcode](self.lib, "curl_multi_cleanup")
+            self._curl_multi_add_handle = _resolve[CURLMcode](self.lib, "curl_multi_add_handle")
+            self._curl_multi_remove_handle = _resolve[CURLMcode](self.lib, "curl_multi_remove_handle")
+            self._curl_multi_perform = _resolve[CURLMcode](self.lib, "curl_multi_perform")
+            self._curl_multi_poll = _resolve[CURLMcode](self.lib, "curl_multi_poll")
+            self._curl_multi_wakeup = _resolve[CURLMcode](self.lib, "curl_multi_wakeup")
+            self._curl_multi_info_read = _resolve[Optional[MutExternalPointer[CURLMsg]]](
+                self.lib, "curl_multi_info_read"
+            )
+            self._curl_multi_setopt = _resolve[CURLMcode](self.lib, "curl_multi_setopt")
+            self._curl_multi_strerror = _resolve[ImmExternalPointer[c_char]](self.lib, "curl_multi_strerror")
             self._curl_url = _resolve[Optional[CURLU]](self.lib, "curl_url")
             self._curl_url_cleanup = _resolve[NoneType](self.lib, "curl_url_cleanup")
             self._curl_url_dup = _resolve[Optional[CURLU]](self.lib, "curl_url_dup")

@@ -9,6 +9,8 @@ on:
       - pixi.lock
       - pixi.toml
       - scripts/cabi_check.py
+      - scripts/lsan.supp
+      - scripts/memory_check.py
 
 permissions:
   contents: read
@@ -59,3 +61,6 @@ jobs:
 
       - name: Run tests
         run: pixi run tests -D ASSERT=all -D "TEST_ENDPOINT=$TEST_ENDPOINT"
+
+      - name: Check for memory errors and leaks
+        run: pixi run leak_check -D ASSERT=all -D "TEST_ENDPOINT=$TEST_ENDPOINT"

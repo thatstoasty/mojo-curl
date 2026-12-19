@@ -8,6 +8,30 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
 
 ## [Unreleased]
 
+### Added
+
+- `Multi`, which runs many transfers at once on one thread. It owns each `Easy`
+  and its `TransferHandler` until the transfer ends, then returns them in a
+  `FinishedTransfer`. Transfers can be cancelled, and connection limits and
+  multiplexing can be set. `MultiError`, `MultiHandler`, `TransferId` and
+  `CancelledTransfer` are the other types it uses. `Multi()` without a type of
+  handler keeps the callbacks set on each handle, such as with `write_function`.
+  `handler(id)` and `info(id)` look inside a running transfer, and `poll` can also
+  wait for other sockets, given as `WaitSocket`. `pause(id)` and `resume(id)` hold
+  a transfer back, and a handler can pause its own transfer with
+  `TransferHandler.ready_to_receive` and `ready_to_send`. `waker()` returns a `MultiWaker`, which makes `poll` return
+  early from another thread.
+- `TransferHandler.wants_body`, which can be set to `False` to keep the handle's
+  own write callback, and `NoHandler`, which sets no callbacks at all.
+- In `mojo_curl.curl.functions`, `curl_easy_pause` and the `curl_multi_*`
+  functions `Multi` uses. In `mojo_curl.curl.types`, the missing `CURLM_*`,
+  `CURLMOPT_*`, `CURLMNWC_*` and `CURLPAUSE_*` constants.
+
+### Changed
+
+- `CURLMsg.data` is now an `Int` holding the bytes of the C union, instead of a
+  pointer that could not be null. Read the transfer's code with `CURLMsg.result()`.
+
 ## [0.6.0] - Unreleased
 
 ### Added

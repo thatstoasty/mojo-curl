@@ -2210,6 +2210,10 @@ comptime CURLPAUSE_SEND: c_int = 1 << 2
 """Pause sending data."""
 comptime CURLPAUSE_SEND_CONT: c_int = 0
 """Continue sending data."""
+comptime CURLPAUSE_ALL: c_int = CURLPAUSE_RECV | CURLPAUSE_SEND
+"""Pause both directions."""
+comptime CURLPAUSE_CONT: c_int = CURLPAUSE_RECV_CONT | CURLPAUSE_SEND_CONT
+"""Continue both directions."""
 
 comptime CURLM = MutExternalPointer[NoneType]
 """Opaque pointer type for CURL multi handles."""
@@ -2234,6 +2238,16 @@ comptime CURLM_UNKNOWN_OPTION: CURLMcode = 6
 """Unknown multi option."""
 comptime CURLM_ADDED_ALREADY: CURLMcode = 7
 """Handle already added."""
+comptime CURLM_RECURSIVE_API_CALL: CURLMcode = 8
+"""The function was called from inside a libcurl callback."""
+comptime CURLM_WAKEUP_FAILURE: CURLMcode = 9
+"""Wakeup is unavailable or failed."""
+comptime CURLM_BAD_FUNCTION_ARGUMENT: CURLMcode = 10
+"""A function was called with a bad argument."""
+comptime CURLM_ABORTED_BY_CALLBACK: CURLMcode = 11
+"""A multi callback returned an error."""
+comptime CURLM_UNRECOVERABLE_POLL: CURLMcode = 12
+"""Polling failed in a way that cannot be recovered from."""
 
 comptime CURLMSG = c_int
 """Enumeration of multi interface message types."""
@@ -2250,8 +2264,17 @@ struct CURLMsg:
     """The message type, currently only CURLMSG_DONE is used."""
     var easy_handle: MutExternalPointer[NoneType]
     """Pointer to the easy handle that completed the transfer."""
-    var data: MutExternalPointer[NoneType]
-    """Pointer to private data associated with the transfer, set by the application when the handle was added to the multi handle."""
+    var data: Int
+    """The C union of a `void *` and the transfer's `CURLcode`. Read the code with `result`."""
+
+    def result(self) -> CURLcode:
+        """Returns the transfer's result, which is set when `msg` is `CURLMSG_DONE`.
+
+        Returns:
+            The `CURLcode` of the transfer.
+        """
+        # The code is the union's first 4 bytes. libcurl leaves the rest unset.
+        return Pointer(to=self.data).unsafe_bitcast[CURLcode]()[]
 
 
 comptime CURL_WAIT_POLLIN: c_short = 0x1
@@ -2262,7 +2285,8 @@ comptime CURL_WAIT_POLLOUT: c_short = 0x4
 """Wait for output readiness."""
 
 
-struct curl_waitfd:
+@fieldwise_init
+struct curl_waitfd(ImplicitlyCopyable):
     """Structure used to specify a file descriptor and the events to wait for in the multi interface."""
 
     var fd: curl_socket_t
@@ -2341,6 +2365,23 @@ comptime CURLMOPT_PUSHDATA: CURLMoption = CURLOPTTYPE_OBJECTPOINT + 15
 """Data for push callback."""
 comptime CURLMOPT_MAX_CONCURRENT_STREAMS: CURLMoption = CURLOPTTYPE_LONG + 16
 """Maximum concurrent streams."""
+comptime CURLMOPT_NETWORK_CHANGED: CURLMoption = CURLOPTTYPE_LONG + 17
+"""Signal that the network changed, with `CURLMNWC_*` flags."""
+comptime CURLMOPT_NOTIFYFUNCTION: CURLMoption = CURLOPTTYPE_FUNCTIONPOINT + 18
+"""Notify callback function."""
+comptime CURLMOPT_NOTIFYDATA: CURLMoption = CURLOPTTYPE_OBJECTPOINT + 19
+"""Data for notify callback."""
+comptime CURLMOPT_RESOLVE_THREADS_MAX: CURLMoption = CURLOPTTYPE_LONG + 20
+"""Maximum number of threads the threaded DNS resolver uses."""
+comptime CURLMOPT_QUICK_EXIT: CURLMoption = CURLOPTTYPE_LONG + 21
+"""Whether cleanup skips waiting for threads."""
+
+comptime CURLMNWC_CLEAR_ALL: c_long = 1 << 0
+"""Clear everything associated with the network."""
+comptime CURLMNWC_CLEAR_CONNS: c_long = 1 << 1
+"""Do not reuse existing connections."""
+comptime CURLMNWC_CLEAR_DNS: c_long = 1 << 2
+"""Clear the DNS cache."""
 
 # These enums are for use with the CURLMOPT_PIPELINING option.
 comptime CURLPIPE_NOTHING: c_long = 0

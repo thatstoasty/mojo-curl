@@ -445,5 +445,33 @@ def test_raises_curl_error() raises -> None:
     assert_equal(handler.lines, 0)
 
 
+struct _NeverReady(TransferHandler):
+    """Asks to pause receiving or sending."""
+
+    comptime wants_read = True
+    var receive: Bool
+
+    def __init__(out self, *, receive: Bool):
+        self.receive = receive
+
+    def ready_to_receive(mut self, size: Int) raises -> Bool:
+        return self.receive
+
+    def ready_to_send(mut self) raises -> Bool:
+        return False
+
+
+def test_pausing_fails_without_multi() raises -> None:
+    # Nothing could resume the transfer, so it must fail rather than hang.
+    comptime MESSAGE = "The handler paused the transfer, but only a Multi can resume it"
+    var receiver = _NeverReady(receive=False)
+    var easy = Easy()
+    _ = easy.url(TEST_ENDPOINT + "/bytes/100")
+    assert_equal(_callback_error(easy, receiver), MESSAGE)
+    var sender = _NeverReady(receive=True)
+    _ = easy.url(TEST_ENDPOINT + "/put").upload().read_file_size(1)
+    assert_equal(_callback_error(easy, sender), MESSAGE)
+
+
 def main() raises -> None:
     run_suite(TestSuite.discover_tests[__functions_in_module()]())
