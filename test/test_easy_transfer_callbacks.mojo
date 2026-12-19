@@ -44,7 +44,7 @@ def _host() -> String:
 
 
 def _discard(
-    contents: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: MutExternalPointer[NoneType]
+    contents: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: Optional[MutExternalPointer[NoneType]]
 ) abi("C") -> c_size_t:
     return size * nmemb
 
@@ -61,22 +61,22 @@ def _expect_error(mut easy: Easy, code: Result) raises -> None:
 # ── progress ──────────────────────────────────────────────────────────────────
 
 def _count_progress(
-    clientp: MutExternalPointer[NoneType], dltotal: curl_off_t, dlnow: curl_off_t, ultotal: curl_off_t, ulnow: curl_off_t
+    clientp: Optional[MutExternalPointer[NoneType]], dltotal: curl_off_t, dlnow: curl_off_t, ultotal: curl_off_t, ulnow: curl_off_t
 ) abi("C") -> c_int:
-    clientp.unsafe_bitcast[Int]()[] += 1
+    clientp.value().unsafe_bitcast[Int]()[] += 1
     return 0
 
 
 def _abort_progress(
-    clientp: MutExternalPointer[NoneType], dltotal: curl_off_t, dlnow: curl_off_t, ultotal: curl_off_t, ulnow: curl_off_t
+    clientp: Optional[MutExternalPointer[NoneType]], dltotal: curl_off_t, dlnow: curl_off_t, ultotal: curl_off_t, ulnow: curl_off_t
 ) abi("C") -> c_int:
     return 1
 
 
 def _continue_progress(
-    clientp: MutExternalPointer[NoneType], dltotal: curl_off_t, dlnow: curl_off_t, ultotal: curl_off_t, ulnow: curl_off_t
+    clientp: Optional[MutExternalPointer[NoneType]], dltotal: curl_off_t, dlnow: curl_off_t, ultotal: curl_off_t, ulnow: curl_off_t
 ) abi("C") -> c_int:
-    clientp.unsafe_bitcast[Int]()[] += 1
+    clientp.value().unsafe_bitcast[Int]()[] += 1
     return CURL_PROGRESSFUNC_CONTINUE
 
 
@@ -118,7 +118,7 @@ def test_progress_function_can_abort() raises -> None:
 # ── write ─────────────────────────────────────────────────────────────────────
 
 def _fail_write(
-    contents: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: MutExternalPointer[NoneType]
+    contents: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: Optional[MutExternalPointer[NoneType]]
 ) abi("C") -> c_size_t:
     return CURL_WRITEFUNC_ERROR
 
@@ -143,9 +143,9 @@ struct _Upload(Movable):
 
 
 def _read_upload(
-    buffer: MutExternalPointer[c_char], size: c_size_t, nitems: c_size_t, userdata: MutExternalPointer[NoneType]
+    buffer: MutExternalPointer[c_char], size: c_size_t, nitems: c_size_t, userdata: Optional[MutExternalPointer[NoneType]]
 ) abi("C") -> c_size_t:
-    var upload = userdata.unsafe_bitcast[_Upload]()
+    var upload = userdata.value().unsafe_bitcast[_Upload]()
     var count = min(Int(size * nitems), len(upload[].data) - upload[].position)
     for i in range(count):
         buffer.unsafe_offset(i)[] = c_char(upload[].data[upload[].position + i])
@@ -153,8 +153,8 @@ def _read_upload(
     return c_size_t(count)
 
 
-def _seek_upload(userdata: MutExternalPointer[NoneType], offset: curl_off_t, origin: c_int) abi("C") -> c_int:
-    var upload = userdata.unsafe_bitcast[_Upload]()
+def _seek_upload(userdata: Optional[MutExternalPointer[NoneType]], offset: curl_off_t, origin: c_int) abi("C") -> c_int:
+    var upload = userdata.value().unsafe_bitcast[_Upload]()
     upload[].position = Int(offset)
     upload[].seeks += 1
     return CURL_SEEKFUNC_OK
@@ -181,8 +181,8 @@ def test_seek_function_rewinds_upload_on_redirect() raises -> None:
 
 # ── sockets ───────────────────────────────────────────────────────────────────
 
-def _count_sockopt(clientp: MutExternalPointer[NoneType], fd: curl_socket_t, purpose: curlsocktype) abi("C") -> c_int:
-    clientp.unsafe_bitcast[Int]()[] += 1
+def _count_sockopt(clientp: Optional[MutExternalPointer[NoneType]], fd: curl_socket_t, purpose: curlsocktype) abi("C") -> c_int:
+    clientp.value().unsafe_bitcast[Int]()[] += 1
     return CURL_SOCKOPT_OK
 
 
@@ -206,14 +206,14 @@ struct _Sockets(Movable):
 
 
 def _open_socket(
-    clientp: MutExternalPointer[NoneType], purpose: curlsocktype, address: MutExternalPointer[curl_sockaddr]
+    clientp: Optional[MutExternalPointer[NoneType]], purpose: curlsocktype, address: MutExternalPointer[curl_sockaddr]
 ) abi("C") -> curl_socket_t:
-    clientp.unsafe_bitcast[_Sockets]()[].opened += 1
+    clientp.value().unsafe_bitcast[_Sockets]()[].opened += 1
     return external_call["socket", c_int](address[].family, address[].socktype, address[].protocol)
 
 
-def _close_socket(clientp: MutExternalPointer[NoneType], fd: curl_socket_t) abi("C") -> c_int:
-    clientp.unsafe_bitcast[_Sockets]()[].closed += 1
+def _close_socket(clientp: Optional[MutExternalPointer[NoneType]], fd: curl_socket_t) abi("C") -> c_int:
+    clientp.value().unsafe_bitcast[_Sockets]()[].closed += 1
     return external_call["close", c_int](fd)
 
 
@@ -239,18 +239,18 @@ def test_open_and_close_socket_functions_called() raises -> None:
 # ── request lifecycle ─────────────────────────────────────────────────────────
 
 def _record_prereq(
-    clientp: MutExternalPointer[NoneType],
+    clientp: Optional[MutExternalPointer[NoneType]],
     primary_ip: MutExternalPointer[c_char],
     local_ip: MutExternalPointer[c_char],
     primary_port: c_int,
     local_port: c_int,
 ) abi("C") -> c_int:
-    clientp.unsafe_bitcast[Int]()[] = Int(primary_port)
+    clientp.value().unsafe_bitcast[Int]()[] = Int(primary_port)
     return CURL_PREREQFUNC_OK
 
 
 def _abort_prereq(
-    clientp: MutExternalPointer[NoneType],
+    clientp: Optional[MutExternalPointer[NoneType]],
     primary_ip: MutExternalPointer[c_char],
     local_ip: MutExternalPointer[c_char],
     primary_port: c_int,
@@ -279,9 +279,9 @@ def test_prereq_function_can_abort() raises -> None:
 
 
 def _count_resolver_start(
-    resolver_state: MutExternalPointer[NoneType], reserved: MutExternalPointer[NoneType], userdata: MutExternalPointer[NoneType]
+    resolver_state: Optional[MutExternalPointer[NoneType]], reserved: Optional[MutExternalPointer[NoneType]], userdata: Optional[MutExternalPointer[NoneType]]
 ) abi("C") -> c_int:
-    userdata.unsafe_bitcast[Int]()[] += 1
+    userdata.value().unsafe_bitcast[Int]()[] += 1
     return 0
 
 
@@ -301,12 +301,12 @@ def test_resolver_start_function_called() raises -> None:
 # ── trailers ──────────────────────────────────────────────────────────────────
 
 def _add_trailer(
-    list: MutExternalPointer[Optional[MutExternalPointer[curl_slist]]], userdata: MutExternalPointer[NoneType]
+    list: MutExternalPointer[Optional[MutExternalPointer[curl_slist]]], userdata: Optional[MutExternalPointer[NoneType]]
 ) abi("C") -> c_int:
     var header = String("X-Trailer: yes")
     # libcurl copies the string.
     list[] = curl_slist_append(list[], header.as_c_string_span().ptr())
-    userdata.unsafe_bitcast[Int]()[] += 1
+    userdata.value().unsafe_bitcast[Int]()[] += 1
     return CURL_TRAILERFUNC_OK
 
 
@@ -344,10 +344,10 @@ struct _Hsts(Movable):
         self.saw_host = False
 
 
-def _read_hsts(easy: CURL, entry: MutExternalPointer[curl_hstsentry], userp: MutExternalPointer[NoneType]) abi(
+def _read_hsts(easy: CURL, entry: MutExternalPointer[curl_hstsentry], userp: Optional[MutExternalPointer[NoneType]]) abi(
     "C"
 ) -> CURLSTScode:
-    var state = userp.unsafe_bitcast[_Hsts]()
+    var state = userp.value().unsafe_bitcast[_Hsts]()
     state[].calls += 1
     if state[].calls > 1:
         return CURLSTS_DONE
@@ -367,9 +367,9 @@ def _write_hsts(
     easy: CURL,
     entry: MutExternalPointer[curl_hstsentry],
     index: MutExternalPointer[curl_index],
-    userp: MutExternalPointer[NoneType],
+    userp: Optional[MutExternalPointer[NoneType]],
 ) abi("C") -> CURLSTScode:
-    var state = userp.unsafe_bitcast[_Hsts]()
+    var state = userp.value().unsafe_bitcast[_Hsts]()
     state[].calls += 1
     var name = String(CStringSpan(unsafe_from_ptr=entry[].name))
     if name == state[].host:
@@ -415,10 +415,10 @@ def test_hsts_write_function_saves_entry() raises -> None:
 
 # ── TLS context and wildcard transfers ────────────────────────────────────────
 
-def _count_ssl_ctx(curl: CURL, ssl_ctx: MutExternalPointer[NoneType], userptr: MutExternalPointer[NoneType]) abi(
+def _count_ssl_ctx(curl: CURL, ssl_ctx: MutExternalPointer[NoneType], userptr: Optional[MutExternalPointer[NoneType]]) abi(
     "C"
 ) -> CURLcode:
-    userptr.unsafe_bitcast[Int]()[] += 1
+    userptr.value().unsafe_bitcast[Int]()[] += 1
     return 0
 
 
@@ -440,17 +440,17 @@ def test_ssl_ctx_function_allows_connection() raises -> None:
     assert_equal(easy.response_code(), 200)
 
 
-def _chunk_begin(transfer_info: ImmExternalPointer[NoneType], ptr: MutExternalPointer[NoneType], remains: c_int) abi(
+def _chunk_begin(transfer_info: ImmExternalPointer[NoneType], ptr: Optional[MutExternalPointer[NoneType]], remains: c_int) abi(
     "C"
 ) -> c_long:
     return CURL_CHUNK_BGN_FUNC_OK
 
 
-def _chunk_end(ptr: MutExternalPointer[NoneType]) abi("C") -> c_long:
+def _chunk_end(ptr: Optional[MutExternalPointer[NoneType]]) abi("C") -> c_long:
     return CURL_CHUNK_END_FUNC_OK
 
 
-def _fnmatch(ptr: MutExternalPointer[NoneType], pattern: ImmExternalPointer[c_char], string: ImmExternalPointer[c_char]) abi(
+def _fnmatch(ptr: Optional[MutExternalPointer[NoneType]], pattern: ImmExternalPointer[c_char], string: ImmExternalPointer[c_char]) abi(
     "C"
 ) -> c_int:
     return CURL_FNMATCHFUNC_MATCH

@@ -102,6 +102,28 @@ union InfoError(Copyable, Writable):
                 writer.write(e)
 
 
+union TransferError(Copyable, Writable):
+    """Why a transfer run with `Easy.perform_with` failed."""
+
+    case curl(CurlError)
+    """libcurl reported a failure."""
+
+    case callback(Error)
+    """The callback raised this error, which aborted the transfer."""
+
+    def write_to(self, mut writer: Some[Writer]):
+        """Writes the underlying error.
+
+        Args:
+            writer: The writer to write to.
+        """
+        match self:
+            case .curl(e):
+                writer.write(e)
+            case .callback(e):
+                writer.write(e)
+
+
 @fieldwise_init
 struct EasyInitError(Copyable, Writable):
     """`curl_easy_init` could not create an easy handle.

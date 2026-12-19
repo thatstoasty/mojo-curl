@@ -1,8 +1,17 @@
 """`libcurl` bindings for Mojo!"""
 
 from mojo_curl.auth import Auth, GSSAPIDelegation, HTTPSigAlgorithm, SSHAuth
+from mojo_curl.callbacks import WriteCallback
 from mojo_curl.easy import Easy
-from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, InfoUnavailableError, OutOfMemoryError
+from mojo_curl.error import (
+    CurlError,
+    EasyInitError,
+    HeaderError,
+    InfoError,
+    InfoUnavailableError,
+    OutOfMemoryError,
+    TransferError,
+)
 from mojo_curl.ftp import FTPSSLCCC, FTPCreateDirs, FTPFileMethod, FTPSSLAuth
 from mojo_curl.header import CurlHeaderResult, HeaderOrigin
 from mojo_curl.http import AltSvcControl, HeaderOption, HSTSControl, HTTPVersion, TimeCondition, WSOption

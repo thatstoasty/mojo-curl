@@ -2,6 +2,7 @@
 
 from mojo_curl._easy import InnerEasy
 from mojo_curl.auth import Auth, GSSAPIDelegation, HTTPSigAlgorithm, SSHAuth
+from mojo_curl.callbacks import WriteCallback, _discard_body, _write_trampoline, _WriteState
 from mojo_curl.curl.types import (
     CURL_ERROR_SIZE,
     CURLOPTTYPE_FUNCTIONPOINT,
@@ -30,7 +31,7 @@ from mojo_curl.curl.types import (
     curl_write_callback,
     curl_xferinfo_callback,
 )
-from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, OutOfMemoryError
+from mojo_curl.error import CurlError, EasyInitError, HeaderError, InfoError, OutOfMemoryError, TransferError
 from mojo_curl.ftp import FTPSSLCCC, FTPCreateDirs, FTPFileMethod, FTPSSLAuth
 from mojo_curl.header import HeaderOrigin
 from mojo_curl.http import AltSvcControl, HeaderOption, HSTSControl, HTTPVersion, TimeCondition, WSOption
@@ -492,6 +493,63 @@ struct Easy(Movable):
         var result = self.inner.perform()
         if result != Result.OK:
             raise CurlError(result, self._error_detail())
+
+    def perform_with[F: WriteCallback](mut self, callback: F) raises TransferError:
+        """Perform a blocking file transfer, passing the response body to a closure.
+
+        The closure captures whatever it needs, so there is no user data pointer to set or cast,
+        and everything it captures stays alive until the transfer ends:
+
+        ```mojo
+        from mojo_curl import Easy
+
+        def main() raises:
+            var body = List[UInt8]()
+
+            def on_body(chunk: Span[UInt8, _]) raises {mut body}:
+                body.extend(chunk)
+
+            var easy = Easy()
+            _ = easy.url("https://httpbin.org/get")
+            easy.perform_with(on_body)
+        ```
+
+        The closure is called with each piece of the body as it arrives. A piece may be of any size,
+        and is only valid during the call. To abort the transfer, raise an error from the closure. A
+        closure with captures must be marked `raises`, even if it never raises.
+
+        This replaces the callback and data set with `write_function` and `write_data`. Afterwards
+        neither is set, and a plain `perform()` discards the body until `write_function` is called
+        again or the handle is `reset`.
+
+        If `header_data` is set without `header_function`, libcurl passes headers and that pointer
+        to the write callback, which would misread it. Set both or neither.
+
+        Parameters:
+            F: The closure's type.
+
+        Args:
+            callback: The closure that receives the body.
+
+        Raises:
+            TransferError: `callback` with the closure's own error if it raised, or `curl` if the
+                transfer failed for another reason.
+        """
+        var state = _WriteState(callback)
+        try:
+            _ = self.set_callback[Option.WRITE_FUNCTION](_write_trampoline[F, origin_of(callback)])
+            _ = self.set_option(Option.WRITE_DATA, Optional(Pointer(to=state).unsafe_bitcast[NoneType]()))
+            self.perform()
+        except e:
+            if state.error:
+                raise TransferError.callback(state.error.take())
+            raise TransferError.curl(e^)
+        finally:
+            # `state` is about to be destroyed, so libcurl must not keep a pointer to it. Setting
+            # the function to null would bring back libcurl's `fwrite`, which crashes on null data.
+            # These options only store a pointer, so they cannot fail.
+            _ = self.inner.set_callback(Option.WRITE_FUNCTION, _discard_body)
+            _ = self.inner.set_option(Option.WRITE_DATA, Optional[MutExternalPointer[NoneType]](None))
 
     def upkeep(mut self) raises CurlError:
         """Send keep-alive messages on this handle's idle connections, if any are due.

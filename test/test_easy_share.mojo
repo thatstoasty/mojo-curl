@@ -7,15 +7,15 @@ from mojo_curl import URL, CurlError, Easy, Result, Share, ShareData, URLPart
 
 
 def _collect(
-    contents: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: MutExternalPointer[NoneType]
+    contents: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: Optional[MutExternalPointer[NoneType]]
 ) abi("C") -> c_size_t:
-    var buffer = userdata.unsafe_bitcast[List[UInt8]]()
+    var buffer = userdata.value().unsafe_bitcast[List[UInt8]]()
     buffer[].extend(Span(unsafe_ptr=contents.unsafe_bitcast[UInt8](), length=Int(size * nmemb)))
     return size * nmemb
 
 
 def _discard(
-    contents: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: MutExternalPointer[NoneType]
+    contents: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: Optional[MutExternalPointer[NoneType]]
 ) abi("C") -> c_size_t:
     return size * nmemb
 

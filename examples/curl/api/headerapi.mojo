@@ -11,7 +11,7 @@ def write_callback(
     data: MutExternalPointer[c_char],
     size: c_size_t,
     nmemb: c_size_t,
-    userdata: MutExternalPointer[NoneType],
+    userdata: Optional[MutExternalPointer[NoneType]],
 ) abi("C") -> c_size_t:
     # Discard the response body — we only care about headers in this example
     return size * nmemb
