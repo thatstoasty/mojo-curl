@@ -1,5 +1,11 @@
 from harness import TEST_ENDPOINT, run_suite
-from mojo_curl.curl.types import CURLM_BAD_FUNCTION_ARGUMENT, CURLM_INTERNAL_ERROR, MutExternalPointer, curl_socket_t
+from mojo_curl.curl.types import (
+    CURL_WRITEFUNC_PAUSE,
+    CURLM_BAD_FUNCTION_ARGUMENT,
+    CURLM_INTERNAL_ERROR,
+    MutExternalPointer,
+    curl_socket_t,
+)
 from std.ffi import c_char, c_int, c_size_t, external_call
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 from std.time import perf_counter_ns, sleep
@@ -547,7 +553,7 @@ def test_handler_and_info_of_running_transfer() raises -> None:
     assert_equal(info.value().response_code, 200)
     assert_equal(info.value().progress.downloaded, Int64(seen))
     assert_true(seen < 5, "the transfer is still running")
-    assert_true(info.value().total_time > 0)
+    assert_true(info.value().times.total > 0)
 
     # Changes reach the running transfer.
     if case .some(handler) = multi.handler(id):
@@ -706,6 +712,184 @@ def test_resume_after_handler_error_or_timeout() raises -> None:
     # libcurl does not promise an order.
     assert_true(String("late curl ", Result.OPERATION_TIMEDOUT.value) in outcomes)
     assert_true("refused callback refused" in outcomes)
+
+
+struct _Bounded(Movable, TransferHandler):
+    """Holds one chunk at a time, and pauses until it is taken."""
+
+    var pending: List[UInt8]
+    var paused: Int
+
+    def __init__(out self):
+        self.pending = List[UInt8]()
+        self.paused = 0
+
+    def ready_to_receive(mut self, size: Int) raises -> Bool:
+        if not self.pending:
+            return True
+        self.paused += 1
+        return False
+
+    def on_body(mut self, chunk: Span[UInt8, _]) raises:
+        assert_equal(len(self.pending), 0)
+        self.pending.extend(chunk)
+
+
+def test_handler_pauses_receiving() raises -> None:
+    comptime PATH = "/bytes/100000?seed=7"
+    var expected = List[UInt8]()
+
+    def collect(chunk: Span[UInt8, _]) raises {mut expected}:
+        expected.extend(chunk)
+
+    var plain = _easy(PATH)
+    plain.perform_with(collect)
+    assert_equal(len(expected), 100_000)
+
+    var multi = Multi[_Bounded]()
+    var id = multi.add(_easy(PATH), _Bounded())
+    while len(multi.handler(id).value()[].pending) == 0:
+        _ = multi.perform()
+        _ = multi.poll(10)
+    # Nothing more arrives until the chunk is taken, not even if the transfer is resumed.
+    var first = len(multi.handler(id).value()[].pending)
+    _perform_for(multi, 0.2)
+    assert_true(multi.resume(id))
+    _ = multi.perform()
+    assert_equal(len(multi.handler(id).value()[].pending), first)
+    assert_true(multi.handler(id).value()[].paused >= 2)
+
+    # Every byte arrives once, and in order.
+    var body = List[UInt8]()
+    while len(multi) > 0:
+        _ = multi.perform()
+        if case .some(handler) = multi.handler(id):
+            body.extend(Span(handler[].pending))
+            handler[].pending.clear()
+        # This may deliver the next chunk at once.
+        _ = multi.resume(id)
+        var next = multi.next_finished()
+        if next:
+            var done = next.take()
+            assert_equal(_describe(done), "ok")
+            body.extend(Span(done.handler.pending))
+    assert_true(body == expected)
+
+
+struct _LateUpload(Movable, TransferHandler):
+    """Uploads 5 bytes once `ready` is set."""
+
+    comptime wants_read = True
+    var ready: Bool
+    var asked: Int
+    var sent: Bool
+    var response: List[UInt8]
+
+    def __init__(out self):
+        self.ready = False
+        self.asked = 0
+        self.sent = False
+        self.response = List[UInt8]()
+
+    def ready_to_send(mut self) raises -> Bool:
+        self.asked += 1
+        return self.ready
+
+    def on_read(mut self, buffer: Span[mut=True, UInt8, _]) raises -> Int:
+        assert_true(self.ready)
+        if self.sent:
+            return 0
+        var data = "hello".as_bytes()
+        for i in range(len(data)):
+            buffer[i] = data[i]
+        self.sent = True
+        return len(data)
+
+    def on_body(mut self, chunk: Span[UInt8, _]) raises:
+        self.response.extend(chunk)
+
+
+def test_handler_pauses_sending() raises -> None:
+    var multi = Multi[_LateUpload]()
+    var easy = _easy("/put")
+    _ = easy.upload().read_file_size(5).http_headers(CurlList({"Content-Type": "text/plain"}))
+    var id = multi.add(easy^, _LateUpload())
+    while multi.handler(id).value()[].asked == 0:
+        _ = multi.perform()
+        _ = multi.poll(10)
+    _perform_for(multi, 0.2)
+    assert_false(multi.handler(id).value()[].sent)
+    multi.handler(id).value()[].ready = True
+    assert_true(multi.resume(id))
+    var response = String()
+
+    def on_finished(mut multi: Multi[_LateUpload], var done: FinishedTransfer[_LateUpload]) raises {mut response}:
+        assert_equal(_describe(done), "ok")
+        response = String(from_utf8_lossy=done.handler.response)
+
+    multi.run(on_finished)
+    assert_true("hello" in response, response)
+
+
+def _pause_once(
+    ptr: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, data: Optional[MutExternalPointer[NoneType]]
+) abi("C") -> c_size_t:
+    """Pauses the first time, then counts bytes. -1 means it was not called yet."""
+    ref count = data.value().unsafe_bitcast[Int]()[]
+    if count < 0:
+        count = 0
+        return CURL_WRITEFUNC_PAUSE
+    count += Int(size * nmemb)
+    return size * nmemb
+
+
+def test_callback_of_handle_can_pause() raises -> None:
+    var count = -1
+    var multi = Multi()
+    var easy = _easy("/bytes/10")
+    _ = easy.write_function(_pause_once).write_data(Pointer(to=count).unsafe_bitcast[NoneType]())
+    var id = multi.add(easy^)
+    _perform_for(multi, 0.3)
+    assert_equal(count, 0)
+    assert_equal(len(multi), 1)
+    assert_true(multi.resume(id))
+
+    def on_finished(mut multi: Multi[NoHandler], var done: FinishedTransfer[NoHandler]) raises:
+        assert_equal(_describe(done), "ok")
+
+    multi.run(on_finished)
+    assert_equal(count, 10)
+
+
+def test_info_of_paused_transfer() raises -> None:
+    var multi = Multi[_Bounded]()
+    var easy = _easy("/redirect-to?url=/bytes/100000")
+    _ = easy.follow_location()
+    var id = multi.add(easy^, _Bounded())
+    var info = multi.info(id).value().copy()
+    assert_false(Bool(info.content_type))
+    assert_false(Bool(info.primary_ip))
+    assert_equal(info.primary_port, 0)
+    assert_equal(info.times.start_transfer, 0)
+    while multi.handler(id).value()[].paused == 0:
+        _ = multi.perform()
+        _ = multi.poll(10)
+    info = multi.info(id).value().copy()
+    assert_equal(info.effective_url, TEST_ENDPOINT + "/bytes/100000")
+    assert_equal(info.response_code, 200)
+    assert_equal(info.http_connect_code, 0)
+    assert_equal(info.content_type.value(), "application/octet-stream")
+    assert_equal(info.progress.download_total, 100_000)
+    assert_equal(info.redirect_count, 1)
+    assert_false(Bool(info.redirect_url))
+    assert_true(info.header_size > 0 and info.request_size > 0)
+    assert_equal(info.num_connects, 1)
+    assert_true(info.primary_ip.value().byte_length() > 0 and info.local_ip.value().byte_length() > 0)
+    assert_true(info.primary_port > 0 and info.local_port > 0)
+    assert_false(Bool(info.file_time))
+    assert_false(info.time_condition_unmet)
+    assert_true(0 < info.times.connect <= info.times.start_transfer <= info.times.total)
+    assert_true(info.times.redirect > 0)
 
 
 comptime _ThreadData = Optional[MutExternalPointer[NoneType]]

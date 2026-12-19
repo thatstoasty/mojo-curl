@@ -32,7 +32,7 @@ There's two ways to build `mojo-curl` from source: directly from the Git reposit
 Run the following commands in your terminal:
 
 ```bash
-pixi add mojo-curl --git "https://github.com/thatstoasty/mojo-curl.git" --tag "v0.6.0" && pixi install
+pixi add mojo-curl --git "https://github.com/thatstoasty/mojo-curl.git" --tag "v0.7.0" && pixi install
 ```
 
 #### Building from source: Local
@@ -176,8 +176,10 @@ def main() raises:
 | Method | Switched on by | Called to |
 | --- | --- | --- |
 | `on_body` | On unless `wants_body` is `False` | Receive a piece of the response body |
+| `ready_to_receive` | Like `on_body` | Ask whether `on_body` can take more data, or pause (only with `Multi`) |
 | `on_header` | `wants_header` | Receive one response header line |
 | `on_read`, `on_seek` | `wants_read` | Provide the data of an upload, and rewind it |
+| `ready_to_send` | `wants_read` | Ask whether `on_read` has data yet, or pause (only with `Multi`) |
 | `on_progress` | `wants_progress` | Report the bytes moved so far |
 | `on_debug` | `wants_debug` | Receive libcurl's verbose output |
 
@@ -252,16 +254,18 @@ transfers in a `Multi` use the same type of handler, and a slow handler holds up
 every transfer.
 
 The closure also gets the `Multi`, so it can `add` more transfers, such as a retry,
-or `cancel` others. While a transfer runs, `info(id)` tells how far it has come, and
-`handler(id)` gives access to its handler.
+or `cancel` others. While a transfer runs, `info(id)` tells how far it has come, with
+its times, addresses and sizes, and `handler(id)` gives access to its handler.
 
 To do other work in between, write the loop yourself with `perform`, `next_finished` and `poll`, as shown in
 [`examples/multi.mojo`](examples/multi.mojo). `poll` can also wait for your own sockets:
 pass it a list of `WaitSocket`.
 
-`pause(id)` holds a transfer back without closing its connection, for example while
-its handler cannot take more data, and `resume(id)` continues it. A transfer's
-`timeout` keeps counting while it is paused.
+`pause(id)` holds a transfer back without closing its connection, and `resume(id)`
+continues it. A handler can also pause its own transfer: return `False` from
+`ready_to_receive` while it cannot take more data, or from `ready_to_send` while it
+has none to upload. libcurl keeps the data, and asks again after `resume(id)`. A
+transfer's `timeout` keeps counting while it is paused.
 
 Use a `Multi` from one thread at a time. Another thread can still interrupt `poll`,
 for example after it put work in a queue: give it a copy of `multi.waker()`, and call
@@ -302,6 +306,12 @@ def main() raises:
     # Using `body` after `run` keeps it alive while the transfer runs.
     print(String(from_utf8_lossy=body))
 ```
+
+Two parts of libcurl's multi interface are not supported yet, and may be added later:
+
+- **Event loops:** driving a `Multi` from your own event loop, such as epoll or
+  kqueue, with `curl_multi_socket_action` and the socket and timer callbacks.
+- **Mixed handlers:** transfers with different types of handler in one `Multi`.
 
 ### Setting custom HTTP headers
 

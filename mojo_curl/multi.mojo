@@ -37,6 +37,8 @@ from mojo_curl.curl.types import (
 )
 from mojo_curl.easy import Easy
 from mojo_curl.error import CurlError, OutOfMemoryError, TransferError
+from mojo_curl.http import HTTPVersion
+from mojo_curl.info import Info
 from mojo_curl.result import Result
 from std.atomic import Atomic
 from std.collections.string.string import CStringSpan
@@ -77,15 +79,134 @@ struct TransferId(Equatable, Hashable, ImplicitlyCopyable, Writable):
 
 
 @fieldwise_init
-struct TransferInfo(ImplicitlyCopyable, Writable):
-    """How far a transfer has come, as returned by `Multi.info`."""
+struct TransferTimes(ImplicitlyCopyable, Writable):
+    """When a transfer reached each step, in seconds. A step it has not reached yet, or skipped, is 0.
 
+    Except for `total` and `redirect`, each is counted from the start of the transfer.
+    """
+
+    var total: Float64
+    """How long the transfer has taken so far."""
+    var name_lookup: Float64
+    """Until the host name was resolved."""
+    var connect: Float64
+    """Until the connection to the host, or the proxy, was made."""
+    var app_connect: Float64
+    """Until the TLS or SSH handshake was done."""
+    var pre_transfer: Float64
+    """Until the transfer was about to begin."""
+    var start_transfer: Float64
+    """Until the first byte was received."""
+    var redirect: Float64
+    """How long all redirects took, before the final request."""
+
+
+@fieldwise_init
+struct TransferInfo(Copyable, Writable):
+    """What is known about a transfer so far, as returned by `Multi.info`.
+
+    This is a copy, which does not change when the transfer goes on. `None` means there is no such value,
+    or not yet.
+    """
+
+    var effective_url: String
+    """The last URL used, such as after a redirect."""
     var response_code: Int
     """The last response code received, such as an HTTP status, or 0 if there is none yet."""
+    var http_connect_code: Int
+    """The last response code of a proxy to a `CONNECT` request, or 0 if there is none."""
+    var http_version: HTTPVersion
+    """The HTTP version of the last connection, or `none` if it is not known."""
+    var content_type: Optional[String]
+    """The `Content-Type` of the response."""
     var progress: TransferProgress
     """How many bytes of body data the transfer has moved."""
-    var total_time: Float64
-    """How long the transfer has taken so far, in seconds."""
+    var times: TransferTimes
+    """When the transfer reached each step."""
+    var redirect_count: Int
+    """How many redirects were followed."""
+    var redirect_url: Optional[String]
+    """Where a redirect that was not followed leads."""
+    var header_size: Int
+    """The size of all headers received, in bytes."""
+    var request_size: Int
+    """The size of all requests sent, in bytes, without their bodies."""
+    var num_connects: Int
+    """How many connections were opened, or 0 if an open one was reused."""
+    var primary_ip: Optional[String]
+    """The IP address of the other end of the connection."""
+    var primary_port: Int
+    """The port of the other end of the connection, or 0 if there is none yet."""
+    var local_ip: Optional[String]
+    """The IP address of this end of the connection."""
+    var local_port: Int
+    """The port of this end of the connection, or 0 if there is none yet."""
+    var file_time: Optional[Int64]
+    """When the document was last changed, as a Unix time, if `Easy.fetch_file_time` is on."""
+    var time_condition_unmet: Bool
+    """Whether the document was not sent because `Easy.time_condition` was not met."""
+    var os_errno: Int
+    """The `errno` of the last failed connection, or 0."""
+
+    def __init__(out self, mut easy: Easy) raises CurlError:
+        """Read the information of a handle.
+
+        Args:
+            easy: The handle.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        self.effective_url = _info_text(easy, Info.EFFECTIVE_URL).or_else("")
+        self.response_code = Int(easy.response_code())
+        self.http_connect_code = Int(easy.http_connect_code())
+        self.http_version = easy.negotiated_http_version()
+        self.content_type = _info_text(easy, Info.CONTENT_TYPE)
+        # libcurl reports an unknown size as -1, and `TransferProgress` as 0.
+        self.progress = TransferProgress(
+            download_total=max(easy.download_size(), 0),
+            downloaded=easy.bytes_downloaded(),
+            upload_total=max(easy.upload_size(), 0),
+            uploaded=easy.bytes_uploaded(),
+        )
+        self.times = TransferTimes(
+            total=easy.total_time(),
+            name_lookup=easy.name_lookup_time(),
+            connect=easy.connect_time(),
+            app_connect=easy.app_connect_time(),
+            pre_transfer=easy.pre_transfer_time(),
+            start_transfer=easy.start_transfer_time(),
+            redirect=easy.redirect_time(),
+        )
+        self.redirect_count = Int(easy.redirect_count())
+        self.redirect_url = _info_text(easy, Info.REDIRECT_URL)
+        self.header_size = Int(easy.header_size())
+        self.request_size = Int(easy.request_size())
+        self.num_connects = Int(easy.num_connects())
+        self.primary_ip = _info_text(easy, Info.PRIMARY_IP)
+        # libcurl reports an unknown port as -1 in some versions.
+        self.primary_port = max(Int(easy.primary_port()), 0)
+        self.local_ip = _info_text(easy, Info.LOCAL_IP)
+        self.local_port = max(Int(easy.local_port()), 0)
+        var file_time = easy.file_time()
+        self.file_time = Optional(file_time) if file_time != -1 else None
+        self.time_condition_unmet = easy.time_condition_unmet() != 0
+        self.os_errno = Int(easy.get_info_long(Info.OS_ERRNO))
+
+
+def _info_text(mut easy: Easy, info: Info) raises CurlError -> Optional[String]:
+    """Read text, or `None` if libcurl has no value for it or an empty one."""
+    try:
+        var text = easy.get_info(info)
+        if text:
+            return text^
+        return None
+    except e:
+        match e:
+            case .curl(error):
+                raise error.copy()
+            case .unavailable(_):
+                return None
 
 
 struct WaitSocket(ImplicitlyCopyable, Writable):
@@ -241,7 +362,7 @@ struct _Attached[H: MultiHandler](Movable):
         self.handler = OwnedPointer(handler^)
         # SAFETY: `handler` is only moved out or destroyed together with `state`, in this struct.
         ref pinned = Pointer(to=self.handler[]).unsafe_origin_cast[MutUntrackedOrigin]()[]
-        self.state = OwnedPointer(_HandlerState(pinned))
+        self.state = OwnedPointer(_HandlerState(pinned, can_resume=True))
         self.easy._clear_error_detail()
         self.easy._use_handler(self.state[])
 
@@ -519,6 +640,7 @@ struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
         """Add a transfer that uses the callbacks set on its handle, such as with `write_function`.
 
         Without a write callback, libcurl writes the body to stdout.
+        A write callback can return `CURL_WRITEFUNC_PAUSE` to pause the transfer until `resume`.
 
         Only a `Multi` without a type of handler has this method. Prefer a handler when a callback needs
         data of its own: nothing keeps the pointers given to `write_data` and similar methods alive. They
@@ -651,13 +773,16 @@ struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
             return None
 
     def info(mut self, id: TransferId) raises CurlError -> Optional[TransferInfo]:
-        """Get how far a transfer that is still part of this `Multi` has come.
+        """Get what is known so far about a transfer that is still part of this `Multi`.
+
+        That includes how far it has come. This reads every value and copies the text, so to check often on
+        many transfers, let the handler keep count instead.
 
         Args:
             id: The ID `add` returned.
 
         Returns:
-            The state as of the last call to `perform`, or `None` if the transfer is not part of this
+            The information as of the last call to `perform`, or `None` if the transfer is not part of this
             `Multi` any more.
 
         Raises:
@@ -665,21 +790,13 @@ struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
         """
         guard case .some(attached) = self._find(id) else:
             return None
-        ref easy = attached[].easy
-        # libcurl reports an unknown size as -1, and `TransferProgress` as 0.
-        var progress = TransferProgress(
-            download_total=max(easy.download_size(), 0),
-            downloaded=easy.bytes_downloaded(),
-            upload_total=max(easy.upload_size(), 0),
-            uploaded=easy.bytes_uploaded(),
-        )
-        return TransferInfo(Int(easy.response_code()), progress, easy.total_time())
+        return TransferInfo(attached[].easy)
 
     def pause(mut self, id: TransferId, *, receive: Bool = True, send: Bool = True) raises CurlError -> Bool:
         """Stop moving a transfer's data until `resume`.
 
-        For example, when its handler has more data than it can deal with for now. The other transfers go
-        on. The connection stays open, and the transfer's `timeout` keeps counting.
+        The other transfers go on. A handler that cannot take or provide more data for now can also do this
+        itself, with `TransferHandler.ready_to_receive` and `ready_to_send`. The connection stays open, and the transfer's `timeout` keeps counting.
 
         Each call replaces the one before: a direction that is not paused by this call goes on.
 
@@ -703,7 +820,9 @@ struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
         return self._pause(id, (CURLPAUSE_RECV if receive else 0) | (CURLPAUSE_SEND if send else 0))
 
     def resume(mut self, id: TransferId) raises CurlError -> Bool:
-        """Continue a transfer stopped with `pause`, in both directions.
+        """Continue a transfer stopped with `pause` or by its handler, in both directions.
+
+        If the handler is still not ready, it stays paused.
 
         This may call the handler at once, with data that arrived in the meantime. If the handler raises,
         the transfer fails as usual, and `next_finished` returns the error. Call `perform` before the next

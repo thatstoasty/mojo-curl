@@ -28,6 +28,7 @@ from mojo_curl.multi import (
     MultiWaker,
     TransferId,
     TransferInfo,
+    TransferTimes,
     WaitSocket,
 )
 from mojo_curl.network import IPResolve, NetRC, ProxyError, ProxyType

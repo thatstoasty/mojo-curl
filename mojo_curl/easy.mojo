@@ -604,7 +604,7 @@ struct Easy(Movable):
             TransferError: `callback` with the handler's own error if it raised, or `curl` if the
                 transfer failed for another reason.
         """
-        var state = _HandlerState(handler)
+        var state = _HandlerState(handler, can_resume=False)
         self._use_handler(state)
         try:
             self.perform()

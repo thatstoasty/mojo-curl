@@ -3,10 +3,12 @@
 from mojo_curl.curl.types import (
     CURL,
     CURL_READFUNC_ABORT,
+    CURL_READFUNC_PAUSE,
     CURL_SEEKFUNC_CANTSEEK,
     CURL_SEEKFUNC_FAIL,
     CURL_SEEKFUNC_OK,
     CURL_WRITEFUNC_ERROR,
+    CURL_WRITEFUNC_PAUSE,
     CURLINFO_DATA_IN,
     CURLINFO_DATA_OUT,
     CURLINFO_HEADER_IN,
@@ -182,6 +184,44 @@ trait TransferHandler:
         """
         pass
 
+    def ready_to_receive(mut self, size: Int) raises -> Bool:
+        """Say whether `on_body` can take more data now. By default it always can.
+
+        This is called before each `on_body`. Returning `False` pauses receiving: libcurl keeps the data,
+        and asks again after `Multi.resume`, possibly with a different size. So for a handler with a
+        limited buffer, return `True` at least when the buffer is empty. The transfer's `timeout` keeps
+        counting.
+
+        Only a `Multi` can resume a transfer, so with `Easy.perform_with`, returning `False` fails it.
+
+        Args:
+            size: How many bytes `on_body` would get.
+
+        Returns:
+            Whether to call `on_body` with the data now.
+
+        Raises:
+            Error: To abort the transfer.
+        """
+        return True
+
+    def ready_to_send(mut self) raises -> Bool:
+        """Say whether `on_read` can provide data now. By default it always can. Needs `wants_read`.
+
+        This is called before each `on_read`. Return `False` when the next data is not there yet, which
+        pauses sending, and call `Multi.resume` when it is. At the end of the data, return `True`, and 0
+        from `on_read`. The transfer's `timeout` keeps counting.
+
+        Only a `Multi` can resume a transfer, so with `Easy.perform_with`, returning `False` fails it.
+
+        Returns:
+            Whether to call `on_read` now.
+
+        Raises:
+            Error: To abort the transfer.
+        """
+        return True
+
     def on_header(mut self, line: Span[UInt8, _]) raises:
         """Receive one complete response header line. Needs `wants_header`.
 
@@ -305,15 +345,24 @@ struct _HandlerState[H: TransferHandler, origin: MutOrigin]:
     """The caller's handler."""
     var error: Optional[Error]
     """The error the handler raised, if any. It cannot pass through libcurl, so it is kept here."""
+    var can_resume: Bool
+    """Whether the transfer can be resumed, so that the handler may pause it."""
 
-    def __init__(out self, ref[Self.origin] handler: Self.H):
+    def __init__(out self, ref[Self.origin] handler: Self.H, *, can_resume: Bool):
         """Start with no error.
 
         Args:
             handler: The caller's handler.
+            can_resume: Whether the transfer can be resumed, so that the handler may pause it.
         """
         self.handler = Pointer(to=handler)
+        self.can_resume = can_resume
         self.error = None
+
+    def check_can_pause(self) raises:
+        """Raise if the handler asked to pause a transfer that nothing can resume."""
+        if not self.can_resume:
+            raise Error("The handler paused the transfer, but only a Multi can resume it")
 
 
 # SAFETY: the functions below cast their user data to `_HandlerState[H, origin]`. `Easy._use_handler`
@@ -333,6 +382,9 @@ def _receive[
         comptime if header:
             state.handler[].on_header(data)
         else:
+            if not state.handler[].ready_to_receive(len(data)):
+                state.check_can_pause()
+                return CURL_WRITEFUNC_PAUSE
             state.handler[].on_body(data)
         return count
     except e:
@@ -385,6 +437,9 @@ def _read_trampoline[
     var capacity = Int(size * nitems)
     var buffer = Span[UInt8, MutUntrackedOrigin](unsafe_ptr=ptr.unsafe_bitcast[UInt8](), length=capacity)
     try:
+        if not state.handler[].ready_to_send():
+            state.check_can_pause()
+            return CURL_READFUNC_PAUSE
         var count = state.handler[].on_read(buffer)
         if count < 0 or count > capacity:
             raise Error("on_read returned ", count, ", but the buffer holds ", capacity, " bytes")
