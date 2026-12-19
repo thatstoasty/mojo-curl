@@ -211,6 +211,50 @@ def main() raises:
     easy.perform()
 ```
 
+### Running many transfers at once
+
+`Multi` runs any number of transfers at the same time on one thread. Give it each
+`Easy` with a `TransferHandler`, and it owns both until the transfer ends. `run`
+then passes each finished transfer to a closure:
+
+```mojo
+from mojo_curl import Easy, FinishedTransfer, Multi, TransferHandler
+
+struct Download(Movable, TransferHandler):
+    var body: List[UInt8]
+
+    def __init__(out self):
+        self.body = List[UInt8]()
+
+    def on_body(mut self, chunk: Span[UInt8, _]) raises:
+        self.body.extend(chunk)
+
+def main() raises:
+    var multi = Multi[Download]()
+    # Optional: transfers over the limit wait for a connection.
+    _ = multi.max_host_connections(4)
+    for path in ["get", "uuid", "ip"]:
+        var easy = Easy()
+        _ = easy.url(String("https://httpbin.org/", path))
+        _ = multi.add(easy^, Download())
+
+    def on_finished(var done: FinishedTransfer[Download]) raises:
+        if case .some(error) = done.error:
+            print("Transfer", done.id, "failed:", error)
+        else:
+            print(done.easy.effective_url(), done.easy.response_code(), len(done.handler.body), "bytes")
+
+    multi.run(on_finished)
+```
+
+One transfer failing, or its handler raising, does not affect the others. All
+transfers in a `Multi` use the same type of handler, and a slow handler holds up
+every transfer.
+
+To add transfers along the way or do other work in between, write the loop
+yourself with `perform`, `next_finished` and `poll`, as shown in
+[`examples/multi.mojo`](examples/multi.mojo). `cancel` stops one transfer.
+
 ### Setting custom HTTP headers
 
 Use `CurlList` to attach headers to your request. libcurl keeps reading the list
@@ -374,6 +418,7 @@ mojo-curl reports failures by raising typed errors, all exported from `mojo_curl
 | `CurlError` | `perform()`, every option setter, and numeric info getters such as `response_code()` and `total_time()` | libcurl returned an error code. `.code` is the `Result` (libcurl's `CURLcode`), such as `Result.COULDNT_CONNECT`, and printing the error includes libcurl's description. |
 | `InfoError` | string info getters such as `effective_url()`, `redirect_url()`, `content_type()` | Either `.curl(CurlError)`, or `.unavailable(InfoUnavailableError)` when libcurl has no value, for example `redirect_url()` without a redirect. |
 | `HeaderError` | `header()` | The header is missing, `index` is out of range, or libcurl failed. `.result()` gives the `CurlHeaderResult`. |
+| `MultiError` | `Multi` methods | The `Multi` itself failed. How each transfer ended is in `FinishedTransfer.error`. |
 | `OutOfMemoryError` | `CurlList.append()`, the `CurlList` constructors, `escape()` | libcurl could not allocate memory. |
 
 All of them are `Writable`, so a function declared plain `raises` can call these

@@ -604,28 +604,9 @@ struct Easy(Movable):
             TransferError: `callback` with the handler's own error if it raised, or `curl` if the
                 transfer failed for another reason.
         """
-        comptime origin = origin_of(handler)
         var state = _HandlerState(handler)
-        var data = Optional(Pointer(to=state).unsafe_bitcast[NoneType]())
+        self._use_handler(state)
         try:
-            _ = self.set_callback[Option.WRITE_FUNCTION](_body_trampoline[H, origin])
-            _ = self.set_option(Option.WRITE_DATA, data)
-            comptime if H.wants_header:
-                _ = self.set_callback[Option.HEADER_FUNCTION](_header_trampoline[H, origin])
-                _ = self.set_option(Option.HEADER_DATA, data)
-            comptime if H.wants_read:
-                _ = self.set_callback[Option.READ_FUNCTION](_read_trampoline[H, origin])
-                _ = self.set_option(Option.READ_DATA, data)
-                _ = self.set_callback[Option.SEEK_FUNCTION](_seek_trampoline[H, origin])
-                _ = self.set_option(Option.SEEK_DATA, data)
-            comptime if H.wants_progress:
-                _ = self.set_callback[Option.XFER_INFO_FUNCTION](_progress_trampoline[H, origin])
-                _ = self.set_option(Option.XFER_INFO_DATA, data)
-                _ = self.progress()
-            comptime if H.wants_debug:
-                _ = self.set_callback[Option.DEBUG_FUNCTION](_debug_trampoline[H, origin])
-                _ = self.set_option(Option.DEBUG_DATA, data)
-                _ = self.verbose()
             self.perform()
         except e:
             if not state.error:
@@ -636,8 +617,41 @@ struct Easy(Movable):
         if state.error:
             raise TransferError.callback(state.error.take())
 
+    def _use_handler[H: TransferHandler, origin: MutOrigin, //](mut self, mut state: _HandlerState[H, origin]):
+        """Make libcurl pass its callbacks to a handler.
+
+        libcurl keeps a pointer to `state`, so it must stay at the same address until `_clear_handler`
+        is called or the handle is closed. These options only store a value, so they cannot fail.
+
+        Parameters:
+            H: The handler's type.
+            origin: The origin of the handler.
+
+        Args:
+            state: The state the callbacks use.
+        """
+        var data = Optional(Pointer(to=state).unsafe_bitcast[NoneType]())
+        _ = self.inner.set_callback(Option.WRITE_FUNCTION, _body_trampoline[H, origin])
+        _ = self.inner.set_option(Option.WRITE_DATA, data)
+        comptime if H.wants_header:
+            _ = self.inner.set_callback(Option.HEADER_FUNCTION, _header_trampoline[H, origin])
+            _ = self.inner.set_option(Option.HEADER_DATA, data)
+        comptime if H.wants_read:
+            _ = self.inner.set_callback(Option.READ_FUNCTION, _read_trampoline[H, origin])
+            _ = self.inner.set_option(Option.READ_DATA, data)
+            _ = self.inner.set_callback(Option.SEEK_FUNCTION, _seek_trampoline[H, origin])
+            _ = self.inner.set_option(Option.SEEK_DATA, data)
+        comptime if H.wants_progress:
+            _ = self.inner.set_callback(Option.XFER_INFO_FUNCTION, _progress_trampoline[H, origin])
+            _ = self.inner.set_option(Option.XFER_INFO_DATA, data)
+            _ = self.inner.set_option(Option.NO_PROGRESS, _c_long_bool(False))
+        comptime if H.wants_debug:
+            _ = self.inner.set_callback(Option.DEBUG_FUNCTION, _debug_trampoline[H, origin])
+            _ = self.inner.set_option(Option.DEBUG_DATA, data)
+            _ = self.inner.set_option(Option.VERBOSE, _c_long_bool(True))
+
     def _clear_handler[H: TransferHandler](mut self):
-        """Make libcurl forget the callbacks and data that `perform_with` set for a handler.
+        """Make libcurl forget the callbacks and data that `_use_handler` set for a handler.
 
         These options only store a value, so they cannot fail.
 
@@ -6408,6 +6422,9 @@ struct Easy(Movable):
         """Set the pointer passed to the `close_socket_function` callback as its first argument.
 
         libcurl only passes it on, so it must stay valid while the handle can call the callback.
+
+        A `Multi` can keep a connection open after its transfer, and closes it with this callback even if
+        the handle is gone by then. For a handle given to a `Multi`, the pointer must outlive the `Multi`.
 
         By default this is a null pointer and corresponds to `CURLOPT_CLOSESOCKETDATA`.
 

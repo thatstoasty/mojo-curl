@@ -4,10 +4,14 @@ from mojo_curl.curl.api import curl
 from mojo_curl.curl.types import (
     CURL,
     CURLINFO,
+    CURLM,
     CURLSH,
     CURLU,
     CURLcode,
     CURLHcode,
+    CURLMcode,
+    CURLMoption,
+    CURLMsg,
     CURLoption,
     CURLSHcode,
     CURLSHoption,
@@ -19,6 +23,7 @@ from mojo_curl.curl.types import (
     curl_mime,
     curl_mimepart,
     curl_slist,
+    curl_waitfd,
 )
 from std import ffi
 from std.ffi import CompilationTarget, _DLCallable, c_char, c_double, c_int, c_long, c_size_t, c_uint
@@ -703,6 +708,147 @@ def curl_share_strerror(code: CURLSHcode) -> ImmExternalPointer[c_char]:
         The description, owned by libcurl.
     """
     return curl()._curl_share_strerror(code)
+
+
+# Multi functions
+def curl_multi_init() -> Optional[CURLM]:
+    """Create a multi handle.
+
+    Returns:
+        The multi handle, or `None` if it could not be created.
+    """
+    return curl()._curl_multi_init()
+
+
+def curl_multi_cleanup(multi: CURLM) -> CURLMcode:
+    """Free a multi handle and close its idle connections.
+
+    Remove every easy handle first. This does not free them. It may call the close socket callback of
+    an easy handle that has already been freed, if a connection it opened is still in the pool.
+
+    Args:
+        multi: The multi handle.
+
+    Returns:
+        CURLMcode result code.
+    """
+    return curl()._curl_multi_cleanup(multi)
+
+
+def curl_multi_add_handle(multi: CURLM, easy: CURL) -> CURLMcode:
+    """Add an easy handle to a multi handle.
+
+    Args:
+        multi: The multi handle.
+        easy: The easy handle. Do not perform or change it until it is removed.
+
+    Returns:
+        CURLMcode result code: `CURLM_ADDED_ALREADY` if the easy handle is in a multi handle.
+    """
+    return curl()._curl_multi_add_handle(multi, easy)
+
+
+def curl_multi_remove_handle(multi: CURLM, easy: CURL) -> CURLMcode:
+    """Remove an easy handle from a multi handle, ending its transfer if it is still running.
+
+    Any message about the transfer that has not been read yet is dropped, and a `CURLMsg` about it
+    that has been read is no longer valid.
+
+    Args:
+        multi: The multi handle.
+        easy: The easy handle.
+
+    Returns:
+        CURLMcode result code.
+    """
+    return curl()._curl_multi_remove_handle(multi, easy)
+
+
+def curl_multi_perform(multi: CURLM, running: MutPointer[c_int, _]) -> CURLMcode:
+    """Move every transfer forward as far as possible without blocking.
+
+    Args:
+        multi: The multi handle.
+        running: Where to store the number of transfers still running.
+
+    Returns:
+        CURLMcode result code. It says nothing about single transfers: see `curl_multi_info_read`.
+    """
+    return curl()._curl_multi_perform(multi, running)
+
+
+def curl_multi_poll(
+    multi: CURLM,
+    extra_fds: Optional[MutPointer[curl_waitfd, _]],
+    extra_nfds: c_uint,
+    timeout_ms: c_int,
+    numfds: MutPointer[c_int, _],
+) -> CURLMcode:
+    """Wait until a transfer has something to do, the timeout passes, or `curl_multi_wakeup` is called.
+
+    Args:
+        multi: The multi handle.
+        extra_fds: More file descriptors to wait for.
+        extra_nfds: The number of `extra_fds`.
+        timeout_ms: The longest time to wait, in milliseconds.
+        numfds: Where to store the number of file descriptors with activity.
+
+    Returns:
+        CURLMcode result code.
+    """
+    return curl()._curl_multi_poll(multi, extra_fds, extra_nfds, timeout_ms, numfds)
+
+
+def curl_multi_wakeup(multi: CURLM) -> CURLMcode:
+    """Wake up the current or next `curl_multi_poll`. This may be called from any thread.
+
+    Args:
+        multi: The multi handle. It must not be freed during the call.
+
+    Returns:
+        CURLMcode result code.
+    """
+    return curl()._curl_multi_wakeup(multi)
+
+
+def curl_multi_info_read(multi: CURLM, remaining: MutPointer[c_int, _]) -> Optional[MutExternalPointer[CURLMsg]]:
+    """Take the next message about a finished transfer.
+
+    Args:
+        multi: The multi handle.
+        remaining: Where to store the number of messages left.
+
+    Returns:
+        The message, or `None` if there is none. It is only valid until the easy handle is removed or
+        freed, or the multi handle is freed.
+    """
+    return curl()._curl_multi_info_read(multi, remaining)
+
+
+def curl_multi_setopt(multi: CURLM, option: CURLMoption, parameter: c_long) -> CURLMcode:
+    """Set an integer option on a multi handle.
+
+    Args:
+        multi: The multi handle.
+        option: The option to set.
+        parameter: The option's value.
+
+    Returns:
+        CURLMcode result code.
+    """
+    return _call_variadic(curl()._curl_multi_setopt, multi, option, parameter)
+
+
+def curl_multi_strerror(code: CURLMcode) -> ImmExternalPointer[c_char]:
+    """Get a description of a multi result code.
+
+    Args:
+        code: The CURLMcode.
+
+    Returns:
+        The description, owned by libcurl.
+    """
+    return curl()._curl_multi_strerror(code)
 
 
 # URL functions

@@ -147,15 +147,16 @@ struct TransferProgress(ImplicitlyCopyable, Writable):
 
 
 trait TransferHandler:
-    """Receives the callbacks of a transfer run with `Easy.perform_with`.
+    """Receives the callbacks of a transfer run with `Easy.perform_with` or `Multi`.
 
     The methods share state through the handler's fields. Each one has a default, so a handler only
     defines those it needs. Every method except `on_body` must also be switched on, or it is never
     called: set the `wants_*` constant its documentation names to `True`. Match each signature
     exactly, because a method that differs is a separate overload that is never called either.
 
-    Raising from any method aborts the transfer, and `Easy.perform_with` raises that error. No method
-    is called again after one has raised.
+    Raising from any method aborts the transfer, and `Easy.perform_with` raises that error. With a
+    `Multi`, it is in `FinishedTransfer.error`, and the other transfers go on. No method is called
+    again after one has raised.
     """
 
     comptime wants_header: Bool = False
@@ -281,7 +282,7 @@ struct _ClosureHandler[F: WriteCallback, origin: ImmOrigin](TransferHandler):
 
 
 struct _HandlerState[H: TransferHandler, origin: MutOrigin]:
-    """What libcurl's user data pointers point at during `Easy.perform_with`."""
+    """What libcurl's user data pointers point at while a transfer uses a handler."""
 
     var handler: Pointer[Self.H, Self.origin]
     """The caller's handler."""
@@ -298,9 +299,10 @@ struct _HandlerState[H: TransferHandler, origin: MutOrigin]:
         self.error = None
 
 
-# SAFETY: the functions below cast their user data to `_HandlerState[H, origin]`. `Easy.perform_with`
-# sets each of them together with a state of exactly that type, and replaces both before the state is
-# destroyed. libcurl never calls one callback from inside another, so each has the state to itself.
+# SAFETY: the functions below cast their user data to `_HandlerState[H, origin]`. `Easy._use_handler`
+# sets each of them together with a state of exactly that type. Its callers, `Easy.perform_with` and
+# `Multi`, replace both with `Easy._clear_handler`, or close the handle, before the state is destroyed.
+# libcurl never calls one callback from inside another, so each has the state to itself.
 
 
 def _receive[

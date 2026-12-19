@@ -8,6 +8,22 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
 
 ## [Unreleased]
 
+### Added
+
+- `Multi`, which runs many transfers at once on one thread. It owns each `Easy`
+  and its `TransferHandler` until the transfer ends, then returns them in a
+  `FinishedTransfer`. Transfers can be cancelled, and connection limits and
+  multiplexing can be set. `MultiError`, `MultiHandler`, `TransferId` and
+  `CancelledTransfer` are the other types it uses.
+- In `mojo_curl.curl.functions`, the `curl_multi_*` functions `Multi` uses, and
+  `curl_multi_wakeup`. In `mojo_curl.curl.types`, the missing `CURLM_*`,
+  `CURLMOPT_*` and `CURLMNWC_*` constants.
+
+### Changed
+
+- `CURLMsg.data` is now an `Int` holding the bytes of the C union, instead of a
+  pointer that could not be null. Read the transfer's code with `CURLMsg.result()`.
+
 ## [0.6.0] - Unreleased
 
 ### Added
