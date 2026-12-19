@@ -2281,7 +2281,8 @@ comptime CURL_WAIT_POLLOUT: c_short = 0x4
 """Wait for output readiness."""
 
 
-struct curl_waitfd:
+@fieldwise_init
+struct curl_waitfd(ImplicitlyCopyable):
     """Structure used to specify a file descriptor and the events to wait for in the multi interface."""
 
     var fd: curl_socket_t

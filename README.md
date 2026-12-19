@@ -175,7 +175,7 @@ def main() raises:
 
 | Method | Switched on by | Called to |
 | --- | --- | --- |
-| `on_body` | Always on | Receive a piece of the response body |
+| `on_body` | On unless `wants_body` is `False` | Receive a piece of the response body |
 | `on_header` | `wants_header` | Receive one response header line |
 | `on_read`, `on_seek` | `wants_read` | Provide the data of an upload, and rewind it |
 | `on_progress` | `wants_progress` | Report the bytes moved so far |
@@ -238,7 +238,7 @@ def main() raises:
         _ = easy.url(String("https://httpbin.org/", path))
         _ = multi.add(easy^, Download())
 
-    def on_finished(var done: FinishedTransfer[Download]) raises:
+    def on_finished(mut multi: Multi[Download], var done: FinishedTransfer[Download]) raises:
         if case .some(error) = done.error:
             print("Transfer", done.id, "failed:", error)
         else:
@@ -251,9 +251,49 @@ One transfer failing, or its handler raising, does not affect the others. All
 transfers in a `Multi` use the same type of handler, and a slow handler holds up
 every transfer.
 
-To add transfers along the way or do other work in between, write the loop
-yourself with `perform`, `next_finished` and `poll`, as shown in
-[`examples/multi.mojo`](examples/multi.mojo). `cancel` stops one transfer.
+The closure also gets the `Multi`, so it can `add` more transfers, such as a retry,
+or `cancel` others. While a transfer runs, `info(id)` tells how far it has come, and
+`handler(id)` gives access to its handler.
+
+To do other work in between, write the loop yourself with `perform`, `next_finished` and `poll`, as shown in
+[`examples/multi.mojo`](examples/multi.mojo). `poll` can also wait for your own sockets:
+pass it a list of `WaitSocket`.
+
+To use callbacks set with `write_function` instead, leave out the type of handler
+and call `add(easy)`. As with `Easy`, nothing keeps the pointer given to
+`write_data` valid, and here it must stay valid until the transfer has ended:
+
+```mojo
+from std.ffi import c_char, c_size_t
+
+from mojo_curl import Easy, FinishedTransfer, Multi, NoHandler
+from mojo_curl.curl.types import MutExternalPointer
+
+def append(
+    ptr: MutExternalPointer[c_char],
+    size: c_size_t,
+    nmemb: c_size_t,
+    userdata: Optional[MutExternalPointer[NoneType]],
+) abi("C") -> c_size_t:
+    var data = Span(unsafe_ptr=ptr.unsafe_bitcast[UInt8](), length=Int(size * nmemb))
+    userdata.value().unsafe_bitcast[List[UInt8]]()[].extend(data)
+    return size * nmemb
+
+def main() raises:
+    var body = List[UInt8]()
+    var multi = Multi()
+    var easy = Easy()
+    _ = easy.url("https://httpbin.org/get").write_function(append)
+    _ = easy.write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+    _ = multi.add(easy^)
+
+    def on_finished(mut multi: Multi[NoHandler], var done: FinishedTransfer[NoHandler]) raises:
+        done.raise_if_error()
+
+    multi.run(on_finished)
+    # Using `body` after `run` keeps it alive while the transfer runs.
+    print(String(from_utf8_lossy=body))
+```
 
 ### Setting custom HTTP headers
 

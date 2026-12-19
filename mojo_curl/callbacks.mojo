@@ -151,7 +151,8 @@ trait TransferHandler:
 
     The methods share state through the handler's fields. Each one has a default, so a handler only
     defines those it needs. Every method except `on_body` must also be switched on, or it is never
-    called: set the `wants_*` constant its documentation names to `True`. Match each signature
+    called: set the `wants_*` constant its documentation names to `True`. `on_body` is on unless
+    `wants_body` is set to `False`. Match each signature
     exactly, because a method that differs is a separate overload that is never called either.
 
     Raising from any method aborts the transfer, and `Easy.perform_with` raises that error. With a
@@ -159,6 +160,8 @@ trait TransferHandler:
     again after one has raised.
     """
 
+    comptime wants_body: Bool = True
+    """Whether libcurl should call `on_body`. If not, the handle keeps its own `write_function`."""
     comptime wants_header: Bool = False
     """Whether libcurl should call `on_header`."""
     comptime wants_read: Bool = False
@@ -252,6 +255,20 @@ trait TransferHandler:
         Raises:
             Error: To have `Easy.perform_with` raise it.
         """
+        pass
+
+
+struct NoHandler(Defaultable, Movable, TransferHandler):
+    """Leaves the callbacks set on a handle as they are.
+
+    This is what a `Multi` uses when it is not given a type of handler.
+    """
+
+    comptime wants_body = False
+    """Keep the handle's own write callback."""
+
+    def __init__(out self):
+        """Creates the handler."""
         pass
 
 

@@ -22,7 +22,7 @@ def main() raises:
         _ = easy.url(String("https://httpbin.org/", path)).fail_on_error()
         _ = multi.add(easy^, Download())
 
-    # `multi.run(closure)` does the same, but cannot add transfers along the way.
+    # `multi.run(closure)` is a shorter way to write this loop, if there is nothing else to do meanwhile.
     while len(multi) > 0:
         _ = multi.perform()
         while True:

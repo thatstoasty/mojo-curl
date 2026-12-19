@@ -1,6 +1,6 @@
 """Run many transfers at once on one thread."""
 
-from mojo_curl.callbacks import TransferHandler, _HandlerState
+from mojo_curl.callbacks import NoHandler, TransferHandler, TransferProgress, _HandlerState
 from mojo_curl.curl.functions import (
     curl_multi_add_handle,
     curl_multi_cleanup,
@@ -13,6 +13,8 @@ from mojo_curl.curl.functions import (
     curl_multi_strerror,
 )
 from mojo_curl.curl.types import (
+    CURL_WAIT_POLLIN,
+    CURL_WAIT_POLLOUT,
     CURLM,
     CURLM_OK,
     CURLMOPT_MAX_CONCURRENT_STREAMS,
@@ -25,14 +27,14 @@ from mojo_curl.curl.types import (
     CURLPIPE_NOTHING,
     CURLMcode,
     CURLMoption,
-    MutExternalPointer,
+    curl_socket_t,
     curl_waitfd,
 )
 from mojo_curl.easy import Easy
 from mojo_curl.error import CurlError, OutOfMemoryError, TransferError
 from mojo_curl.result import Result
 from std.collections.string.string import CStringSpan
-from std.ffi import c_int, c_long, c_uint
+from std.ffi import c_int, c_long, c_short, c_uint
 from std.memory import OwnedPointer
 
 
@@ -67,6 +69,50 @@ struct TransferId(Equatable, Hashable, ImplicitlyCopyable, Writable):
     """The number of the transfer, counting from 0."""
 
 
+@fieldwise_init
+struct TransferInfo(ImplicitlyCopyable, Writable):
+    """How far a transfer has come, as returned by `Multi.info`."""
+
+    var response_code: Int
+    """The last response code received, such as an HTTP status, or 0 if there is none yet."""
+    var progress: TransferProgress
+    """How many bytes of body data the transfer has moved."""
+    var total_time: Float64
+    """How long the transfer has taken so far, in seconds."""
+
+
+struct WaitSocket(ImplicitlyCopyable, Writable):
+    """A socket, or another file descriptor, for `Multi.poll` to wait for along with the transfers.
+
+    `poll` does not close it.
+    """
+
+    var fd: curl_socket_t
+    """The file descriptor."""
+    var wait_read: Bool
+    """Whether to wait until it can be read."""
+    var wait_write: Bool
+    """Whether to wait until it can be written."""
+    var can_read: Bool
+    """Whether it could be read when `poll` returned. Only set if `wait_read` is."""
+    var can_write: Bool
+    """Whether it could be written when `poll` returned. Only set if `wait_write` is."""
+
+    def __init__(out self, fd: curl_socket_t, *, wait_read: Bool = False, wait_write: Bool = False):
+        """Creates a socket to wait for.
+
+        Args:
+            fd: The file descriptor.
+            wait_read: Whether to wait until it can be read.
+            wait_write: Whether to wait until it can be written.
+        """
+        self.fd = fd
+        self.wait_read = wait_read
+        self.wait_write = wait_write
+        self.can_read = False
+        self.can_write = False
+
+
 struct FinishedTransfer[H: MultiHandler](Movable):
     """A transfer that has ended, as returned by `Multi.next_finished`.
 
@@ -79,7 +125,7 @@ struct FinishedTransfer[H: MultiHandler](Movable):
     var id: TransferId
     """The ID `Multi.add` returned."""
     var easy: Easy
-    """The handle, for reading `response_code()`, `headers()` and so on. Its callbacks are no longer set."""
+    """The handle, for reading `response_code()`, `headers()` and so on. The handler's callbacks are no longer set."""
     var handler: Self.H
     """The handler, with whatever it collected."""
     var error: Optional[TransferError]
@@ -133,7 +179,7 @@ struct CancelledTransfer[H: MultiHandler](Movable):
     """
 
     var easy: Easy
-    """The handle. Its callbacks are no longer set."""
+    """The handle. The handler's callbacks are no longer set."""
     var handler: Self.H
     """The handler, with whatever it collected."""
 
@@ -229,7 +275,7 @@ struct _Attached[H: MultiHandler](Movable):
         return CancelledTransfer[Self.H](self.easy^, self.handler^.into_inner())
 
 
-struct Multi[H: MultiHandler](Movable, Sized):
+struct Multi[H: MultiHandler = NoHandler](Movable, Sized):
     """Runs many transfers at once on one thread.
 
     Give each transfer's `Easy` and its handler to `add`. The `Multi` owns both until the transfer ends,
@@ -269,6 +315,9 @@ struct Multi[H: MultiHandler](Movable, Sized):
 
     `run` is a shorter way to write that loop.
 
+    `Multi()`, without a type of handler, leaves the callbacks set on each handle as they are. See
+    `add(easy)`.
+
     Everything happens inside the calls to this type, on the calling thread, so a slow handler holds
     up every transfer. Use a `Multi` from one thread at a time.
 
@@ -281,7 +330,8 @@ struct Multi[H: MultiHandler](Movable, Sized):
     This wraps libcurl's multi interface (`curl_multi_init`).
 
     Parameters:
-        H: The type of the handlers. All transfers of one `Multi` have the same type of handler.
+        H: The type of the handlers. All transfers of one `Multi` have the same type of handler. By default
+            there is no handler, and each handle uses the callbacks set on it.
     """
 
     var _handle: CURLM
@@ -366,6 +416,31 @@ struct Multi[H: MultiHandler](Movable, Sized):
         self._transfers[id] = attached^
         return TransferId(id)
 
+    def add(mut self, var easy: Easy) raises MultiError -> TransferId where Self.H == NoHandler:
+        """Add a transfer that uses the callbacks set on its handle, such as with `write_function`.
+
+        Without a write callback, libcurl writes the body to stdout.
+
+        Only a `Multi` without a type of handler has this method. Prefer a handler when a callback needs
+        data of its own: nothing keeps the pointers given to `write_data` and similar methods alive. They
+        must stay valid until the transfer is finished or cancelled, or this `Multi` is destroyed. Mojo
+        destroys a value right after its last use, so keep the data alive past that point, for example
+        with `_ = data^`.
+
+        The handle keeps its callbacks afterwards. The other rules of `add(easy, handler)` apply too.
+
+        Args:
+            easy: The handle, with its options and callbacks set.
+
+        Returns:
+            The transfer's ID.
+
+        Raises:
+            MultiError: If libcurl cannot add the handle, or `perform` failed before and transfers from
+                that time are left. The handle is destroyed.
+        """
+        return self.add(easy^, rebind_var[Self.H](NoHandler()))
+
     def perform(mut self) raises MultiError -> Int:
         """Move every transfer forward as far as possible without waiting.
 
@@ -407,11 +482,98 @@ struct Multi[H: MultiHandler](Movable, Sized):
             MultiError: If libcurl cannot wait, for example `CURLM_BAD_FUNCTION_ARGUMENT` for a negative
                 timeout.
         """
+        var none = List[WaitSocket]()
+        return self.poll(timeout_ms, none)
+
+    def poll(mut self, timeout_ms: Int, mut sockets: List[WaitSocket]) raises MultiError -> Int:
+        """Wait until a transfer has something to do, one of `sockets` is ready, or the timeout passes.
+
+        This is like `poll(timeout_ms)`, and also sets `can_read` and `can_write` of each socket.
+
+        Args:
+            timeout_ms: The longest time to wait, in milliseconds. It must not be negative.
+            sockets: The sockets to wait for. They must be open.
+
+        Returns:
+            How many file descriptors had activity, both of transfers and in `sockets`.
+
+        Raises:
+            MultiError: If libcurl cannot wait.
+        """
+        var raw = List[curl_waitfd](capacity=len(sockets))
+        for socket in sockets:
+            var events: c_short = 0
+            if socket.wait_read:
+                events |= CURL_WAIT_POLLIN
+            if socket.wait_write:
+                events |= CURL_WAIT_POLLOUT
+            raw.append(curl_waitfd(socket.fd, events, 0))
         var active: c_int = 0
         var timeout = c_int(max(-1, min(timeout_ms, Int(c_int.max))))
-        var no_fds = Optional[MutExternalPointer[curl_waitfd]](None)
-        _check(curl_multi_poll(self._handle, no_fds, c_uint(0), timeout, Pointer(to=active)))
+        _check(curl_multi_poll(self._handle, Optional(raw.unsafe_ptr()), c_uint(len(raw)), timeout, Pointer(to=active)))
+        for i in range(len(raw)):
+            sockets[i].can_read = raw[i].revents & CURL_WAIT_POLLIN != 0
+            sockets[i].can_write = raw[i].revents & CURL_WAIT_POLLOUT != 0
         return Int(active)
+
+    def handler[origin: Origin, //](ref[origin] self, id: TransferId) -> Optional[Pointer[Self.H, origin]]:
+        """Look at the handler of a transfer that is still part of this `Multi`, or change it.
+
+        ```mojo
+        if case .some(handler) = multi.handler(id):
+            print(len(handler[].body), "bytes so far")
+        ```
+
+        Use the pointer at once and do not keep it: it is no longer valid when the transfer leaves this
+        `Multi`, with `next_finished`, `cancel`, `cancel_all` or `run`. The compiler does not check that.
+
+        Parameters:
+            origin: The origin of this `Multi`.
+
+        Args:
+            id: The ID `add` returned.
+
+        Returns:
+            A pointer to the handler, or `None` if the transfer is not part of this `Multi` any more.
+        """
+        guard case .some(attached) = self._find(id) else:
+            return None
+        # SAFETY: this type owns the handler like any other part of itself. libcurl only uses it inside
+        # calls to this type, so never while the caller uses the pointer.
+        return Pointer(to=attached[].handler[]).unsafe_mut_cast[origin.mut]().unsafe_origin_cast[origin]()
+
+    def _find[origin: Origin, //](ref[origin] self, id: TransferId) -> Optional[Pointer[_Attached[Self.H], origin]]:
+        """Look up a transfer. The pointer is only valid until a transfer is added or removed."""
+        try:
+            ref attached = self._transfers[id.value]
+            return Pointer(to=attached).unsafe_mut_cast[origin.mut]().unsafe_origin_cast[origin]()
+        except:
+            return None
+
+    def info(mut self, id: TransferId) raises CurlError -> Optional[TransferInfo]:
+        """Get how far a transfer that is still part of this `Multi` has come.
+
+        Args:
+            id: The ID `add` returned.
+
+        Returns:
+            The state as of the last call to `perform`, or `None` if the transfer is not part of this
+            `Multi` any more.
+
+        Raises:
+            CurlError: If libcurl fails to read it.
+        """
+        guard case .some(attached) = self._find(id) else:
+            return None
+        ref easy = attached[].easy
+        # libcurl reports an unknown size as -1, and `TransferProgress` as 0.
+        var progress = TransferProgress(
+            download_total=max(easy.download_size(), 0),
+            downloaded=easy.bytes_downloaded(),
+            upload_total=max(easy.upload_size(), 0),
+            uploaded=easy.bytes_uploaded(),
+        )
+        return TransferInfo(Int(easy.response_code()), progress, easy.total_time())
 
     def next_finished(mut self) -> Optional[FinishedTransfer[Self.H]]:
         """Take the next finished transfer out of this `Multi`.
@@ -456,11 +618,22 @@ struct Multi[H: MultiHandler](Movable, Sized):
         _remove_all(self._handle, self._transfers)
         self._ids.clear()
 
-    def run[F: def(var finished: FinishedTransfer[Self.H]) raises -> None](mut self, on_finished: F) raises:
+    def run[
+        F: def(mut multi: Multi[Self.H], var finished: FinishedTransfer[Self.H]) raises -> None
+    ](mut self, on_finished: F) raises:
         """Run every transfer to its end, passing each one to a closure as it finishes.
 
-        The closure cannot add transfers to this `Multi`. Call `perform`, `next_finished` and `poll` in a
-        loop instead when that is needed.
+        The closure also gets this `Multi`, so it can add transfers, such as a retry, or cancel others.
+        `run` returns once no transfer is left:
+
+        ```mojo
+        def on_finished(mut multi: Multi[Download], var done: FinishedTransfer[Download]) raises:
+            if done.error:
+                var easy, handler = done^.into_parts()
+                _ = multi.add(easy^, handler^)
+        ```
+
+        To do other work while transfers run, call `perform`, `next_finished` and `poll` in a loop instead.
 
         Parameters:
             F: The closure's type.
@@ -478,7 +651,7 @@ struct Multi[H: MultiHandler](Movable, Sized):
                 var finished = self.next_finished()
                 if not finished:
                     break
-                on_finished(finished.take())
+                on_finished(self, finished.take())
             if len(self) > 0:
                 _ = self.poll(1000)
 

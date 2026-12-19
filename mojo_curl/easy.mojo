@@ -583,8 +583,8 @@ struct Easy(Movable):
             print(download.lines, "header lines,", download.bytes, "bytes")
         ```
 
-        This replaces the matching callbacks and data pointers set on the handle: always the write
-        callback, and the others the handler asks for with its `wants_*` constants. Afterwards they
+        This replaces the matching callbacks and data pointers set on the handle: the write callback,
+        unless `wants_body` is `False`, and the others the handler asks for with its `wants_*` constants. Afterwards they
         are not set. Until they are set again, or the handle is `reset`, a plain `perform()` discards
         the body, and fails an upload whose data came from `on_read` with
         `Result.ABORTED_BY_CALLBACK`. `wants_progress` and `wants_debug` also turn on `progress` and
@@ -631,8 +631,9 @@ struct Easy(Movable):
             state: The state the callbacks use.
         """
         var data = Optional(Pointer(to=state).unsafe_bitcast[NoneType]())
-        _ = self.inner.set_callback(Option.WRITE_FUNCTION, _body_trampoline[H, origin])
-        _ = self.inner.set_option(Option.WRITE_DATA, data)
+        comptime if H.wants_body:
+            _ = self.inner.set_callback(Option.WRITE_FUNCTION, _body_trampoline[H, origin])
+            _ = self.inner.set_option(Option.WRITE_DATA, data)
         comptime if H.wants_header:
             _ = self.inner.set_callback(Option.HEADER_FUNCTION, _header_trampoline[H, origin])
             _ = self.inner.set_option(Option.HEADER_DATA, data)
@@ -661,8 +662,9 @@ struct Easy(Movable):
         comptime null = Optional[MutExternalPointer[NoneType]](None)
         # Setting the write or read function to null would bring back libcurl's `fwrite` or `fread`,
         # which crash on null data.
-        _ = self.inner.set_callback(Option.WRITE_FUNCTION, _discard_body)
-        _ = self.inner.set_option(Option.WRITE_DATA, null)
+        comptime if H.wants_body:
+            _ = self.inner.set_callback(Option.WRITE_FUNCTION, _discard_body)
+            _ = self.inner.set_option(Option.WRITE_DATA, null)
         comptime if H.wants_header:
             _ = self.inner.set_option(Option.HEADER_FUNCTION, null)
             _ = self.inner.set_option(Option.HEADER_DATA, null)

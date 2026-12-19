@@ -1,6 +1,6 @@
 from harness import TEST_ENDPOINT, run_suite
 from mojo_curl.curl.types import CURLM_BAD_FUNCTION_ARGUMENT, CURLM_INTERNAL_ERROR, MutExternalPointer, curl_socket_t
-from std.ffi import c_int, external_call
+from std.ffi import c_char, c_int, c_size_t, external_call
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from mojo_curl import (
@@ -10,13 +10,14 @@ from mojo_curl import (
     FinishedTransfer,
     HTTPVersion,
     Multi,
-    MultiError,
+    NoHandler,
     Result,
     SeekResult,
     Share,
     ShareData,
     TransferHandler,
     TransferId,
+    WaitSocket,
 )
 
 
@@ -126,7 +127,7 @@ def test_runs_transfers_at_the_same_time() raises -> None:
 
     var finished = 0
 
-    def on_finished(var done: FinishedTransfer[_Collector]) raises {mut finished, imm sizes}:
+    def on_finished(mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]) raises {mut finished, imm sizes}:
         assert_equal(_describe(done), "ok")
         assert_equal(done.easy.response_code(), 200)
         assert_equal(len(done.handler.body), sizes[done.id])
@@ -172,7 +173,7 @@ def test_failures_stay_apart() raises -> None:
     var outcomes = Dict[TransferId, String]()
     var detail = String()
 
-    def on_finished(var done: FinishedTransfer[_Collector]) raises {mut outcomes, mut detail}:
+    def on_finished(mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]) raises {mut outcomes, mut detail}:
         outcomes[done.id] = _describe(done)
         if case .some(error) = done.error:
             detail += String(error)
@@ -190,7 +191,7 @@ def test_debug_error_is_reported() raises -> None:
     var outcome = String()
     var calls = 0
 
-    def on_finished(var done: FinishedTransfer[_DebugRaiser]) raises {mut outcome, mut calls}:
+    def on_finished(mut multi: Multi[_DebugRaiser], var done: FinishedTransfer[_DebugRaiser]) raises {mut outcome, mut calls}:
         outcome = _describe(done)
         calls = done.handler.calls
 
@@ -208,7 +209,7 @@ def test_uploads() raises -> None:
         _ = multi.add(easy^, _Upload(text))
     var finished = 0
 
-    def on_finished(var done: FinishedTransfer[_Upload]) raises {mut finished}:
+    def on_finished(mut multi: Multi[_Upload], var done: FinishedTransfer[_Upload]) raises {mut finished}:
         assert_equal(_describe(done), "ok")
         assert_true(done.handler.data in String(from_utf8_lossy=done.handler.response))
         finished += 1
@@ -253,7 +254,7 @@ def test_cancel() raises -> None:
     assert_false(Bool(multi.cancel(slow)), "cancelled already")
     var ids = List[TransferId]()
 
-    def on_finished(var done: FinishedTransfer[_Collector]) raises {mut ids}:
+    def on_finished(mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]) raises {mut ids}:
         ids.append(done.id)
 
     multi.run(on_finished)
@@ -304,7 +305,7 @@ def test_closure_error_keeps_other_transfers() raises -> None:
     for _ in range(3):
         _ = multi.add(_easy("/bytes/10"), _Collector())
 
-    def fail(var done: FinishedTransfer[_Collector]) raises:
+    def fail(mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]) raises:
         raise Error("stop here")
 
     with assert_raises(contains="stop here"):
@@ -312,7 +313,7 @@ def test_closure_error_keeps_other_transfers() raises -> None:
     assert_equal(len(multi), 2)
     var finished = 0
 
-    def count(var done: FinishedTransfer[_Collector]) raises {mut finished}:
+    def count(mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]) raises {mut finished}:
         finished += 1
 
     multi.run(count)
@@ -362,7 +363,7 @@ def test_connection_limit_queues_transfers() raises -> None:
     var connections = 0
     var finished = 0
 
-    def on_finished(var done: FinishedTransfer[_Collector]) raises {mut connections, mut finished}:
+    def on_finished(mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]) raises {mut connections, mut finished}:
         assert_equal(_describe(done), "ok")
         connections += Int(done.easy.num_connects())
         finished += 1
@@ -382,7 +383,7 @@ def test_multiplexing_shares_a_connection() raises -> None:
     var connections = 0
     var finished = 0
 
-    def on_finished(var done: FinishedTransfer[_Collector]) raises {mut connections, mut finished}:
+    def on_finished(mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]) raises {mut connections, mut finished}:
         assert_equal(_describe(done), "ok")
         connections += Int(done.easy.num_connects())
         finished += 1
@@ -403,7 +404,7 @@ def test_with_share() raises -> None:
     var finished = 0
 
     # Dropping the handles here frees the share before the `Multi`.
-    def on_finished(var done: FinishedTransfer[_Collector]) raises {mut finished}:
+    def on_finished(mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]) raises {mut finished}:
         assert_equal(_describe(done), "ok")
         finished += 1
 
@@ -423,7 +424,7 @@ def test_connection_closes_after_its_easy() raises -> None:
     _ = easy.close_socket_function(_count_close).close_socket_data(Pointer(to=closed).unsafe_bitcast[NoneType]())
     _ = multi.add(easy^, _Collector())
 
-    def drop(var done: FinishedTransfer[_Collector]) raises:
+    def drop(mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]) raises:
         pass
 
     multi.run(drop)
@@ -432,6 +433,155 @@ def test_connection_closes_after_its_easy() raises -> None:
     var before = closed
     _ = multi^
     assert_equal(closed, before + 1)
+
+
+def _append(
+    ptr: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, data: Optional[MutExternalPointer[NoneType]]
+) abi("C") -> c_size_t:
+    var bytes = Span(unsafe_ptr=ptr.unsafe_bitcast[UInt8](), length=Int(size * nmemb))
+    data.value().unsafe_bitcast[List[UInt8]]()[].extend(bytes)
+    return size * nmemb
+
+
+def _refuse(
+    ptr: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, data: Optional[MutExternalPointer[NoneType]]
+) abi("C") -> c_size_t:
+    return 0
+
+
+def test_without_handler_uses_callbacks_of_handle() raises -> None:
+    var first = List[UInt8]()
+    var second = List[UInt8]()
+    var headers = List[UInt8]()
+    var multi = Multi()
+    var easy = _easy("/bytes/10")
+    _ = easy.write_function(_append).write_data(Pointer(to=first).unsafe_bitcast[NoneType]())
+    _ = easy.header_function(_append).header_data(Pointer(to=headers).unsafe_bitcast[NoneType]())
+    _ = multi.add(easy^)
+    easy = _easy("/bytes/20")
+    _ = easy.write_function(_append).write_data(Pointer(to=second).unsafe_bitcast[NoneType]())
+    var second_id = multi.add(easy^)
+    easy = _easy("/bytes/30")
+    _ = easy.write_function(_refuse)
+    var refused_id = multi.add(easy^)
+
+    var finished = 0
+
+    def on_finished(mut multi: Multi[NoHandler], var done: FinishedTransfer[NoHandler]) raises {mut finished, imm second_id, imm refused_id}:
+        finished += 1
+        if done.id == refused_id:
+            assert_equal(_describe(done), String("curl ", Result.WRITE_ERROR.value))
+            return
+        assert_equal(_describe(done), "ok")
+        if done.id == second_id:
+            # The handle keeps its callbacks.
+            done.easy.perform()
+
+    multi.run(on_finished)
+    assert_equal(finished, 3)
+    assert_equal(len(first), 10)
+    assert_equal(len(second), 40)
+    assert_true("200" in String(from_utf8_lossy=headers))
+
+
+def test_without_handler_cancel_and_destroy() raises -> None:
+    var body = List[UInt8]()
+    var multi = Multi()
+    var ids = List[TransferId]()
+    for _ in range(2):
+        var easy = _easy("/delay/5")
+        _ = easy.write_function(_append).write_data(Pointer(to=body).unsafe_bitcast[NoneType]())
+        ids.append(multi.add(easy^))
+    _ = multi.perform()
+    var cancelled = multi.cancel(ids[0])
+    var transfer = cancelled.take()
+    # The handle keeps its callbacks.
+    _ = transfer.easy.url(TEST_ENDPOINT + "/bytes/10")
+    transfer.easy.perform()
+    _ = multi^
+    assert_equal(len(body), 10)
+
+
+def test_run_closure_can_add_and_cancel() raises -> None:
+    var multi = Multi[_Collector]()
+    var slow = multi.add(_easy("/delay/5"), _Collector())
+    _ = multi.add(_easy("/bytes/10"), _Collector())
+    var sizes = List[Int]()
+
+    def on_finished(
+        mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]
+    ) raises {mut sizes, imm slow}:
+        assert_equal(_describe(done), "ok")
+        sizes.append(len(done.handler.body))
+        if len(sizes) < 3:
+            # Run the same handle again. Its handler keeps collecting.
+            var easy, handler = done^.into_parts()
+            _ = multi.add(easy^, handler^)
+        else:
+            assert_true(Bool(multi.cancel(slow)))
+
+    multi.run(on_finished)
+    assert_equal(len(sizes), 3)
+    assert_equal(sizes[2], 30)
+    assert_equal(len(multi), 0)
+
+
+def test_handler_and_info_of_running_transfer() raises -> None:
+    var multi = Multi[_Collector]()
+    # Sends 1 byte at once, then 1 about every half second.
+    var id = multi.add(_easy("/drip?numbytes=5&duration=2&delay=0"), _Collector())
+    var info = multi.info(id)
+    assert_equal(info.value().response_code, 0)
+    assert_equal(info.value().progress.downloaded, 0)
+
+    var seen = 0
+    while seen == 0:
+        _ = multi.perform()
+        if case .some(handler) = multi.handler(id):
+            seen = len(handler[].body)
+        _ = multi.poll(100)
+    info = multi.info(id)
+    assert_equal(info.value().response_code, 200)
+    assert_equal(info.value().progress.downloaded, Int64(seen))
+    assert_true(seen < 5, "the transfer is still running")
+    assert_true(info.value().total_time > 0)
+
+    # Changes reach the running transfer.
+    if case .some(handler) = multi.handler(id):
+        handler[].refuse = True
+    var outcome = String()
+
+    def on_finished(mut multi: Multi[_Collector], var done: FinishedTransfer[_Collector]) raises {mut outcome}:
+        outcome = _describe(done)
+
+    multi.run(on_finished)
+    assert_equal(outcome, "callback refused")
+    assert_false(Bool(multi.handler(id)))
+    assert_false(Bool(multi.info(id)))
+
+
+def test_poll_waits_for_other_sockets() raises -> None:
+    var pipe: List[c_int] = [-1, -1]
+    assert_equal(external_call["pipe", c_int](pipe.unsafe_ptr()), 0)
+    var multi = Multi()
+    var sockets: List[WaitSocket] = [WaitSocket(pipe[0], wait_read=True)]
+    assert_equal(multi.poll(0, sockets), 0)
+    assert_false(sockets[0].can_read)
+
+    var byte: List[UInt8] = [1]
+    assert_equal(external_call["write", Int](pipe[1], byte.unsafe_ptr(), 1), 1)
+    sockets.append(WaitSocket(pipe[1], wait_write=True))
+    # Returns at once, or the test times out.
+    assert_equal(multi.poll(1_000_000, sockets), 2)
+    assert_true(sockets[0].can_read and not sockets[0].can_write)
+    assert_true(sockets[1].can_write and not sockets[1].can_read)
+
+    # Read the byte again: an earlier result does not stay set.
+    assert_equal(external_call["read", Int](pipe[0], byte.unsafe_ptr(), 1), 1)
+    assert_equal(multi.poll(0, sockets), 1)
+    assert_false(sockets[0].can_read)
+    _ = external_call["close", c_int](pipe[0])
+    _ = external_call["close", c_int](pipe[1])
 
 
 def main() raises -> None:
