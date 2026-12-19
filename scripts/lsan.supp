@@ -1,0 +1,4 @@
+# Leaks that are not ours, for `pixi run leak_check`. Each pattern matches any function in the stack trace.
+
+# macOS: `getaddrinfo` sets up global state in Apple's Network framework once, and never frees it.
+leak:nw_path_libinfo_path_check

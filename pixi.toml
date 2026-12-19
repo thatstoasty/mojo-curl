@@ -31,6 +31,15 @@ mojo_format = "mojo format mojo_curl --line-length 120"
 sort_imports = "isort **/*.mojo -m 3 --line-length 120 --lines-after-imports 2 --trailing-comma"
 format = [{ task = "mojo_format" }, { task = "sort_imports" }]
 
+# Memory checks
+[feature.memcheck.tasks]
+asan = "python3 scripts/memory_check.py asan"
+leak_check = "python3 scripts/memory_check.py leaks"
+
+[feature.memcheck.target.osx-arm64.dependencies]
+# The AddressSanitizer runtime Mojo's code needs. Xcode's is not compatible.
+compiler-rt = ">=23.1.7,<24"
+
 [package]
 name = "mojo-curl"
 version = "0.6.0"
@@ -59,3 +68,4 @@ isort = ">=8.0.1,<9"
 [environments]
 default = { solve-group = "default" }
 lint = { features = ["lint"], solve-group = "default" }
+memcheck = { features = ["memcheck"], solve-group = "default" }

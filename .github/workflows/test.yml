@@ -9,6 +9,8 @@ on:
       - pixi.lock
       - pixi.toml
       - scripts/cabi_check.py
+      - scripts/lsan.supp
+      - scripts/memory_check.py
 
 permissions:
   contents: read
@@ -60,9 +62,5 @@ jobs:
       - name: Run tests
         run: pixi run tests -D ASSERT=all -D "TEST_ENDPOINT=$TEST_ENDPOINT"
 
-      # `Multi` hands libcurl pointers that must stay valid across many calls.
-      - name: Run multi tests with AddressSanitizer
-        run: |
-          mkdir -p build
-          pixi run mojo build --sanitize address -D ASSERT=all -D "TEST_ENDPOINT=$TEST_ENDPOINT" -I . -I test test/test_multi.mojo -o build/test_multi_asan
-          pixi run ./build/test_multi_asan
+      - name: Check for memory errors and leaks
+        run: pixi run leak_check -D ASSERT=all -D "TEST_ENDPOINT=$TEST_ENDPOINT"
