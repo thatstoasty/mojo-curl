@@ -8,6 +8,8 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
 
 ## [Unreleased]
 
+## [0.6.0] - Unreleased
+
 ### Added
 
 - `Easy.perform_with(closure)`, which performs a transfer and passes the body to
@@ -358,5 +360,6 @@ changes; see **Migrating from 0.4.x** below.
 - **Breaking:** the `Int` constructors on `HTTPVersion`, `SSLVersion` and
   `CurlHeaderResult`.
 
-[Unreleased]: https://github.com/thatstoasty/mojo-curl/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/thatstoasty/mojo-curl/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/thatstoasty/mojo-curl/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/thatstoasty/mojo-curl/compare/v0.4.7...v0.5.0
