@@ -135,6 +135,9 @@ While the version is below 1.0.0, a minor version bump may include breaking chan
   `HTTPVersion.from_code`.
 - In `mojo_curl.curl.types`, `curl_certinfo`, `CURLproxycode` and the `CURLPX_*`
   constants. `curl_tlssessioninfo` can now be constructed and copied.
+- In `mojo_curl.curl.types`, the remaining callback return codes:
+  `CURL_WRITEFUNC_ERROR`, `CURL_PROGRESSFUNC_CONTINUE`, `CURL_PUSH_OK`,
+  `CURL_PUSH_DENY` and `CURL_PUSH_ERROROUT`.
 
 ### Changed
 

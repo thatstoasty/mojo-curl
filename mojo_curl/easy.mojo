@@ -610,7 +610,7 @@ struct Easy(Movable):
     ](ref[origin] self, callback: curl_xferinfo_callback) raises CurlError -> ref[origin] Self:
         """Set the progress callback.
 
-        libcurl calls it about once a second during a transfer, and more often while data moves, with the total and current byte counts for the download and the upload, in that order. A total is 0 when it is not known yet. Return 0 to continue, or any other value to abort the transfer with `Result.ABORTED_BY_CALLBACK`.
+        libcurl calls it about once a second during a transfer, and more often while data moves, with the total and current byte counts for the download and the upload, in that order. A total is 0 when it is not known yet. Return 0 to continue, `CURL_PROGRESSFUNC_CONTINUE` to continue and also show libcurl's own progress meter, or any other value to abort the transfer with `Result.ABORTED_BY_CALLBACK`.
 
         libcurl only calls it when `progress` is on (`CURLOPT_NOPROGRESS` is off).
 

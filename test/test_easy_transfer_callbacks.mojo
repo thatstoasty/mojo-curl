@@ -7,9 +7,11 @@ from mojo_curl.curl.types import (
     CURL_FNMATCHFUNC_MATCH,
     CURL_PREREQFUNC_ABORT,
     CURL_PREREQFUNC_OK,
+    CURL_PROGRESSFUNC_CONTINUE,
     CURL_SEEKFUNC_OK,
     CURL_SOCKOPT_OK,
     CURL_TRAILERFUNC_OK,
+    CURL_WRITEFUNC_ERROR,
     CURLSTS_DONE,
     CURLSTS_OK,
     CURLcode,
@@ -71,6 +73,28 @@ def _abort_progress(
     return 1
 
 
+def _continue_progress(
+    clientp: MutExternalPointer[NoneType], dltotal: curl_off_t, dlnow: curl_off_t, ultotal: curl_off_t, ulnow: curl_off_t
+) abi("C") -> c_int:
+    clientp.unsafe_bitcast[Int]()[] += 1
+    return CURL_PROGRESSFUNC_CONTINUE
+
+
+def test_progress_function_can_continue_to_default() raises -> None:
+    var calls = 0
+    var easy = Easy()
+    _ = (
+        easy.url(TEST_ENDPOINT + "/bytes/1024")
+        .write_function(_discard)
+        .progress()
+        .progress_function(_continue_progress)
+        .progress_data(Pointer(to=calls).unsafe_bitcast[NoneType]())
+    )
+    # Any other non-zero value would abort the transfer.
+    easy.perform()
+    assert_true(calls > 0)
+
+
 def test_progress_function_called() raises -> None:
     var calls = 0
     var easy = Easy()
@@ -89,6 +113,20 @@ def test_progress_function_can_abort() raises -> None:
     var easy = Easy()
     _ = easy.url(TEST_ENDPOINT + "/bytes/1024").write_function(_discard).progress().progress_function(_abort_progress)
     _expect_error(easy, Result.ABORTED_BY_CALLBACK)
+
+
+# ── write ─────────────────────────────────────────────────────────────────────
+
+def _fail_write(
+    contents: MutExternalPointer[c_char], size: c_size_t, nmemb: c_size_t, userdata: MutExternalPointer[NoneType]
+) abi("C") -> c_size_t:
+    return CURL_WRITEFUNC_ERROR
+
+
+def test_write_function_can_fail() raises -> None:
+    var easy = Easy()
+    _ = easy.url(TEST_ENDPOINT + "/bytes/1024").write_function(_fail_write)
+    _expect_error(easy, Result.WRITE_ERROR)
 
 
 # ── seek ──────────────────────────────────────────────────────────────────────

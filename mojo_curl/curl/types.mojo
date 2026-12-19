@@ -58,6 +58,10 @@ comptime time_t = Int64
 """Type alias for time type used in curl, typically representing seconds since the Unix epoch."""
 
 
+comptime CURL_PROGRESSFUNC_CONTINUE: c_int = 0x10000001
+"""This is a return code for the progress callback that, when returned,
+will signal libcurl to continue and run its default progress function."""
+
 comptime curl_xferinfo_callback = def(MutExternalPointer[NoneType], curl_off_t, curl_off_t, curl_off_t, curl_off_t) abi(
     "C"
 ) thin -> c_int
@@ -68,6 +72,9 @@ detailed information."""
 comptime CURL_WRITEFUNC_PAUSE: c_size_t = 0x10000001
 """This is a return code for the write callback that, when returned,
 will signal libcurl to pause receiving on the current transfer."""
+comptime CURL_WRITEFUNC_ERROR: c_size_t = 0xFFFFFFFF
+"""This is a return code for the write callback that, when returned,
+will signal an error from the callback and abort the transfer."""
 
 comptime curl_write_callback = def(MutExternalPointer[c_char], c_size_t, c_size_t, MutExternalPointer[NoneType]) abi(
     "C"
@@ -2281,6 +2288,14 @@ comptime curl_socket_callback = def(
 """Callback function for socket event notifications in the multi interface."""
 comptime curl_multi_timer_callback = def(CURLM, c_long, MutExternalPointer[NoneType]) abi("C") thin -> c_int
 """Callback function for timer events in the multi interface."""
+
+# Return codes for CURLMOPT_PUSHFUNCTION
+comptime CURL_PUSH_OK: c_int = 0
+"""Accept the pushed HTTP/2 stream."""
+comptime CURL_PUSH_DENY: c_int = 1
+"""Deny the pushed HTTP/2 stream."""
+comptime CURL_PUSH_ERROROUT: c_int = 2
+"""Deny the pushed HTTP/2 stream and fail the whole connection."""
 
 comptime CURLMoption = c_int
 """Enumeration of multi interface options."""
