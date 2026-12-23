@@ -15,7 +15,15 @@ First, you'll need to enable `pixi-build` backends for your project. Add the fol
 preview = ["pixi-build"]
 ```
 
-Then run the following commands in your terminal:
+Also, ensure that Modular's `mojo-forge` Conda channel is included in your `Pixi` project's workspace channel list. You can add it with:
+
+```bash
+pixi workspace channel add "https://forge.mojolang.org"
+```
+
+### Installing it from `mojo-forge`
+
+Add `mojo-curl` to your project's dependencies and install it from Modular's `mojo-forge` Conda channel with the following command:
 
 ```bash
 pixi add mojo-curl && pixi install
@@ -32,7 +40,7 @@ There's two ways to build `mojo-curl` from source: directly from the Git reposit
 Run the following commands in your terminal:
 
 ```bash
-pixi add mojo-curl --git "https://github.com/thatstoasty/mojo-curl.git" --tag "v0.7.0" && pixi install
+pixi add mojo-curl --git "https://github.com/thatstoasty/mojo-curl.git" --tag "v0.7.2" && pixi install
 ```
 
 #### Building from source: Local
